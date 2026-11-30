@@ -4,7 +4,7 @@
 }
 
 <div class="recruitment-theme workflow-page">
-<h4 class="workflow-title mb-3">@Model.Code</h4>
+<div class="d-flex justify-content-between align-items-center mb-3"><h4 class="workflow-title mb-0">@Model.Code</h4>@await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Job Requisition", ["AttachmentRecordId"] = Model.Id })</div>
 
 <ul class="nav nav-tabs mb-3">
     <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#detailsTab">Details</a></li>

@@ -77,6 +77,7 @@ namespace Erp_Aits.Services
                             return new Vehicle
                             {
                                 Id = Convert.ToInt32(reader["Id"]),
+                                ErpNextId = reader["ErpNextId"]?.ToString() ?? string.Empty,
                                 VehicleCode = reader["VehicleCode"]?.ToString() ?? string.Empty,
                                 LicensePlate = reader["LicensePlate"]?.ToString() ?? string.Empty,
                                 Model = reader["Model"]?.ToString() ?? string.Empty,

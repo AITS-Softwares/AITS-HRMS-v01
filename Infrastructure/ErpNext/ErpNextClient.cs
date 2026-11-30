@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text;
-using Microsoft.Extensions.Options;
 using Newtonsoft.Json;
 
 namespace Erp_Aits.Infrastructure.ErpNext
@@ -14,21 +13,21 @@ namespace Erp_Aits.Infrastructure.ErpNext
 
         public ErpNextClient(
             HttpClient httpClient,
-            IOptions<ErpNextOptions> options,
+            ErpNextConnectionResolver connectionResolver,
             IErpNextAuditLogger auditLogger,
             ILogger<ErpNextClient> logger)
         {
-            var erpNextOptions = options.Value;
+            var erpNextOptions = connectionResolver.Resolve();
 
             if (string.IsNullOrWhiteSpace(erpNextOptions.BaseUrl))
             {
-                throw new InvalidOperationException("ERPNext BaseUrl is missing.");
+                throw new InvalidOperationException("ERPNext connection is not configured. Open API Config and save the ERPNext site URL, API key, and API secret.");
             }
 
             if (string.IsNullOrWhiteSpace(erpNextOptions.ApiKey) ||
                 string.IsNullOrWhiteSpace(erpNextOptions.ApiSecret))
             {
-                throw new InvalidOperationException("ERPNext API key or secret is missing.");
+                throw new InvalidOperationException("ERPNext connection is not configured. Open API Config and save the ERPNext site URL, API key, and API secret.");
             }
 
             _httpClient = httpClient;
@@ -36,7 +35,7 @@ namespace Erp_Aits.Infrastructure.ErpNext
             _logger = logger;
 
             _httpClient.BaseAddress ??= new Uri(erpNextOptions.BaseUrl.Trim().TrimEnd('/') + "/");
-            _httpClient.Timeout = TimeSpan.FromSeconds(erpNextOptions.TimeoutSeconds <= 0 ? 60 : erpNextOptions.TimeoutSeconds);
+            _httpClient.Timeout = TimeSpan.FromSeconds(60);
             _httpClient.DefaultRequestHeaders.Accept.Clear();
             _httpClient.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 

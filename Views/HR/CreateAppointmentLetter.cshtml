@@ -12,7 +12,17 @@
     <input asp-for="ErpNextId" type="hidden" />
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">@(Model.Id > 0 ? "Edit Appointment Letter" : "New Appointment Letter")</h4>
-        <button type="submit" class="btn btn-dark btn-sm">Save</button>
+        <div class="d-flex align-items-center gap-2">
+            @if (Model.Id > 0)
+            {
+                @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+                {
+                    ["AttachmentMasterType"] = "Appointment Letter",
+                    ["AttachmentRecordId"] = Model.Id
+                })
+            }
+            <button type="submit" class="btn btn-dark btn-sm">Save</button>
+        </div>
     </div>
 
     <div class="card p-4 mb-3">

@@ -1,0 +1,1 @@
+{"CreatedAtUtc":"2026-11-16T05:48:41.032122Z","CorrelationId":"9224074c9a384e159a6c8f6c369c0afe","Method":"GET","Url":"https://vcipl.frappe.cloud/api/resource/Company?fields=%5B\"name\"%2C\"company_name\"%2C\"country\"%2C\"parent_company\"%5D&limit_page_length=500","Status":"Success","StatusCode":200,"ElapsedMilliseconds":12316,"ErrorMessage":null}

@@ -210,6 +210,7 @@
         </div>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Expense Claim", ["AttachmentRecordId"] = Model.Id })
             <a href="@Url.Action("ExpenseClaimList", "HR")" class="btn ec-btn-secondary btn-sm"><i class="fa-solid fa-arrow-left"></i> Back</a>
             @if (!isCancelled)
             {
@@ -521,22 +522,22 @@
     .ec-notification--error { background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; }
     .ec-notification button { background: transparent; border: 0; color: inherit; font-size: 22px; line-height: 1; margin-left: auto; }
     .expense-claim-detail {
-        --ec-navy: #15324b;
-        --ec-teal: #0f877d;
-        --ec-sky: #eaf5fb;
-        --ec-line: #cfe0eb;
-        background: linear-gradient(135deg, #eef7fb 0%, #f7fbfa 65%, #edf3fb 100%);
-        border: 1px solid #d5e5ee;
+        --ec-navy: #153b5b;
+        --ec-teal: #087f7b;
+        --ec-sky: #e8f3f8;
+        --ec-line: #c9dce8;
+        background: linear-gradient(135deg, #edf7fb 0%, #f6fbfc 64%, #ecf3f9 100%);
+        border: 1px solid #d3e3ed;
         border-radius: 8px;
         padding: 22px;
         color: #183247;
     }
     .expense-claim-detail__header {
         padding: 18px 20px;
-        background: var(--ec-navy);
+        background: linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%);
         border-radius: 8px;
         color: #fff;
-        box-shadow: 0 10px 24px rgba(21, 50, 75, 0.14);
+        box-shadow: 0 12px 26px rgba(21,59,91,.16);
     }
     .expense-claim-detail__header .text-muted { color: #a8d6e5 !important; }
     .expense-claim-detail .card {
@@ -548,7 +549,7 @@
     .expense-claim-detail .card h6 { color: var(--ec-navy); font-weight: 700; }
     .expense-claim-detail .form-label { color: #315369; font-size: 13px; font-weight: 700; }
     .expense-claim-detail .form-control, .expense-claim-detail .form-select {
-        border-color: #bcd4e2;
+        border-color: #b7d1e3;
         border-radius: 6px;
         min-height: 38px;
     }

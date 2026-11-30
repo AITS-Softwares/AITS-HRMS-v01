@@ -25,19 +25,15 @@
     <div class="alert alert-danger">@TempData["Error"]</div>
 }
 
-<form method="get" class="row g-2 mb-3 performance-ui performance-filter-panel">
+<div class="row g-2 mb-3 performance-ui performance-filter-panel">
     <div class="col-auto">
-        <input type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" />
+        <input id="promotionEmployeeIdFilter" type="text" name="id" class="form-control form-control-sm" placeholder="Search employee ID" value="@ViewBag.IdFilter" autocomplete="off" />
     </div>
 
     <div class="col-auto">
-        <input type="text" name="employeeName" class="form-control form-control-sm" placeholder="Employee Name" value="@ViewBag.EmployeeNameFilter" />
+        <input id="promotionEmployeeNameFilter" type="text" name="employeeName" class="form-control form-control-sm" placeholder="Employee Name" value="@ViewBag.EmployeeNameFilter" autocomplete="off" />
     </div>
-
-    <div class="col-auto">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
-    </div>
-</form>
+</div>
 
 <table class="table table-hover align-middle performance-ui performance-data-table">
     <thead>
@@ -50,10 +46,10 @@
         </tr>
     </thead>
 
-    <tbody>
+    <tbody id="employeePromotionRows">
         @foreach (var p in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("EmployeePromotionDetails", "HR", new { id = p.Id })'">
+            <tr data-promotion-employee="@p.Employee" data-promotion-employee-name="@p.EmployeeName" style="cursor:pointer" onclick="window.location='@Url.Action("EmployeePromotionDetails", "HR", new { id = p.Id })'">
                 <td>@p.Id</td>
                 <td>@(string.IsNullOrWhiteSpace(p.ErpNextId) ? "-" : p.ErpNextId)</td>
                 <td>@p.Employee</td>
@@ -100,3 +96,15 @@
 </div>
 
 @await Html.PartialAsync("_PerformanceModuleUi")
+<script>
+(() => {
+    const body=document.getElementById('employeePromotionRows');if(!body)return;
+    const rows=[...body.querySelectorAll('tr[data-promotion-employee]')];
+    const employeeId=document.getElementById('promotionEmployeeIdFilter'),employeeName=document.getElementById('promotionEmployeeNameFilter');
+    let empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="5" class="text-center text-muted py-4">No employee promotions match this search.</td>';body.appendChild(empty);}
+    const includes=(value,query)=>(value||'').toLowerCase().includes(query.trim().toLowerCase());
+    const paint=()=>{const visible=rows.filter(row=>includes(row.dataset.promotionEmployee,employeeId.value)&&includes(row.dataset.promotionEmployeeName,employeeName.value));rows.forEach(row=>row.hidden=!visible.includes(row));if(empty)empty.hidden=visible.length!==0;};
+    [employeeId,employeeName].forEach(input=>input.addEventListener('input',paint));paint();
+})();
+</script>

@@ -1,0 +1,6 @@
+@model Erp_Aits.Models.EmployeeHealthInsurance
+@{ ViewData["Title"] = "New Employment Type"; }
+<div class="container-fluid py-4" style="max-width:900px">
+ <div class="p-4 mb-4 text-white rounded-3 shadow-sm" style="background:linear-gradient(110deg,#173d5d,#008b83)"><h2 class="mb-0">New Employment Type</h2></div>
+ <div class="card shadow-sm"><div class="card-body p-4"><form method="post"><div asp-validation-summary="ModelOnly" class="text-danger"></div><label asp-for="Name" class="form-label fw-semibold">Employment Type</label><input asp-for="Name" class="form-control mb-4" autofocus /><div class="d-flex gap-2"><button class="btn text-white" style="background:#008b83">Save and sync</button><a class="btn btn-outline-secondary" href="/HR/CreateEmployee">Cancel</a></div></form></div></div>
+</div>

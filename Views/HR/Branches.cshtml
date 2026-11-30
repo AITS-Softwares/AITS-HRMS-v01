@@ -202,8 +202,8 @@
     .branch-hero p { margin: 4px 0 0; color: #c9f4f2; font-size: .92rem; }
     .branch-add, .branch-save { background: #fff; color: #0b5065; border: 0; border-radius: 9px; font-weight: 700; padding: 9px 15px; }
     .branch-card { overflow: hidden; margin-top: 20px; background: #fff; border: 1px solid #c9e1e9; border-radius: 13px; }
-    .branch-toolbar { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 18px; border-bottom:1px solid #dcedf1; }
-    .branch-toolbar strong { color:#17486c; }
+    .branch-toolbar { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:12px; padding:16px 18px; border-bottom:1px solid #dcedf1; }
+    .branch-pagination { display:flex; justify-content:flex-end; align-items:center; flex-wrap:wrap; gap:8px; padding:16px 18px; border-top:1px solid #dcedf1; }
     .branch-size { border:1px solid #b9dbe4; background:#fff; color:#075d66; border-radius:7px; padding:5px 11px; font-weight:700; }
     .branch-size.active, .branch-size:hover { background:#075d66; color:#fff; }
     .branch-table thead th { background:#e7f5f8; color:#17486c; border:0; font-size:.78rem; letter-spacing:.04em; text-transform:uppercase; padding:14px 18px; }
@@ -211,6 +211,7 @@
     .branch-table tbody tr { cursor:pointer; transition:.15s ease; }
     .branch-table tbody tr:hover { background:#f0fbfc; transform:translateX(2px); }
     .branch-id { display:inline-block; border-radius:999px; background:#e5f6f5; color:#08746e; padding:3px 9px; font-size:.8rem; font-weight:700; }
+    .branch-search{height:38px;min-width:230px;border:1px solid #b9dbe4;border-radius:7px;padding:7px 10px;color:#17486c}.branch-sort{width:40px;height:38px;border:1px solid #b9dbe4;border-radius:7px;background:#edf8f7;color:#08746e;font-size:19px;font-weight:800}.branch-sort.active{background:#08746e;color:#fff}
     .branch-modal .modal-content { border:0; border-radius:15px; overflow:hidden; }
     .branch-modal .modal-header { background:linear-gradient(110deg,#17486c,#008d88); color:#fff; border:0; }
     .branch-modal .btn-close { filter:invert(1); }
@@ -235,17 +236,10 @@
 
     <div class="branch-card">
         <div class="branch-toolbar">
-            <strong>Branch directory</strong>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-                <span class="small text-muted">Show entries:</span>
-                <div class="btn-group" role="group" aria-label="Rows per page">
-                    <button type="button" class="branch-size active" data-page-size="20">20</button>
-                    <button type="button" class="branch-size" data-page-size="100">100</button>
-                    <button type="button" class="branch-size" data-page-size="200">200</button>
-                    <button type="button" class="branch-size" data-page-size="500">500</button>
-                    <button type="button" class="branch-size" data-page-size="2500">2500</button>
-                </div>
-                <span id="branchPageSummary" class="small text-muted"></span>
+                <input id="branchSearchFilter" class="branch-search" type="search" placeholder="Search branch ID or name" autocomplete="off" />
+                <button id="branchSortAscending" class="branch-sort" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+                <button id="branchSortDescending" class="branch-sort active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
             </div>
         </div>
         <table class="table branch-table align-middle mb-0">
@@ -263,7 +257,7 @@
             {
                 foreach (var b in Model)
                 {
-                    <tr data-branch-id="@b.Id"
+                    <tr data-branch-id="@b.Id" data-branch-search="@b.Id @b.BranchName @b.ErpName"
                         onclick="window.location='@Url.Action(
                                                     "BranchDetails",
                                                     "HR",
@@ -299,6 +293,17 @@
         </tbody>
 
         </table>
+        <div class="branch-pagination">
+            <span class="small text-muted">Show entries:</span>
+            <div class="btn-group" role="group" aria-label="Rows per page">
+                <button type="button" class="branch-size active" data-page-size="20">20</button>
+                <button type="button" class="branch-size" data-page-size="100">100</button>
+                <button type="button" class="branch-size" data-page-size="200">200</button>
+                <button type="button" class="branch-size" data-page-size="500">500</button>
+                <button type="button" class="branch-size" data-page-size="2500">2500</button>
+            </div>
+            <span id="branchPageSummary" class="small text-muted"></span>
+        </div>
     </div>
 </div>
 
@@ -367,16 +372,23 @@
         const body = document.getElementById('branchListBody');
         const summary = document.getElementById('branchPageSummary');
         const buttons = Array.from(document.querySelectorAll('[data-page-size]'));
+        const search = document.getElementById('branchSearchFilter');
+        const ascending = document.getElementById('branchSortAscending');
+        const descending = document.getElementById('branchSortDescending');
         if (!body || !buttons.length) return;
 
         const rows = Array.from(body.querySelectorAll('tr[data-branch-id]'));
-        rows.sort((a, b) => Number(b.dataset.branchId) - Number(a.dataset.branchId))
-            .forEach(row => body.appendChild(row));
-
         let pageSize = Number(sessionStorage.getItem('branchPageSize')) || 20;
+        let direction = -1;
         function render() {
-            rows.forEach((row, index) => row.hidden = index >= pageSize);
+            const query = (search.value || '').trim().toLocaleLowerCase();
+            const matched = rows.filter(row => (row.dataset.branchSearch || '').toLocaleLowerCase().includes(query))
+                .sort((a, b) => direction * (Number(a.dataset.branchId) - Number(b.dataset.branchId)));
+            matched.forEach((row, index) => { body.appendChild(row); row.hidden = index >= pageSize; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
             buttons.forEach(button => button.classList.toggle('active', Number(button.dataset.pageSize) === pageSize));
+            ascending.classList.toggle('active', direction === 1);
+            descending.classList.toggle('active', direction === -1);
             if (summary) summary.textContent = `${Math.min(pageSize, rows.length)} of ${rows.length}`;
         }
         buttons.forEach(button => button.addEventListener('click', function () {
@@ -384,6 +396,9 @@
             sessionStorage.setItem('branchPageSize', pageSize);
             render();
         }));
+        search.addEventListener('input', render);
+        ascending.addEventListener('click', () => { direction = 1; render(); });
+        descending.addEventListener('click', () => { direction = -1; render(); });
         render();
     });
 </script>

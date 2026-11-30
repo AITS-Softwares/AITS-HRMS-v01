@@ -76,8 +76,6 @@
 @model Erp_Aits.Models.LeaveAllocation
 @{
     ViewBag.Title = "New Leave Allocation";
-    var leavePeriods = ViewBag.LeavePeriods as List<string> ?? new List<string>();
-    var leavePolicies = ViewBag.LeavePolicies as List<string> ?? new List<string>();
 }
 
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
@@ -164,27 +162,6 @@
                 <input id="leaveAllocationToDate" name="ToDate" type="date" value="@(Model.ToDate != default ? Model.ToDate.ToString("yyyy-MM-dd") : "")" class="form-control" required />
             </div>
 
-            <div class="col-md-6">
-                <label class="form-label">Leave Period</label>
-                <select name="LeavePeriod" class="form-control">
-                    <option value="">-- Select Leave Period --</option>
-                    @foreach (var period in leavePeriods)
-                    {
-                        <!option value="@period" @(Model.LeavePeriod == period ? "selected" : "")>@period</!option>
-                    }
-                </select>
-            </div>
-
-            <div class="col-md-6">
-                <label class="form-label">Leave Policy *</label>
-                <select name="LeavePolicy" class="form-control" required>
-                    <option value="">-- Select Leave Policy --</option>
-                    @foreach (var policy in leavePolicies)
-                    {
-                        <!option value="@policy" @(Model.LeavePolicy == policy ? "selected" : "")>@policy</!option>
-                    }
-                </select>
-            </div>
 
         </div>
     </div>

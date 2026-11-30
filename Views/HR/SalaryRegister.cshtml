@@ -38,6 +38,8 @@
     .salary-register__metric { border-color:#cbd8e5; border-top:0; border-left:4px solid #2563eb; background:#f8fbfe; }
     .salary-register__metric:nth-child(2) { border-left-color:#0f766e; background:#f1fbf9; }.salary-register__metric:nth-child(3) { border-left-color:#d97706; background:#fff9ed; }
     .salary-register__panel { border-color:#cbd8e5; }.salary-register__tools { background:#f4f8fc; border-color:#dbe3ec; }.salary-register__tools h5 { color:#14253d; }
+    .salary-register__search { width:280px; max-width:100%; height:38px; border:1px solid #b8c7d7; border-radius:6px; padding:8px 11px; background:#fff; color:#172033; }
+    .salary-register__search:focus { outline:2px solid #bfdbfe; border-color:#2563eb; }
 </style>
 
 <div class="salary-register">
@@ -56,14 +58,14 @@
     </section>
 
     <section class="salary-register__panel">
-        <div class="salary-register__tools"><h5>Payroll Entries</h5><span>ERPNext payroll records</span></div>
+        <div class="salary-register__tools"><h5>Payroll Entries</h5><input id="payrollEntryIdSearch" class="salary-register__search" type="search" placeholder="Search Payroll Entry ID" aria-label="Search Payroll Entry ID" /></div>
         @if (Model.Any())
         {
             <div class="table-responsive"><table class="table"><thead><tr><th>Register</th><th>Company</th><th>Payroll Period</th><th>Frequency</th><th>Employees</th><th>Status</th></tr></thead><tbody>
             @foreach (var item in Model)
             {
                 var statusClass = "status-" + (item.Status ?? "Draft").ToLowerInvariant().Replace(" ", "-");
-                <tr><td class="salary-register__code"><a asp-action="PayrollEntryDetails" asp-route-id="@item.Name">@item.Name</a></td><td>@item.Company</td><td><div>@item.StartDate.ToString("dd MMM yyyy") - @item.EndDate.ToString("dd MMM yyyy")</div><small class="salary-register__muted">Posted @item.PostingDate.ToString("dd MMM yyyy")</small></td><td>@item.PayrollFrequency</td><td>@(item.NumberOfEmployees?.ToString() ?? "-")</td><td><span class="salary-register__status @statusClass">@item.Status</span></td></tr>
+                <tr data-payroll-entry-id="@item.Name"><td class="salary-register__code"><a asp-action="PayrollEntryDetails" asp-route-id="@item.Name">@item.Name</a></td><td>@item.Company</td><td><div>@item.StartDate.ToString("dd MMM yyyy") - @item.EndDate.ToString("dd MMM yyyy")</div><small class="salary-register__muted">Posted @item.PostingDate.ToString("dd MMM yyyy")</small></td><td>@item.PayrollFrequency</td><td>@(item.NumberOfEmployees?.ToString() ?? "-")</td><td><span class="salary-register__status @statusClass">@item.Status</span></td></tr>
             }
             </tbody></table></div>
         }
@@ -73,3 +75,16 @@
         }
     </section>
 </div>
+<script>
+    (function () {
+        const search = document.getElementById('payrollEntryIdSearch');
+        const rows = Array.from(document.querySelectorAll('[data-payroll-entry-id]'));
+        if (!search) return;
+        search.addEventListener('input', function () {
+            const value = search.value.trim().toLowerCase();
+            rows.forEach(function (row) {
+                row.style.display = !value || row.dataset.payrollEntryId.toLowerCase().includes(value) ? '' : 'none';
+            });
+        });
+    })();
+</script>

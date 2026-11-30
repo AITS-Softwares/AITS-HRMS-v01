@@ -16,6 +16,9 @@
     var selectedStructure = ViewBag.SelectedSalaryStructure?.ToString() ?? "";
 }
 <style>.payroll-form{max-width:1210px;margin:0 auto;padding:26px;background:#eaf0f6;border:1px solid #d4e0eb;border-radius:8px}.head{display:flex;justify-content:space-between;align-items:center;padding:20px 24px;background:#14253d;border-radius:7px;color:#fff}.head h1{font-size:22px;margin:0}.save{border:0;background:#0f766e;color:#fff;padding:9px 17px;border-radius:7px;font-weight:650}.card{margin-top:18px;background:#fff;border:1px solid #cbd8e5;border-radius:8px;overflow:hidden}.section{padding:20px;border-bottom:1px solid #dbe3ec}.section h2{font-size:17px;margin:0 0 16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}.field label{display:block;font-size:13px;color:#374151;margin-bottom:7px}.input,.select{box-sizing:border-box;width:100%;height:36px;border:1px solid #b8c7d7;border-radius:8px;padding:7px 10px;background:#fbfdff;font-size:14px}.input[readonly]{background:#f2f6f9;color:#526375}.table{width:100%;border-collapse:collapse;border:1px solid #d7e0e9;border-radius:8px;overflow:hidden}.table th,.table td{padding:8px;border-bottom:1px solid #e5e7eb;font-size:13px}.table th{background:#f4f8fc;color:#526375;text-align:left}.table input,.table select{width:100%;height:32px;box-sizing:border-box;border:1px solid #b8c7d7;border-radius:6px;padding:5px}.add{margin-top:10px;border:0;background:#dce8f1;color:#172033;border-radius:7px;padding:7px 12px}.search-select{position:relative}.search-menu{display:none;position:fixed;z-index:3000;max-height:260px;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:6px;box-shadow:0 10px 20px rgba(15,23,42,.18)}.search-menu button{display:block;width:100%;padding:8px 10px;border:0;background:#fff;text-align:left}.search-menu button:hover{background:#e8f3f3;color:#0f766e}@@media(max-width:800px){.payroll-form{padding:12px}.grid{grid-template-columns:1fr}.section{overflow:auto}.table{min-width:600px}}</style>
+<style>
+    .assignment-employee-picker{position:relative}.assignment-employee-value{position:absolute;width:1px!important;height:1px!important;opacity:0;pointer-events:none}.assignment-employee-input{border-color:#8fc9c5!important;background:#fff!important;color:#17486c}.assignment-employee-input:focus{border-color:#008d88!important;box-shadow:0 0 0 3px rgba(0,141,136,.14)!important}.assignment-employee-menu{position:absolute;z-index:60;top:calc(100% + 5px);left:0;right:0;max-height:265px;overflow-y:auto;padding:5px;border:1px solid #8fc9c5;border-radius:7px;background:#fff;box-shadow:0 14px 28px rgba(0,100,101,.18)}.assignment-employee-option{display:block;width:100%;padding:9px 11px;border:0;border-radius:5px;background:transparent;color:#17486c;text-align:left}.assignment-employee-option:hover{background:#e7f5f8}.assignment-employee-option strong,.assignment-employee-option small{display:block}.assignment-employee-option small{color:#587788}.assignment-employee-create{display:block;margin-top:4px;padding:10px 11px;border-top:1px solid #dbe9ee;color:#008d88;font-weight:750;text-decoration:none}
+</style>
 <div class="payroll-form">
     <form method="post" asp-action="CreateSalaryStructureAssignment">
         @Html.AntiForgeryToken()
@@ -24,7 +27,7 @@
         <main class="card">
             <section class="section">
                 <div class="grid">
-                    <div class="field"><label>Employee *</label><select name="Employee" id="employee" class="select" required><option value="">Select employee</option>@foreach (var x in employees) { <option value="@x.Id" data-name="@x.EmployeeName" data-department="@x.Department" data-designation="@x.Designation" data-grade="@x.Grade" data-branch="@x.Branch" data-employee-type="@x.EmployeeType" data-company="@x.Company">@x.Id - @x.EmployeeName</option> }</select></div>
+                    <div class="field"><label>Employee *</label><div class="assignment-employee-picker"><select name="Employee" id="employee" class="select assignment-employee-value"><option value="">Select employee</option>@foreach (var x in employees) { <option value="@x.Id" data-name="@x.EmployeeName" data-department="@x.Department" data-designation="@x.Designation" data-grade="@x.Grade" data-branch="@x.Branch" data-employee-type="@x.EmployeeType" data-company="@x.Company">@x.Id - @x.EmployeeName</option> }</select><input id="employeeSearch" class="input assignment-employee-input" required placeholder="Search employee code or name" autocomplete="off" /><div id="employeeSearchMenu" class="assignment-employee-menu" hidden></div></div></div>
                     <div class="field"><label>Employee Name</label><input id="employeeName" class="input" readonly /></div>
                     <div class="field"><label>Branch</label><select name="Branch" id="branch" class="select searchable"><option value="">Select branch</option>@foreach (var x in branches) { <option value="@x">@x</option> }</select></div>
                     <div class="field"><label>Department</label><select name="Department" id="department" class="select searchable"><option value="">Select department</option>@foreach (var x in departments) { <option value="@x">@x</option> }</select></div>
@@ -68,6 +71,28 @@ emp.addEventListener('change', () => {
     setSelectValue('employeeType', o.dataset.employeeType || '');
     setSelectValue('company', o.dataset.company || '');
 });
+
+(() => {
+    const input = document.getElementById('employeeSearch'), menu = document.getElementById('employeeSearchMenu');
+    const employees = [...emp.options].slice(1).map(option => ({ value: option.value, label: option.text, name: option.dataset.name || '' }));
+    const render = () => {
+        const query = input.value.trim().toLowerCase();
+        const matches = employees.filter(employee => !query || employee.label.toLowerCase().includes(query)).slice(0, 5);
+        menu.replaceChildren();
+        matches.forEach(employee => {
+            const button = document.createElement('button'), code = document.createElement('strong'), name = document.createElement('small');
+            button.type = 'button'; button.className = 'assignment-employee-option'; code.textContent = employee.value; name.textContent = employee.name;
+            button.append(code, name);
+            button.onclick = () => { emp.value = employee.value; input.value = employee.label; menu.hidden = true; emp.dispatchEvent(new Event('change')); };
+            menu.appendChild(button);
+        });
+        const create = document.createElement('a'); create.className = 'assignment-employee-create'; create.href = '@Url.Action("CreateEmployee", "HR")'; create.textContent = '+ Create a new Employee'; menu.appendChild(create);
+        menu.hidden = false;
+    };
+    input.addEventListener('focus', render);
+    input.addEventListener('input', () => { emp.value = ''; emp.dispatchEvent(new Event('change')); render(); });
+    document.addEventListener('click', event => { if (!event.target.closest('.assignment-employee-picker')) menu.hidden = true; });
+})();
 
 document.getElementById('addCost').addEventListener('click', () => {
     const tr = document.querySelector('#costRows tr').cloneNode(true);

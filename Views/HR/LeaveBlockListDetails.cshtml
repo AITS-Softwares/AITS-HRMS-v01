@@ -26,6 +26,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">Leave Block List - @Model.LeaveBlockListName</h4>
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Leave Block List", ["AttachmentRecordId"] = Model.Id })
             <a href="@Url.Action("LeaveBlockList", "HR")" class="btn btn-outline-secondary btn-sm">Back</a>
             <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
             <button type="submit"

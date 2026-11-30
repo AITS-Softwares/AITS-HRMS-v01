@@ -8,15 +8,24 @@ namespace Erp_Aits.Services
     public class ShiftTypeService
     {
         private readonly string _connectionString;
+        private static readonly object ShiftTypeSchemaLock = new();
+        private static bool _shiftTypeSchemaEnsured;
 
         public ShiftTypeService(string connectionString)
         {
             _connectionString = connectionString;
-            EnsureColumns();
         }
 
         private void EnsureColumns()
         {
+            if (_shiftTypeSchemaEnsured)
+                return;
+
+            lock (ShiftTypeSchemaLock)
+            {
+                if (_shiftTypeSchemaEnsured)
+                    return;
+
             const string sql = @"
 IF COL_LENGTH('dbo.ShiftTypes', 'DetermineCheckInAndCheckOut') IS NULL ALTER TABLE dbo.ShiftTypes ADD DetermineCheckInAndCheckOut NVARCHAR(255) NULL;
 IF COL_LENGTH('dbo.ShiftTypes', 'WorkingHoursCalculationBasedOn') IS NULL ALTER TABLE dbo.ShiftTypes ADD WorkingHoursCalculationBasedOn NVARCHAR(255) NULL;
@@ -38,15 +47,18 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
                 using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 30 };
                 conn.Open();
                 cmd.ExecuteNonQuery();
+                _shiftTypeSchemaEnsured = true;
             }
             catch (SqlException)
             {
                 // Existing Shift Type records remain usable if the schema is temporarily locked.
             }
+            }
         }
 
         public List<ShiftType> GetAll(string idFilter = null)
         {
+            EnsureColumns();
             var list = new List<ShiftType>();
 
             using (var conn = new SqlConnection(_connectionString))
@@ -99,6 +111,7 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
         }
         public ShiftType GetById(int id)
         {
+            EnsureColumns();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = @"
@@ -124,6 +137,7 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
 
         public ShiftType GetByName(string name)
         {
+            EnsureColumns();
             if (string.IsNullOrWhiteSpace(name)) return null;
 
             using (var conn = new SqlConnection(_connectionString))
@@ -151,6 +165,7 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
 
         public ShiftType GetByCode(string code)
         {
+            EnsureColumns();
             if (string.IsNullOrWhiteSpace(code)) return null;
 
             using (var conn = new SqlConnection(_connectionString))
@@ -193,6 +208,7 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
 
         public int Insert(ShiftType model)
         {
+            EnsureColumns();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = @"
@@ -222,6 +238,7 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
 
         public void Update(ShiftType model)
         {
+            EnsureColumns();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = @"
@@ -276,6 +293,7 @@ IF COL_LENGTH('dbo.ShiftTypes', 'EarlyExitGracePeriod') IS NULL ALTER TABLE dbo.
 
         public int UpsertFromErpNextBatch(List<ShiftType> items, HashSet<string> erpNames)
         {
+            EnsureColumns();
             if (items == null || items.Count == 0) return 0;
 
             using (var conn = new SqlConnection(_connectionString))

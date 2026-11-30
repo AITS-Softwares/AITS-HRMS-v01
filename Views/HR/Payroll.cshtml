@@ -265,6 +265,20 @@
     }
 </style>
 
+<style>
+    .payroll-page { background: linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); border:1px solid #d3e3ed; border-radius:8px; box-shadow:none; color:#19354c; max-width:none; padding:24px; }
+    .payroll-title-row { background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%); border-radius:8px; box-shadow:0 12px 26px rgba(21,59,91,.16); color:#fff; margin:0 0 24px; padding:22px 24px; }
+    .payroll-title,.setup-heading,.setup-detail-title,.chart-title,.workspace-section h5,.workspace-section h6 { color:#153b5b; }
+    .payroll-title-row .payroll-title { color:#fff; }
+    .payroll-menu-icon { background:rgba(255,255,255,.14); border-radius:6px; color:#fff; }
+    .setup-card,.chart-card,.workspace-section { background:rgba(255,255,255,.96); border:1px solid #c9dce8; border-radius:8px; box-shadow:none; padding:22px; }
+    .setup-card { border-bottom:1px solid #c9dce8; }
+    .setup-item.active,.setup-item:hover { background:#e8f2f6; color:#153b5b; }
+    .create-entry-btn,.bottom-btn { background:#087f7b; color:#fff; }
+    .workspace-section a,.setup-detail-link { color:#315d78; }
+    .workspace-section a:hover,.setup-detail-link:hover { color:#087f7b; }
+</style>
+
 <div class="payroll-page">
     <div class="payroll-title-row">
         <button type="button" class="payroll-menu-icon">≡</button>
@@ -399,7 +413,7 @@
             <h6>Quick Links</h6>
             <a class="workspace-link" href="@Url.Action("PayrollEntry", "HR")">Payroll Entry <span class="external-arrow">↗</span></a>
             <br />
-            <a class="workspace-link" href="#">Salary Slip <span class="external-arrow">↗</span></a>
+            <a class="workspace-link" href="@Url.Action("SalarySlip", "HR")">Salary Slip <span class="external-arrow">↗</span></a>
         </div>
 
         <div class="workspace-section">

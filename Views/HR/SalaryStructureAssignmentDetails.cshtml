@@ -25,6 +25,7 @@
         <header class="head">
             <h1>@id</h1>
             <div class="actions">
+                @if (!string.IsNullOrWhiteSpace(id)) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Salary Structure Assignment", ["AttachmentRecordId"] = id }) }
                 <a asp-action="SalaryStructureAssignment">Back to Assignments</a>
                 @if (isDraft && !readyToSubmit)
                 {

@@ -1,0 +1,6 @@
+@model Erp_Aits.Models.EmployeeHealthInsurance
+@{ ViewData["Title"] = Model.Name; }
+<div class="container-fluid py-4" style="max-width:900px">
+ <div class="p-4 mb-4 text-white rounded-3 shadow-sm d-flex justify-content-between align-items-center" style="background:linear-gradient(110deg,#173d5d,#008b83)"><h2 class="mb-0">@Model.Name</h2><a class="btn btn-light" asp-action="Index">Back to list</a></div>
+ <div class="card shadow-sm"><div class="card-body p-4"><label class="form-label fw-semibold">Health Insurance Name</label><input class="form-control mb-4" value="@Model.Name" readonly /><div class="d-flex gap-2"><a class="btn text-white" style="background:#008b83" asp-action="Edit" asp-route-name="@Model.Name">Edit</a><form method="post" asp-action="Delete" asp-route-name="@Model.Name" onsubmit="return confirm('Delete this provider from ERPNext?')"><button class="btn btn-outline-danger">Delete</button></form></div></div></div>
+</div>

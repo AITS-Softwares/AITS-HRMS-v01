@@ -34,6 +34,13 @@
         </div>
     </div>
 
+    <div class="ea-live-filters" aria-label="Filter employee advances">
+        <div><label for="employeeAdvanceIdFilter">ID</label><input id="employeeAdvanceIdFilter" type="search" placeholder="Search ID" autocomplete="off" /></div>
+        <div><label for="employeeAdvanceNameFilter">Employee Name</label><input id="employeeAdvanceNameFilter" type="search" placeholder="Search employee name" autocomplete="off" /></div>
+        <button id="employeeAdvanceSortAscending" class="ea-sort-button" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+        <button id="employeeAdvanceSortDescending" class="ea-sort-button active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
+    </div>
+
     <div class="ea-table-wrapper">
         <table class="table table-hover align-middle ea-table mb-0">
             <thead>
@@ -42,10 +49,10 @@
                     <th>Employee Name</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="employeeAdvanceRows">
                 @foreach (var ea in Model)
                 {
-                    <tr onclick="location.href='@Url.Action("EmployeeAdvanceDetails", "HR", new { id = ea.Id })'">
+                    <tr data-advance-id="@ea.Id @ea.EmployeeAdvanceCode" data-advance-name="@ea.EmployeeName" onclick="location.href='@Url.Action("EmployeeAdvanceDetails", "HR", new { id = ea.Id })'">
                         <td>
                             <span class="ea-code-badge">@ea.EmployeeAdvanceCode</span>
                         </td>
@@ -73,14 +80,7 @@
 </div>
 
 <style>
-    .ea-card {
-        background: #fff;
-        border-radius: 14px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
-        padding: 1.25rem 1.5rem 0.5rem;
-        margin: 0 auto;
-        max-width: 100%;
-    }
+    .ea-card { background:linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); border:1px solid #d3e3ed; border-radius:8px; box-shadow:none; color:#19354c; margin:20px auto; max-width:1480px; padding:24px; }
 
     .ea-header {
         display: flex;
@@ -88,9 +88,12 @@
         justify-content: space-between;
         align-items: center;
         gap: 0.75rem;
-        margin-bottom: 1.25rem;
-        border-bottom: 1px solid #eee;
-        padding-bottom: 1rem;
+        background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%);
+        border-radius:8px;
+        box-shadow:0 12px 26px rgba(21,59,91,.16);
+        color:#fff;
+        margin-bottom:18px;
+        padding:19px 21px;
     }
 
     .ea-title {
@@ -110,6 +113,10 @@
     }
 
     .ea-btn {
+        background:#fff;
+        border-color:#fff;
+        color:#153b5b;
+        font-weight:700;
         border-radius: 8px;
         white-space: nowrap;
     }
@@ -117,24 +124,30 @@
     .ea-table-wrapper {
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
-        border-radius: 10px;
+        background:#fff;
+        border:1px solid #c9dce8;
+        border-radius:8px;
     }
 
+    .ea-live-filters{display:grid;grid-template-columns:1fr 1.3fr auto auto;gap:10px;align-items:end;margin:0 0 14px}.ea-live-filters label{display:block;margin:0 0 5px;color:#315369;font-size:11px;font-weight:750}.ea-live-filters input{width:100%;height:38px;border:1px solid #b9dce1;border-radius:6px;padding:7px 10px;color:#19354c}.ea-live-filters input:focus{outline:0;border-color:#087f7b;box-shadow:0 0 0 3px rgba(8,127,123,.12)}.ea-sort-button{width:40px;height:38px;border:1px solid #b9dce1;border-radius:6px;background:#edf8f7;color:#087f7b;font-size:19px;font-weight:800}.ea-sort-button.active{background:#087f7b;color:#fff}
+
     .ea-table thead tr {
-        background: #f8f9fa;
+        background: #e8f3f8;
     }
 
     .ea-table thead th {
         font-size: 0.8rem;
         text-transform: uppercase;
         letter-spacing: 0.04em;
-        color: #6c757d;
-        border-bottom: 2px solid #eee;
+        color: #153b5b;
+        border-bottom: 2px solid #c9dce8;
         padding: 0.75rem 1rem;
         white-space: nowrap;
     }
 
     .ea-table tbody td {
+        border-color:#e7f0f4;
+        color:#315369;
         padding: 0.85rem 1rem;
     }
 
@@ -144,13 +157,13 @@
     }
 
         .ea-table tbody tr:hover {
-            background-color: #f5f7fa;
+            background-color: #edf8f7;
         }
 
     .ea-code-badge {
         display: inline-block;
-        background: #eef1f5;
-        color: #333;
+        background: #e0f1fa;
+        color: #245e82;
         font-weight: 600;
         font-size: 0.85rem;
         padding: 0.3rem 0.65rem;
@@ -168,7 +181,7 @@
         height: 32px;
         min-width: 32px;
         border-radius: 50%;
-        background: #212529;
+        background: linear-gradient(135deg,#153b5b,#087f7b);
         color: #fff;
         font-weight: 600;
         font-size: 0.85rem;
@@ -219,3 +232,40 @@
         }
     }
 </style>
+
+<script>
+    (() => {
+        const body = document.getElementById('employeeAdvanceRows');
+        if (!body) return;
+        const rows = [...body.querySelectorAll('tr[data-advance-id]')];
+        const idFilter = document.getElementById('employeeAdvanceIdFilter');
+        const nameFilter = document.getElementById('employeeAdvanceNameFilter');
+        const ascending = document.getElementById('employeeAdvanceSortAscending');
+        const descending = document.getElementById('employeeAdvanceSortDescending');
+        let direction = -1;
+        let emptyRow;
+        if (rows.length) {
+            emptyRow = document.createElement('tr');
+            emptyRow.hidden = true;
+            emptyRow.innerHTML = '<td colspan="2" class="ea-empty">No employee advances match this search.</td>';
+            body.appendChild(emptyRow);
+        }
+        const includes = (value, query) => (value || '').toLocaleLowerCase().includes(query);
+        const paint = () => {
+            const id = idFilter.value.trim().toLocaleLowerCase();
+            const name = nameFilter.value.trim().toLocaleLowerCase();
+            const matched = rows.filter(row => includes(row.dataset.advanceId, id) && includes(row.dataset.advanceName, name))
+                .sort((a, b) => direction * (+a.dataset.advanceId.split(' ')[0] - +b.dataset.advanceId.split(' ')[0]));
+            matched.forEach(row => { body.appendChild(row); row.hidden = false; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
+            if (emptyRow) emptyRow.hidden = matched.length !== 0;
+            ascending.classList.toggle('active', direction === 1);
+            descending.classList.toggle('active', direction === -1);
+        };
+        idFilter.addEventListener('input', paint);
+        nameFilter.addEventListener('input', paint);
+        ascending.onclick = () => { direction = 1; paint(); };
+        descending.onclick = () => { direction = -1; paint(); };
+        paint();
+    })();
+</script>

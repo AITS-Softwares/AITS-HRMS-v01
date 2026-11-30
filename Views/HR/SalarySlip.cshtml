@@ -5,7 +5,7 @@
 
 <style>
     .erp-list-page {
-        max-width: 945px;
+        max-width: 1420px;
         margin: 0 auto;
         padding: 24px;
         background: #eaf0f6;
@@ -78,9 +78,9 @@
 
     .list-filter-row {
         display: grid;
-        grid-template-columns: 105px 105px 105px 105px 1fr auto auto auto;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         gap: 8px;
-        padding: 10px 12px 6px;
+        padding: 10px 12px;
         border-bottom: 1px solid #dbe3ec;
         background: #f4f8fc;
         align-items: center;
@@ -131,6 +131,49 @@
         font-size: 12px;
     }
 
+    .salary-slip-table-wrap {
+        width: 100%;
+        overflow: hidden;
+    }
+
+    .salary-slip-table {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+    .salary-slip-table th,
+    .salary-slip-table td {
+        padding: 12px 14px;
+        border-bottom: 1px solid #dbe3ec;
+        text-align: left;
+        vertical-align: middle;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .salary-slip-table th {
+        background: #e8eff6;
+        color: #14253d;
+        font-size: 13px;
+        font-weight: 750;
+    }
+
+    .salary-slip-table tbody tr { cursor: pointer; }
+    .salary-slip-table tbody tr:hover { background: #eef8f7; }
+    .salary-slip-table td a { color: #04766d; font-weight: 700; text-decoration: none; }
+    .salary-slip-table td a:hover { text-decoration: underline; }
+
+    .salary-slip-table th:nth-child(1), .salary-slip-table td:nth-child(1) { width: 16%; }
+    .salary-slip-table th:nth-child(2), .salary-slip-table td:nth-child(2) { width: 10%; }
+    .salary-slip-table th:nth-child(3), .salary-slip-table td:nth-child(3) { width: 12%; }
+    .salary-slip-table th:nth-child(4), .salary-slip-table td:nth-child(4) { width: 18%; }
+    .salary-slip-table th:nth-child(5), .salary-slip-table td:nth-child(5) { width: 14%; }
+    .salary-slip-table th:nth-child(6), .salary-slip-table td:nth-child(6) { width: 10%; }
+    .salary-slip-table th:nth-child(7), .salary-slip-table td:nth-child(7) { width: 8%; }
+    .salary-slip-table th:nth-child(8), .salary-slip-table td:nth-child(8) { width: 12%; }
+
     .pagination-row {
         position: absolute;
         left: 16px;
@@ -169,28 +212,19 @@
     </div>
 
     <main class="list-card">
-        <form method="get">
+        <form id="salarySlipFilterForm" method="get">
             <div class="list-filter-row">
-                <input type="text" name="id" class="erp-input" placeholder="ID" value="@Context.Request.Query["id"]" />
-                <input type="text" name="employee" class="erp-input" placeholder="Employee" value="@Context.Request.Query["employee"]" />
-                <input type="text" name="employeeName" class="erp-input" placeholder="Employee Name" value="@Context.Request.Query["employeeName"]" />
-                <input type="text" name="company" class="erp-input" placeholder="Company" value="@Context.Request.Query["company"]" />
-                <div></div>
-                <button type="submit" class="erp-btn erp-btn-light">Filter</button>
-                <button type="button" class="erp-btn erp-btn-light">Last Updated On</button>
-                <button type="button" class="erp-btn erp-btn-light">⊘</button>
-            </div>
-
-            <div class="list-filter-row-second">
-                <input type="text" name="department" class="erp-input" placeholder="Department" value="@Context.Request.Query["department"]" />
-                <input type="text" name="branch" class="erp-input" placeholder="Branch" value="@Context.Request.Query["branch"]" />
-                <input type="text" name="salaryStructure" class="erp-input" placeholder="Salary Structure" value="@Context.Request.Query["salaryStructure"]" />
-                <div></div>
+                <input type="text" name="id" class="erp-input salary-slip-filter" placeholder="ID" value="@Context.Request.Query["id"]" />
+                <input type="text" name="employeeName" class="erp-input salary-slip-filter" placeholder="Employee Name" value="@Context.Request.Query["employeeName"]" />
+                <input type="text" name="company" class="erp-input salary-slip-filter" placeholder="Company" value="@Context.Request.Query["company"]" />
+                <input type="text" name="department" class="erp-input salary-slip-filter" placeholder="Department" value="@Context.Request.Query["department"]" />
+                <input type="text" name="branch" class="erp-input salary-slip-filter" placeholder="Branch" value="@Context.Request.Query["branch"]" />
+                <input type="text" name="salaryStructure" class="erp-input salary-slip-filter" placeholder="Salary Structure" value="@Context.Request.Query["salaryStructure"]" />
             </div>
         </form>
 
         @if (slips.Any()) {
-            <div style="overflow:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th>ID</th><th>Employee</th><th>Employee Name</th><th>Company</th><th>Salary Structure</th><th>Posting Date</th><th>Status</th><th>Modified</th></tr></thead><tbody>@foreach (var slip in slips) { <tr><td>@slip.Name</td><td>@slip.Employee</td><td>@slip.EmployeeName</td><td>@slip.Company</td><td>@slip.SalaryStructure</td><td>@slip.PostingDate</td><td>@slip.Status</td><td>@slip.Modified</td></tr> }</tbody></table></div>
+            <div class="salary-slip-table-wrap"><table class="salary-slip-table"><thead><tr><th>ID</th><th>Employee</th><th>Employee Name</th><th>Company</th><th>Salary Structure</th><th>Posting Date</th><th>Status</th><th>Modified</th></tr></thead><tbody>@foreach (var slip in slips) { var detailUrl = Url.Action("SalarySlipDetails", "HR", new { id = slip.Name }); <tr class="salary-slip-row" data-open-url="@detailUrl"><td title="@slip.Name"><a href="@detailUrl">@slip.Name</a></td><td title="@slip.Employee">@slip.Employee</td><td title="@slip.EmployeeName">@slip.EmployeeName</td><td title="@slip.Company">@slip.Company</td><td title="@slip.SalaryStructure">@slip.SalaryStructure</td><td title="@slip.PostingDate">@slip.PostingDate</td><td title="@slip.Status">@slip.Status</td><td title="@slip.Modified">@slip.Modified</td></tr> }</tbody></table></div>
         } else {
             <div class="empty-state"><div class="empty-icon">☷</div><div class="empty-text">No Salary Slips found in ERPNext</div><a href="@Url.Action("CreateSalarySlip", "HR")" class="erp-btn erp-btn-light">Create Salary Slip</a></div>
         }
@@ -203,3 +237,21 @@
         </div>
     </main>
 </div>
+<script>
+    document.querySelectorAll('.salary-slip-row').forEach(function (row) {
+        row.addEventListener('click', function (event) {
+            if (event.target.closest('a, button, input')) return;
+            window.location.href = row.dataset.openUrl;
+        });
+    });
+    (function () {
+        const form = document.getElementById('salarySlipFilterForm');
+        let searchTimer;
+        document.querySelectorAll('.salary-slip-filter').forEach(function (input) {
+            input.addEventListener('input', function () {
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(function () { form.submit(); }, 400);
+            });
+        });
+    })();
+</script>

@@ -40,6 +40,7 @@
         </div>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Travel Request", ["AttachmentRecordId"] = Model.Id })
             <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
             <button type="submit"
                     form="deleteTravelRequestForm"

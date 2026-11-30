@@ -9,33 +9,17 @@
     <a href="@Url.Action("CreateInterviewFeedback", "HR")" class="btn btn-dark btn-sm">+ Add Interview Feedback</a>
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-auto">
-        <input type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="interview" class="form-control form-control-sm" placeholder="Interview" value="@ViewBag.InterviewFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="interviewRound" class="form-control form-control-sm" placeholder="Interview Round" value="@ViewBag.RoundFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="jobApplicant" class="form-control form-control-sm" placeholder="Job Applicant" value="@ViewBag.ApplicantFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="interviewer" class="form-control form-control-sm" placeholder="Interviewer" value="@ViewBag.InterviewerFilter" />
-    </div>
-    <div class="col-auto">
-        <select name="result" class="form-select form-select-sm">
-            <option value="">Result</option>
-            <option value="Cleared" selected="@(ViewBag.ResultFilter == "Cleared")">Cleared</option>
-            <option value="Rejected" selected="@(ViewBag.ResultFilter == "Rejected")">Rejected</option>
-        </select>
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
-    </div>
-</form>
+<div class="interview-feedback-filters">
+    <input id="feedbackRoundFilter" type="search" placeholder="Search interview round" autocomplete="off" />
+    <input id="feedbackInterviewerFilter" type="search" placeholder="Search interviewer" autocomplete="off" />
+    <select id="feedbackResultFilter">
+        <option value="">All results</option>
+        <option value="Cleared">Cleared</option>
+        <option value="Rejected">Rejected</option>
+    </select>
+    <button id="feedbackAsc" type="button" title="Sort by ID ascending">↑</button>
+    <button id="feedbackDesc" type="button" class="active" title="Sort by ID descending">↓</button>
+</div>
 
 <table class="table table-hover align-middle">
     <thead>
@@ -48,10 +32,10 @@
             <th>Result</th>
         </tr>
     </thead>
-    <tbody>
+    <tbody id="interviewFeedbackRows">
         @foreach (var f in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("InterviewFeedbackDetails", "HR", new { id = f.Id })'">
+            <tr data-feedback-id="@f.Id" data-feedback-round="@f.InterviewRound" data-feedback-interviewer="@f.Interviewer" data-feedback-result="@f.Result" style="cursor:pointer" onclick="window.location='@Url.Action("InterviewFeedbackDetails", "HR", new { id = f.Id })'">
                 <td>@f.Id</td>
                 <td>@f.InterviewId</td>
                 <td>@f.InterviewRound</td>
@@ -71,3 +55,22 @@
 }
 </div>
 @await Html.PartialAsync("_RecruitmentTheme")
+<style>
+    .interview-feedback-filters{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;overflow-x:auto;margin:0 0 12px;padding-bottom:2px}
+    .interview-feedback-filters input,.interview-feedback-filters select{height:38px;min-width:200px;border:1px solid #cbd8e5;border-radius:7px;padding:7px 10px;background:#fff}
+    .interview-feedback-filters select{min-width:145px}
+    .interview-feedback-filters button{flex:0 0 auto;width:40px;height:38px;border:1px solid #cbd8e5;border-radius:7px;background:#edf8f7;color:#087c78;font-size:19px;font-weight:800}
+    .interview-feedback-filters button.active{background:#087c78;color:#fff}
+</style>
+<script>
+(() => {
+    const body=document.getElementById('interviewFeedbackRows');if(!body)return;
+    const rows=[...body.querySelectorAll('tr[data-feedback-id]')];
+    const round=document.getElementById('feedbackRoundFilter'),interviewer=document.getElementById('feedbackInterviewerFilter'),result=document.getElementById('feedbackResultFilter'),up=document.getElementById('feedbackAsc'),down=document.getElementById('feedbackDesc');
+    let direction=-1,empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="6" class="text-center text-muted py-4">No interview feedback matches these filters.</td>';body.appendChild(empty);}
+    const includes=(value,query)=>(value||'').toLowerCase().includes(query.trim().toLowerCase());
+    const paint=()=>{const visible=rows.filter(row=>includes(row.dataset.feedbackRound,round.value)&&includes(row.dataset.feedbackInterviewer,interviewer.value)&&(!result.value||row.dataset.feedbackResult===result.value)).sort((a,b)=>direction*(Number(a.dataset.feedbackId)-Number(b.dataset.feedbackId)));visible.forEach(row=>{body.appendChild(row);row.hidden=false;});rows.filter(row=>!visible.includes(row)).forEach(row=>row.hidden=true);if(empty)empty.hidden=visible.length!==0;up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1);};
+    [round,interviewer].forEach(input=>input.addEventListener('input',paint));result.addEventListener('change',paint);up.onclick=()=>{direction=1;paint();};down.onclick=()=>{direction=-1;paint();};paint();
+})();
+</script>

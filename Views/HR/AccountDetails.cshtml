@@ -17,7 +17,7 @@
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
 @if (doc != null) {
 <form method="post" action="@action">@Html.AntiForgeryToken()
-<header class="h"><h1>@V("name")</h1><div class="actions"><a asp-action="Account">Back to Accounts</a><button type="submit" class="save">Save</button></div></header>
+<header class="h"><h1>@V("name")</h1><div class="actions">@if (!string.IsNullOrWhiteSpace(V("name"))) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Account", ["AttachmentRecordId"] = V("name") }) }<a asp-action="Account">Back to Accounts</a><button type="submit" class="save">Save</button></div></header>
 <main class="card"><section class="s"><h2>Account</h2><div class="g">
 <label class="check"><input type="checkbox" name="Disabled" checked="@B("disabled")" /> Disable</label>
 <div class="f"><label>Account Name *</label><input class="i" name="AccountName" value="@V("account_name")" required /></div>

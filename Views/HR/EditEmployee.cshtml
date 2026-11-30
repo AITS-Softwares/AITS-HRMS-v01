@@ -204,7 +204,16 @@
 
     <div class="employee-workflow-header d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">Edit Employee</h4>
-        <button type="submit" class="btn btn-dark btn-sm px-4 employee-primary-action">Save</button>
+        <div class="employee-header-file-actions" aria-label="Employee files">
+            <label class="employee-file-action" title="Upload employee photo">
+                <span>▣</span><span>Upload photo</span>
+                <input id="employeePhotoInput" type="file" accept="image/*" hidden />
+            </label>
+            <button type="button" class="employee-file-action" id="openAttachmentModal">
+                <span>⌕</span><span>Attachments</span>
+            </button>
+            <button type="submit" class="btn btn-dark btn-sm px-4 employee-primary-action">Save</button>
+        </div>
     </div>
 
     @if (TempData["ErpNextError"] != null)
@@ -220,8 +229,44 @@
     <partial name="_EmployeeFormFields" model="Model" />
 </form>
 
+<div class="employee-attachment-modal" id="employeeAttachmentModal" data-employee-id="@Model.Id" aria-hidden="true">
+    <div class="employee-attachment-dialog">
+        <div class="employee-attachment-title">Attachments <button type="button" id="closeAttachmentModal">×</button></div>
+        <div class="employee-drop-zone" id="employeeDropZone">
+            <div>Drag and drop files here or upload from</div>
+            <div class="employee-upload-sources">
+                <label class="employee-upload-source"><span>▣</span><span>My Device</span><input id="employeeAttachmentInput" type="file" multiple hidden /></label>
+                <button type="button" class="employee-upload-source" id="openAttachmentLibrary"><span>▤</span><span>Library</span></button>
+                <button type="button" class="employee-upload-source" id="openAttachmentLink"><span>⌁</span><span>Link</span></button>
+                <button type="button" class="employee-upload-source" id="openAttachmentCamera"><span>◉</span><span>Camera</span></button>
+            </div>
+            <div class="employee-link-entry" id="employeeLinkEntry" hidden><input id="employeeLinkInput" type="url" placeholder="https://example.com/file.pdf" /><button type="button" id="saveAttachmentLink">Add link</button></div>
+            <div class="employee-camera-panel" id="employeeCameraPanel" hidden>
+                <video id="employeeCameraPreview" autoplay playsinline muted></video>
+                <div><button type="button" id="captureEmployeePhoto">Capture photo</button><button type="button" id="closeEmployeeCamera">Cancel</button></div>
+            </div>
+        </div>
+        <div id="employeeAttachmentList"></div>
+        <div class="employee-attachment-footer"><button type="button" id="attachmentPrivacyToggle">Set all public</button><button type="button" id="attachmentUpload" disabled>Upload</button><button type="button" id="attachmentDone">Done</button></div>
+    </div>
+</div>
+
+<style>
+.employee-header-file-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px}.employee-file-action{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #b9dce1;border-radius:6px;background:#fff;color:#17486c;font-size:12px;font-weight:700;cursor:pointer;text-align:left;white-space:nowrap}.employee-file-action:hover{background:#e8f8f6}.employee-attachment-modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(11,32,45,.52);align-items:center;justify-content:center}.employee-attachment-modal.show{display:flex}.employee-attachment-dialog{width:min(680px,92vw);background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.28)}.employee-attachment-title{display:flex;justify-content:space-between;padding:18px 22px;font-size:19px;font-weight:700;color:#17486c;border-bottom:1px solid #e2eef1}.employee-attachment-title button{border:0;background:transparent;font-size:26px}.employee-drop-zone{margin:22px;border:1px dashed #b6d9df;border-radius:8px;padding:34px 15px;text-align:center;color:#587588}.employee-upload-sources{display:flex;justify-content:center;gap:16px;margin-top:18px}.employee-upload-source{display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:transparent;color:#4f6878;font-size:12px;cursor:pointer}.employee-upload-source>span:first-child{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#eff7f8;color:#075d66;font-size:19px}.employee-upload-source:hover{color:#008d88}.employee-link-entry{display:flex;gap:8px;max-width:440px;margin:18px auto 0}.employee-link-entry input{flex:1;min-width:0;border:1px solid #b9dce1;border-radius:6px;padding:8px 10px}.employee-link-entry button,.employee-camera-panel button{border:0;border-radius:6px;padding:8px 11px;background:#17486c;color:#fff;font-weight:700}.employee-camera-panel{max-width:430px;margin:18px auto 0}.employee-camera-panel video{display:block;width:100%;border-radius:7px;background:#112d3a}.employee-camera-panel div{display:flex;justify-content:center;gap:9px;margin-top:9px}.employee-camera-panel #closeEmployeeCamera{background:#e7f5f8;color:#17486c}.employee-library-item{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 22px 9px;padding:9px 11px;border:1px solid #d9eaee;border-radius:6px;color:#17486c}.employee-library-item a{overflow:hidden;color:#075d66;text-overflow:ellipsis;white-space:nowrap}.employee-attachment-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 22px;border-top:1px solid #e2eef1}.employee-attachment-footer button{border:0;border-radius:6px;padding:9px 14px;font-weight:700}.employee-attachment-footer button:last-child,.employee-attachment-footer #attachmentUpload{background:#17486c;color:#fff}.employee-attachment-footer #attachmentUpload:disabled{opacity:.5;cursor:not-allowed}@@media(max-width:760px){.employee-workflow-header{align-items:flex-start!important;flex-direction:column}.employee-header-file-actions{flex-wrap:wrap;justify-content:flex-start}.employee-upload-sources{gap:10px}}
+</style>
+
 
 <script>
+    (function(){
+        const modal=document.getElementById('employeeAttachmentModal'),photoInput=document.getElementById('employeePhotoInput'),deviceInput=document.getElementById('employeeAttachmentInput'),cameraPanel=document.getElementById('employeeCameraPanel'),cameraPreview=document.getElementById('employeeCameraPreview'),list=document.getElementById('employeeAttachmentList'),toggle=document.getElementById('attachmentPrivacyToggle'),uploadButton=document.getElementById('attachmentUpload'),linkEntry=document.getElementById('employeeLinkEntry'),linkInput=document.getElementById('employeeLinkInput'),employeeId=modal.dataset.employeeId,token=document.querySelector('#employeeEditForm input[name="__RequestVerificationToken"]').value;
+        let pendingFiles=[],isPrivate=true,pendingField='attachments';
+        const setFiles=(files,field='attachments')=>{pendingFiles=[...files];pendingField=field;list.replaceChildren();pendingFiles.forEach(file=>{const item=document.createElement('div');item.className='employee-library-item';item.textContent=file.name;list.appendChild(item)});uploadButton.disabled=!pendingFiles.length};
+        const request=async(url,data)=>{const response=await fetch(url,{method:'POST',headers:{'RequestVerificationToken':token},body:data});const body=await response.json();if(!response.ok)throw new Error(body.message||'Request failed.');return body};
+        const uploadFiles=async()=>{if(!pendingFiles.length)return;const data=new FormData();data.append('employeeId',employeeId);data.append('isPrivate',isPrivate);data.append('fieldName',pendingField);pendingFiles.forEach(file=>data.append('files',file));uploadButton.disabled=true;try{const result=await request('@Url.Action("EmployeeAttachmentUpload", "HR")',data);setFiles([]);await loadLibrary();alert(result.message)}catch(error){alert(error.message)}finally{uploadButton.disabled=!pendingFiles.length}};
+        const loadLibrary=async()=>{list.replaceChildren();const response=await fetch('@Url.Action("EmployeeAttachmentLibrary", "HR", new { employeeId = Model.Id })');const body=await response.json();if(!response.ok)throw new Error(body.message||'Could not load library.');if(!body.items.length){const empty=document.createElement('div');empty.className='employee-library-item';empty.textContent='No attachments have been uploaded yet.';list.appendChild(empty);return}body.items.forEach(file=>{const item=document.createElement('div'),anchor=document.createElement('a'),state=document.createElement('span');item.className='employee-library-item';anchor.href=file.url;anchor.target='_blank';anchor.rel='noopener';anchor.textContent=file.name;state.textContent=file.isPrivate?'Private':'Public';item.append(anchor,state);list.appendChild(item)})};
+        let cameraStream=null;const stopCamera=()=>{if(cameraStream){cameraStream.getTracks().forEach(track=>track.stop());cameraStream=null}cameraPreview.srcObject=null;cameraPanel.hidden=true};const openCamera=async()=>{if(!navigator.mediaDevices?.getUserMedia){alert('This browser does not support webcam access.');return}try{cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});cameraPreview.srcObject=cameraStream;cameraPanel.hidden=false}catch(error){alert('Camera access was not allowed. Please allow camera permission and try again.')}};
+        document.getElementById('openAttachmentModal').onclick=async()=>{modal.classList.add('show');try{await loadLibrary()}catch(error){alert(error.message)}};document.getElementById('closeAttachmentModal').onclick=document.getElementById('attachmentDone').onclick=()=>{stopCamera();modal.classList.remove('show')};toggle.onclick=()=>{isPrivate=!isPrivate;toggle.textContent=isPrivate?'Set all public':'Set all private'};photoInput.onchange=()=>{if(photoInput.files.length){modal.classList.add('show');setFiles(photoInput.files,'image')}};deviceInput.onchange=()=>setFiles(deviceInput.files);document.getElementById('openAttachmentCamera').onclick=openCamera;document.getElementById('closeEmployeeCamera').onclick=stopCamera;document.getElementById('captureEmployeePhoto').onclick=()=>{if(!cameraPreview.videoWidth)return;const canvas=document.createElement('canvas');canvas.width=cameraPreview.videoWidth;canvas.height=cameraPreview.videoHeight;canvas.getContext('2d').drawImage(cameraPreview,0,0);canvas.toBlob(blob=>{if(!blob)return;setFiles([new File([blob],'employee-camera-photo.jpg',{type:'image/jpeg'})],'image');stopCamera()},'image/jpeg',.92)};document.getElementById('openAttachmentLibrary').onclick=async()=>{linkEntry.hidden=true;try{await loadLibrary()}catch(error){alert(error.message)}};document.getElementById('openAttachmentLink').onclick=()=>{linkEntry.hidden=!linkEntry.hidden;if(!linkEntry.hidden)linkInput.focus()};document.getElementById('saveAttachmentLink').onclick=async()=>{const link=linkInput.value.trim();if(!link)return;const data=new FormData();data.append('employeeId',employeeId);data.append('link',link);data.append('isPrivate',isPrivate);try{const result=await request('@Url.Action("EmployeeAttachmentLink", "HR")',data);linkInput.value='';linkEntry.hidden=true;await loadLibrary();alert(result.message)}catch(error){alert(error.message)}};uploadButton.onclick=uploadFiles;document.getElementById('employeeDropZone').ondragover=event=>{event.preventDefault();event.currentTarget.style.background='#effaf9'};document.getElementById('employeeDropZone').ondragleave=event=>event.currentTarget.style.background='';document.getElementById('employeeDropZone').ondrop=event=>{event.preventDefault();event.currentTarget.style.background='';setFiles(event.dataTransfer.files)};
+    })();
     document.getElementById("employeeEditForm")?.addEventListener("submit", function () {
         document.querySelectorAll(".tab-pane:not(.active) [required]").forEach(function (field) {
             field.removeAttribute("required");

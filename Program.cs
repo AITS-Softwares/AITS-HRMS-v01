@@ -1,6 +1,7 @@
 using Erp_Aits.Services;
 using Erp_Aits.Infrastructure.ErpNext;
 using Erp_Aits.Infrastructure.ErpNext.MasterData;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.SqlClient;
 using System.Data;
 
@@ -10,6 +11,31 @@ System.Net.ServicePointManager.Expect100Continue = false;
 // Add services
 builder.Services.AddControllersWithViews();
 
+// Keep API Config encryption keys in the application data folder.  Without a
+// stable key ring, a restart or deployment can make database-stored API
+// credentials impossible to decrypt.
+var dataProtectionKeyDirectory = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "DataProtectionKeys");
+Directory.CreateDirectory(dataProtectionKeyDirectory);
+
+// Preserve credentials already encrypted by ASP.NET Core's former per-user
+// default key ring.  This performs a one-time non-destructive copy; existing
+// files in the application key folder are never overwritten.
+var legacyDataProtectionKeyDirectory = Path.Combine(
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+    "ASP.NET", "DataProtection-Keys");
+if (Directory.Exists(legacyDataProtectionKeyDirectory))
+{
+    foreach (var legacyKeyFile in Directory.EnumerateFiles(legacyDataProtectionKeyDirectory, "*.xml"))
+    {
+        var destination = Path.Combine(dataProtectionKeyDirectory, Path.GetFileName(legacyKeyFile));
+        if (!File.Exists(destination))
+            File.Copy(legacyKeyFile, destination);
+    }
+}
+
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionKeyDirectory));
+
 // Database connection
 builder.Services.AddScoped<IDbConnection>(sp =>
 {
@@ -17,7 +43,7 @@ builder.Services.AddScoped<IDbConnection>(sp =>
     return new SqlConnection(connectionString);
 });
 
-builder.Services.Configure<ErpNextOptions>(builder.Configuration.GetSection("ErpNext"));
+builder.Services.AddSingleton<ErpNextConnectionResolver>();
 builder.Services.AddSingleton<IErpNextAuditLogger, FileErpNextAuditLogger>();
 builder.Services.AddHttpClient<IErpNextClient, ErpNextClient>();
 builder.Services.AddScoped<IErpNextMasterDataService, ErpNextMasterDataService>();

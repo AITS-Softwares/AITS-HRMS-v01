@@ -171,3 +171,21 @@ else
     </div>
 }
 <partial name="_TimeAttendanceUi" />
+<script>
+(() => {
+    const status=document.querySelector('form[action="/HR/Timesheet"] select[name="status"]');
+    const body=document.querySelector('table.table tbody');
+    if(!status||!body)return;
+    const rows=[...body.querySelectorAll('tr')];
+    let empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="5" class="text-center text-muted py-4">No timesheets match this status.</td>';body.appendChild(empty);}
+    const paint=()=>{
+        const selected=status.value.trim().toLowerCase();
+        const visible=rows.filter(row=>!selected||(row.cells[2]?.textContent||'').trim().toLowerCase()===selected);
+        rows.forEach(row=>row.hidden=!visible.includes(row));
+        if(empty)empty.hidden=visible.length!==0;
+    };
+    status.addEventListener('change',paint);
+    paint();
+})();
+</script>

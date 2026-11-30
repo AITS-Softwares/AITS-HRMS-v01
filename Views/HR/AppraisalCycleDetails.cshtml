@@ -6,6 +6,11 @@
 <div class="d-flex justify-content-between align-items-center mb-3 performance-ui performance-page-header">
     <h4 class="mb-0">Appraisal Cycle - @Model.Id</h4>
     <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+        {
+            ["AttachmentMasterType"] = "Appraisal Cycle",
+            ["AttachmentRecordId"] = Model.Id
+        })
         <a asp-action="AppraisalCycle" class="btn btn-outline-secondary">Back</a>
         @if (string.Equals(Model.Status, "Not Started", StringComparison.OrdinalIgnoreCase))
         {

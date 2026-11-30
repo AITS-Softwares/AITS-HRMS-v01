@@ -15,6 +15,7 @@
         <h4>Holiday List - @Model.HolidayListName</h4>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Holiday List", ["AttachmentRecordId"] = Model.Id })
             <a href="@Url.Action("HolidayList", "HR")" class="btn btn-outline-dark btn-sm">Back to List</a>
 
             <form method="post"

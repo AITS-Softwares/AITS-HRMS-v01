@@ -173,6 +173,7 @@
         <div class="d-flex gap-2">
             @if (isEdit)
             {
+                @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Job Offer", ["AttachmentRecordId"] = Model.Id })
                 <a href="@Url.Action("JobOffer", "HR")" class="btn btn-outline-secondary btn-sm px-4">Back to List</a>
                 @if (isDraft)
                 {

@@ -724,10 +724,11 @@
 
     <div class="table-card">
         <div class="table-toolbar">
-            <input type="text" class="form-control search-box" placeholder="🔍 Search Department">
-            <button class="btn-filter">
-                <i class="bi bi-funnel"></i> Filter
-            </button>
+            <input id="departmentSearchFilter" type="search" class="form-control search-box" placeholder="Search department ID or name" autocomplete="off">
+            <div class="d-flex gap-2">
+                <button id="departmentSortAscending" type="button" class="btn-filter" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+                <button id="departmentSortDescending" type="button" class="btn-filter" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
+            </div>
         </div>
 
         <table class="table table-hover align-middle">
@@ -746,7 +747,7 @@
                 {
                     foreach (var dep in Model)
                     {
-                        <tr data-department-id="@dep.Id" style="cursor:pointer;" onclick="location.href='@Url.Action("DepartmentDetails", "HR", new { id = dep.Id })'">
+                        <tr data-department-id="@dep.Id" data-department-search="@dep.Id @dep.DepartmentCode @dep.DepartmentName" style="cursor:pointer;" onclick="location.href='@Url.Action("DepartmentDetails", "HR", new { id = dep.Id })'">
                             <td class="fw-semibold">
                                 @(string.IsNullOrEmpty(dep.DepartmentCode) ? dep.Id.ToString() : dep.DepartmentCode)
                             </td>
@@ -817,14 +818,24 @@
         const body = document.getElementById('departmentListBody');
         const buttons = Array.from(document.querySelectorAll('[data-dept-page-size]'));
         const summary = document.getElementById('departmentPageSummary');
+        const search = document.getElementById('departmentSearchFilter');
+        const ascending = document.getElementById('departmentSortAscending');
+        const descending = document.getElementById('departmentSortDescending');
         if (!body || !buttons.length) return;
 
         const rows = Array.from(body.querySelectorAll('tr[data-department-id]'));
         let pageSize = Number(sessionStorage.getItem('departmentPageSize')) || 20;
+        let direction = -1;
 
         function renderPage() {
-            rows.forEach((row, index) => row.hidden = index >= pageSize);
+            const query = (search.value || '').trim().toLocaleLowerCase();
+            const matched = rows.filter(row => (row.dataset.departmentSearch || '').toLocaleLowerCase().includes(query))
+                .sort((a, b) => direction * (Number(a.dataset.departmentId) - Number(b.dataset.departmentId)));
+            matched.forEach((row, index) => { body.appendChild(row); row.hidden = index >= pageSize; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
             buttons.forEach(button => button.classList.toggle('active', Number(button.dataset.deptPageSize) === pageSize));
+            ascending.classList.toggle('active', direction === 1);
+            descending.classList.toggle('active', direction === -1);
             if (summary) summary.textContent = `${Math.min(pageSize, rows.length)} of ${rows.length}`;
         }
 
@@ -834,6 +845,9 @@
             renderPage();
         }));
 
+        search.addEventListener('input', renderPage);
+        ascending.addEventListener('click', () => { direction = 1; renderPage(); });
+        descending.addEventListener('click', () => { direction = -1; renderPage(); });
         renderPage();
     });
 </script>

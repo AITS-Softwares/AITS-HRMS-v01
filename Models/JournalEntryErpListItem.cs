@@ -8,5 +8,7 @@ namespace Erp_Aits.Models
         public string PostingDate { get; set; } = "";
         public string TotalDebit { get; set; } = "";
         public string ReferenceNumber { get; set; } = "";
+        public string Company { get; set; } = "";
+        public string EntryType { get; set; } = "";
     }
 }

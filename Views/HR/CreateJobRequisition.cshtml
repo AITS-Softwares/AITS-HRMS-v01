@@ -13,7 +13,7 @@
         <h4 class="mb-0">@(isEdit ? "Job Requisition Details" : "New Job Requisition")</h4>
         <div class="d-flex gap-2">
             @if (!isEdit) { <button type="submit" class="btn btn-dark btn-sm">Save</button> }
-            else { <a href="@Url.Action("JobRequisition", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
+            else { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Job Requisition", ["AttachmentRecordId"] = Model.Id }) <a href="@Url.Action("JobRequisition", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
                 @if (isDraft) { <button type="submit" id="jobRequisitionWorkflowButton" formaction="@Url.Action("ChangeJobRequisitionStatus", "HR", new { id = Model.Id, status = 1 })" class="btn btn-success btn-sm">Submit</button> }
                 else if (Model.DocStatus == 1) { <button type="submit" formaction="@Url.Action("ChangeJobRequisitionStatus", "HR", new { id = Model.Id, status = 2 })" class="btn btn-danger btn-sm">Cancel</button> }
             }

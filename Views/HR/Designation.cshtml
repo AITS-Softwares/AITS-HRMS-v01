@@ -16,6 +16,7 @@
     .designation-workspace .des-title-link:hover { color:#008c88; text-decoration:underline; }
     .designation-workspace .des-template { display:inline-block; padding:4px 9px; background:#e8f3ff; border:1px solid #c1ddf5; color:#175879; border-radius:4px; font-size:.84rem; }
     .designation-workspace .des-empty { padding:52px 24px; text-align:center; color:#5d7483; background:#fff; border:1px dashed #9fcbd5; border-radius:8px; }
+    .designation-workspace .des-filters{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:end;margin:0 0 14px}.designation-workspace .des-filters label{display:block;margin:0 0 5px;font-size:11px;font-weight:750;color:#174b64}.designation-workspace .des-filters input{height:38px;border:1px solid #bcdce5;border-radius:6px;padding:7px 10px}.designation-workspace .des-sort{width:40px;height:38px;border:1px solid #bcdce5;border-radius:6px;background:#edf8f7;color:#008c88;font-size:19px;font-weight:800}.designation-workspace .des-sort.active{background:#008c88;color:#fff}
 </style>
 
 <section class="designation-workspace">
@@ -39,16 +40,21 @@
 
     @if (Model.Any())
     {
+        <div class="des-filters" aria-label="Filter designations">
+            <div><label for="designationSearchFilter">Designation</label><input id="designationSearchFilter" type="search" placeholder="Search designation ID or name" autocomplete="off" /></div>
+            <button id="designationSortAscending" class="des-sort" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+            <button id="designationSortDescending" class="des-sort active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
+        </div>
         <div class="des-panel">
             <div class="table-responsive">
                 <table class="table des-table align-middle">
                     <thead>
                         <tr><th class="ps-4">Designation</th><th>Appraisal Template</th><th class="pe-4">Description</th></tr>
                     </thead>
-                    <tbody>
+                    <tbody id="designationRows">
                         @foreach (var designation in Model)
                         {
-                            <tr onclick="window.location='@Url.Action("DesignationDetails", "HR", new { id = designation.Id })'">
+                            <tr data-designation-id="@designation.Id" data-designation-search="@designation.Id @designation.DesignationName" onclick="window.location='@Url.Action("DesignationDetails", "HR", new { id = designation.Id })'">
                                 <td class="ps-4"><a class="des-title-link" asp-action="DesignationDetails" asp-route-id="@designation.Id">@designation.DesignationName</a></td>
                                 <td>@if (!string.IsNullOrWhiteSpace(designation.AppraisalTemplate)) { <span class="des-template">@designation.AppraisalTemplate</span> } else { <span class="text-muted">Not assigned</span> }</td>
                                 <td class="pe-4 text-muted">@(string.IsNullOrWhiteSpace(designation.Description) ? "No description" : designation.Description)</td>
@@ -64,3 +70,27 @@
         <div class="des-empty"><h5 class="mb-1">No designations yet</h5><p class="mb-3">Create the first role definition for your organization.</p><a asp-action="CreateDesignation" class="btn btn-primary">Add Designation</a></div>
     }
 </section>
+
+<script>
+    (() => {
+        const body = document.getElementById('designationRows');
+        if (!body) return;
+        const rows = [...body.querySelectorAll('tr[data-designation-id]')];
+        const search = document.getElementById('designationSearchFilter');
+        const ascending = document.getElementById('designationSortAscending');
+        const descending = document.getElementById('designationSortDescending');
+        let direction = -1, emptyRow;
+        if (rows.length) { emptyRow = document.createElement('tr'); emptyRow.hidden = true; emptyRow.innerHTML = '<td colspan="3" class="text-center text-muted py-4">No designations match this search.</td>'; body.appendChild(emptyRow); }
+        const paint = () => {
+            const query = search.value.trim().toLocaleLowerCase();
+            const matched = rows.filter(row => (row.dataset.designationSearch || '').toLocaleLowerCase().includes(query)).sort((a, b) => direction * (Number(a.dataset.designationId) - Number(b.dataset.designationId)));
+            matched.forEach(row => { body.appendChild(row); row.hidden = false; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
+            if (emptyRow) emptyRow.hidden = matched.length !== 0;
+            ascending.classList.toggle('active', direction === 1); descending.classList.toggle('active', direction === -1);
+        };
+        search.addEventListener('input', paint);
+        ascending.onclick = () => { direction = 1; paint(); }; descending.onclick = () => { direction = -1; paint(); };
+        paint();
+    })();
+</script>

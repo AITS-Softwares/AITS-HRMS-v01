@@ -14,11 +14,11 @@ namespace Erp_Aits.Services
         public HRShiftScheduleService(string connectionString)
         {
             _connectionString = connectionString;
-            EnsureStatusColumn();
         }
 
         public List<HRShiftSchedule> GetAll(string idFilter, string shiftType)
         {
+            EnsureStatusColumn();
             var list = new List<HRShiftSchedule>();
 
             using (var conn = new SqlConnection(_connectionString))
@@ -58,6 +58,7 @@ namespace Erp_Aits.Services
 
         public HRShiftSchedule GetById(int id)
         {
+            EnsureStatusColumn();
             HRShiftSchedule schedule = null;
 
             using (var conn = new SqlConnection(_connectionString))
@@ -109,6 +110,7 @@ namespace Erp_Aits.Services
 
         public int Insert(HRShiftSchedule s)
         {
+            EnsureStatusColumn();
             int newId;
 
             using (var conn = new SqlConnection(_connectionString))
@@ -149,6 +151,7 @@ namespace Erp_Aits.Services
 
         public int InsertOrUpdate(HRShiftSchedule s)
         {
+            EnsureStatusColumn();
             var existing = GetByName(s.Name);
             if (existing == null)
             {
@@ -162,6 +165,7 @@ namespace Erp_Aits.Services
 
         public HRShiftSchedule GetByName(string name)
         {
+            EnsureStatusColumn();
             if (string.IsNullOrWhiteSpace(name)) return null;
 
             using (var conn = new SqlConnection(_connectionString))
@@ -192,6 +196,7 @@ namespace Erp_Aits.Services
 
         public void Update(HRShiftSchedule s)
         {
+            EnsureStatusColumn();
             using (var conn = new SqlConnection(_connectionString))
             {
                 conn.Open();

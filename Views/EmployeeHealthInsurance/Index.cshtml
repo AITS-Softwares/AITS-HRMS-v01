@@ -1,0 +1,19 @@
+@model IReadOnlyList<Erp_Aits.Models.EmployeeHealthInsurance>
+@{ ViewData["Title"] = "Employee Health Insurance"; var search = ViewBag.Search as string ?? ""; }
+<div class="container-fluid py-4" style="max-width:1200px">
+    <div class="p-4 mb-4 text-white rounded-3 shadow-sm" style="background:linear-gradient(110deg,#173d5d,#008b83)">
+        <h2 class="mb-1">Employee Health Insurance</h2><div>Manage providers synced with ERPNext.</div>
+    </div>
+    @if (TempData["Success"] is string success) { <div class="alert alert-success">@success</div> }
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger">@error</div> }
+    <div class="card shadow-sm border-0"><div class="card-body">
+        <div class="d-flex gap-2 justify-content-between mb-3">
+            <form class="d-flex gap-2" method="get"><input class="form-control" name="search" value="@search" placeholder="Search health insurance providers" /><button class="btn btn-outline-primary">Search</button></form>
+            <a class="btn text-white" style="background:#008b83" asp-action="Create">+ Create new</a>
+        </div>
+        <table class="table align-middle"><thead><tr><th>Health Insurance Name</th><th class="text-end">Actions</th></tr></thead><tbody>
+        @foreach (var item in Model) { <tr><td>@item.Name</td><td class="text-end"><a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-name="@item.Name">View</a></td></tr> }
+        @if (!Model.Any()) { <tr><td colspan="2" class="text-muted text-center py-4">No providers found.</td></tr> }
+        </tbody></table>
+    </div></div>
+</div>

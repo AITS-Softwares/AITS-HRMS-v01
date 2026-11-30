@@ -36,6 +36,11 @@
         <h4 class="mb-0">@Model.Title</h4>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+            {
+                ["AttachmentMasterType"] = "Employee Onboarding Template",
+                ["AttachmentRecordId"] = Model.Id
+            })
             <a href="@Url.Action("EmployeeOnboardingTemplate", "HR")"
                class="btn btn-outline-secondary btn-sm">
                 Back

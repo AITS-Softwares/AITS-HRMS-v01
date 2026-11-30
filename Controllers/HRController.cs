@@ -314,9 +314,54 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/SalaryRegister")]
-        public ActionResult SalaryRegister()
+        public async Task<ActionResult> SalaryRegister(DateTime? fromDate = null, DateTime? toDate = null, string? currency = null, string? company = null, string? employee = null, string? department = null, string? designation = null, string? branch = null, string? status = "Submitted")
         {
-            return RedirectToAction(nameof(PayrollEntry));
+            var today = DateTime.Today;
+            fromDate ??= today.AddMonths(-1);
+            toDate ??= today;
+            currency = string.IsNullOrWhiteSpace(currency) ? "INR" : currency;
+
+            ViewBag.FromDate = fromDate.Value.ToString("yyyy-MM-dd");
+            ViewBag.ToDate = toDate.Value.ToString("yyyy-MM-dd");
+            ViewBag.Currency = currency;
+            ViewBag.Company = company ?? "";
+            ViewBag.Employee = employee ?? "";
+            ViewBag.Department = department ?? "";
+            ViewBag.Designation = designation ?? "";
+            ViewBag.Branch = branch ?? "";
+            ViewBag.Status = status ?? "";
+            ViewBag.Companies = await GetSalaryRegisterLinkOptionsAsync("Company");
+            ViewBag.Currencies = await GetSalaryRegisterLinkOptionsAsync("Currency");
+
+            try
+            {
+                var filters = new JObject
+                {
+                    ["from_date"] = fromDate.Value.ToString("yyyy-MM-dd"),
+                    ["to_date"] = toDate.Value.ToString("yyyy-MM-dd"),
+                    ["currency"] = currency
+                };
+                if (!string.IsNullOrWhiteSpace(company)) filters["company"] = company;
+                if (!string.IsNullOrWhiteSpace(employee)) filters["employee"] = employee;
+                if (!string.IsNullOrWhiteSpace(department)) filters["department"] = department;
+                if (!string.IsNullOrWhiteSpace(designation)) filters["designation"] = designation;
+                if (!string.IsNullOrWhiteSpace(branch)) filters["branch"] = branch;
+                if (!string.IsNullOrWhiteSpace(status)) filters["status"] = status;
+
+                var response = await _erpNextService.GetAsync("/api/method/frappe.desk.query_report.run?report_name=" + Uri.EscapeDataString("Salary Register") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)));
+                var payload = JObject.Parse(response);
+                var report = payload["message"] as JObject ?? payload;
+                ViewBag.ReportColumns = report["columns"] as JArray ?? new JArray();
+                ViewBag.ReportRows = report["result"] as JArray ?? report["data"] as JArray ?? new JArray();
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Salary Register report could not be loaded: " + ShortErpNextError(ex.Message);
+                ViewBag.ReportColumns = new JArray();
+                ViewBag.ReportRows = new JArray();
+            }
+
+            return View("~/Views/HR/SalaryRegisterReport.cshtml");
         }
 
         [HttpGet]
@@ -325,26 +370,70 @@ namespace Erp_Aits.Controllers
         {
             await LoadSalaryRegisterOptionsAsync();
             var today = DateTime.Today;
+            const string preferredCompany = "Vinod Cookware India Private Limited";
+            var companies = ViewBag.Companies as List<string> ?? new List<string>();
+            var defaultCompany = companies.FirstOrDefault(x => string.Equals(x, preferredCompany, StringComparison.Ordinal))
+                ?? companies.FirstOrDefault()
+                ?? preferredCompany;
+            var currencies = ViewBag.Currencies as List<string> ?? new List<string>();
+            if (!currencies.Contains("INR", StringComparer.OrdinalIgnoreCase)) currencies.Add("INR");
+            ViewBag.Currencies = currencies;
+            var defaultCurrency = currencies.First(x => string.Equals(x, "INR", StringComparison.OrdinalIgnoreCase));
+            string defaultPayrollPayableAccount;
+            try
+            {
+                defaultPayrollPayableAccount = await GetCompanyDefaultPayrollPayableAccountAsync(defaultCompany);
+            }
+            catch
+            {
+                defaultPayrollPayableAccount = "";
+            }
+            var accounts = ViewBag.Accounts as List<string> ?? new List<string>();
+            if (!string.IsNullOrWhiteSpace(defaultPayrollPayableAccount) && !accounts.Contains(defaultPayrollPayableAccount, StringComparer.Ordinal))
+                accounts.Add(defaultPayrollPayableAccount);
+            ViewBag.Accounts = accounts;
             return View("~/Views/HR/CreateSalaryRegister.cshtml", new SalaryRegister
             {
                 PostingDate = today,
                 StartDate = new DateTime(today.Year, today.Month, 1),
-                EndDate = new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month))
+                EndDate = new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month)),
+                Company = defaultCompany,
+                Currency = defaultCurrency,
+                ExchangeRate = 1,
+                PayrollPayableAccount = defaultPayrollPayableAccount,
+                Status = "Draft",
+                PayrollFrequency = "Monthly"
             });
+        }
+
+        [HttpGet]
+        [Route("HR/GetCompanyPayrollDefaults")]
+        public async Task<ActionResult> GetCompanyPayrollDefaults(string company)
+        {
+            if (string.IsNullOrWhiteSpace(company)) return Json(new { payrollPayableAccount = "" });
+
+            try
+            {
+                return Json(new { payrollPayableAccount = await GetCompanyDefaultPayrollPayableAccountAsync(company) });
+            }
+            catch (Exception ex)
+            {
+                Response.StatusCode = 500;
+                return Json(new { error = ShortErpNextError(ex.Message) });
+            }
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("HR/CreatePayrollEntry")]
-        public async Task<ActionResult> CreatePayrollEntry(SalaryRegister model)
+        public async Task<ActionResult> CreatePayrollEntry(SalaryRegister model, IFormCollection form)
         {
             if (string.IsNullOrWhiteSpace(model.Company) ||
                 string.IsNullOrWhiteSpace(model.Currency) ||
                 string.IsNullOrWhiteSpace(model.PayrollPayableAccount) ||
-                string.IsNullOrWhiteSpace(model.CostCenter) ||
                 model.StartDate == default || model.EndDate == default)
             {
-                TempData["ErpNextError"] = "Complete the required payroll period, company, currency, payable account, and cost center fields.";
+                TempData["ErpNextError"] = "Complete the required payroll period, company, currency, and payable account fields.";
                 await LoadSalaryRegisterOptionsAsync();
                 return View("~/Views/HR/CreateSalaryRegister.cshtml", model);
             }
@@ -358,32 +447,54 @@ namespace Erp_Aits.Controllers
 
             try
             {
-                var payload = new
+                var selectedEmployeeIds = form["EmployeeIds"]
+                    .Where(employeeId => !string.IsNullOrWhiteSpace(employeeId))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                var employeeOptions = selectedEmployeeIds.Count > 0
+                    ? await GetPayrollEmployeeOptionsAsync()
+                    : new List<PayrollEmployeeOption>();
+                var selectedEmployees = new JArray(selectedEmployeeIds.Select(employeeId =>
                 {
-                    posting_date = model.PostingDate.ToString("yyyy-MM-dd"),
-                    company = model.Company,
-                    currency = model.Currency,
-                    exchange_rate = model.ExchangeRate,
-                    payroll_payable_account = model.PayrollPayableAccount,
-                    salary_slip_based_on_timesheet = model.SalarySlipBasedOnTimesheet ? 1 : 0,
-                    payroll_frequency = model.SalarySlipBasedOnTimesheet ? null : model.PayrollFrequency,
-                    start_date = model.StartDate.ToString("yyyy-MM-dd"),
-                    end_date = model.EndDate.ToString("yyyy-MM-dd"),
-                    deduct_tax_for_unclaimed_employee_benefits = model.DeductTaxForUnclaimedEmployeeBenefits ? 1 : 0,
-                    deduct_tax_for_unsubmitted_tax_exemption_proof = model.DeductTaxForUnsubmittedTaxExemptionProof ? 1 : 0,
-                    branch = string.IsNullOrWhiteSpace(model.Branch) ? null : model.Branch,
-                    department = string.IsNullOrWhiteSpace(model.Department) ? null : model.Department,
-                    designation = string.IsNullOrWhiteSpace(model.Designation) ? null : model.Designation,
-                    grade = string.IsNullOrWhiteSpace(model.Grade) ? null : model.Grade,
-                    validate_attendance = model.ValidateAttendance ? 1 : 0,
-                    cost_center = model.CostCenter,
-                    project = string.IsNullOrWhiteSpace(model.Project) ? null : model.Project,
-                    payment_account = string.IsNullOrWhiteSpace(model.PaymentAccount) ? null : model.PaymentAccount,
-                    bank_account = string.IsNullOrWhiteSpace(model.BankAccount) ? null : model.BankAccount
+                    var employee = employeeOptions.FirstOrDefault(option => option.Id == employeeId);
+                    return new JObject
+                    {
+                        ["employee"] = employeeId,
+                        ["employee_name"] = employee?.EmployeeName ?? "",
+                        ["department"] = employee?.Department ?? "",
+                        ["designation"] = employee?.Designation ?? ""
+                    };
+                }));
+
+                var payload = new JObject
+                {
+                    ["posting_date"] = model.PostingDate.ToString("yyyy-MM-dd"),
+                    ["company"] = model.Company,
+                    ["currency"] = model.Currency,
+                    ["exchange_rate"] = model.ExchangeRate,
+                    ["payroll_payable_account"] = model.PayrollPayableAccount,
+                    ["salary_slip_based_on_timesheet"] = model.SalarySlipBasedOnTimesheet ? 1 : 0,
+                    ["payroll_frequency"] = model.SalarySlipBasedOnTimesheet ? null : model.PayrollFrequency,
+                    ["start_date"] = model.StartDate.ToString("yyyy-MM-dd"),
+                    ["end_date"] = model.EndDate.ToString("yyyy-MM-dd"),
+                    ["deduct_tax_for_unclaimed_employee_benefits"] = model.DeductTaxForUnclaimedEmployeeBenefits ? 1 : 0,
+                    ["deduct_tax_for_unsubmitted_tax_exemption_proof"] = model.DeductTaxForUnsubmittedTaxExemptionProof ? 1 : 0,
+                    ["branch"] = string.IsNullOrWhiteSpace(model.Branch) ? null : model.Branch,
+                    ["department"] = string.IsNullOrWhiteSpace(model.Department) ? null : model.Department,
+                    ["designation"] = string.IsNullOrWhiteSpace(model.Designation) ? null : model.Designation,
+                    ["grade"] = string.IsNullOrWhiteSpace(model.Grade) ? null : model.Grade,
+                    ["validate_attendance"] = model.ValidateAttendance ? 1 : 0,
+                    ["cost_center"] = string.IsNullOrWhiteSpace(model.CostCenter) ? null : model.CostCenter,
+                    ["project"] = string.IsNullOrWhiteSpace(model.Project) ? null : model.Project,
+                    ["payment_account"] = string.IsNullOrWhiteSpace(model.PaymentAccount) ? null : model.PaymentAccount,
+                    ["bank_account"] = string.IsNullOrWhiteSpace(model.BankAccount) ? null : model.BankAccount
                 };
+                if (selectedEmployees.Any()) payload["employees"] = selectedEmployees;
 
                 var response = JObject.Parse(await _erpNextService.PostAsync("/api/resource/Payroll%20Entry", payload));
-                TempData["Success"] = "Payroll Entry created in ERPNext.";
+                TempData["Success"] = selectedEmployees.Any()
+                    ? $"Payroll Entry created in ERPNext with {selectedEmployees.Count} selected employee(s)."
+                    : "Payroll Entry created in ERPNext.";
                 return RedirectToAction(nameof(PayrollEntryDetails), new { id = response["data"]?["name"]?.ToString(), readyToGetEmployees = true });
             }
             catch (Exception ex)
@@ -407,6 +518,30 @@ namespace Erp_Aits.Controllers
                 ViewBag.DetailId = id;
                 ViewBag.ReadyToGetEmployees = readyToGetEmployees;
                 ViewBag.GeneratedEmployees = doc["employees"] as JArray ?? new JArray();
+                var salarySlipsCreated = doc["salary_slips_created"]?.ToString() == "1";
+                var salarySlipsSubmitted = doc["salary_slips_submitted"]?.ToString() == "1" ||
+                    string.Equals(doc["status"]?.ToString(), "Submitted", StringComparison.OrdinalIgnoreCase);
+                try
+                {
+                    var salarySlipResponse = JObject.Parse(await _erpNextService.GetAsync(
+                        "/api/resource/Salary%20Slip?fields=[\"name\",\"docstatus\"]&filters=" +
+                        Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
+                        "&limit_page_length=500"));
+                    var payrollSalarySlips = salarySlipResponse["data"] as JArray ?? new JArray();
+                    salarySlipsCreated |= payrollSalarySlips.Any();
+                    // A Payroll Entry can remain Draft after its Salary Slips are
+                    // submitted. Never replace the saved submitted flag with a
+                    // failed/partial list lookup; either source confirms the state.
+                    salarySlipsSubmitted |= payrollSalarySlips.Any() &&
+                        payrollSalarySlips.All(slip => slip["docstatus"]?.ToObject<int?>() == 1);
+                }
+                catch
+                {
+                    // A Salary Slip lookup must never prevent an existing Payroll
+                    // Entry from opening. Its saved ERPNext flags remain the fallback.
+                }
+                ViewBag.SalarySlipsCreated = salarySlipsCreated;
+                ViewBag.SalarySlipsSubmitted = salarySlipsSubmitted;
                 return View("~/Views/HR/CreateSalaryRegister.cshtml", new SalaryRegister
                 {
                     Name = doc["name"]?.ToString() ?? id, DocStatus = doc["docstatus"]?.ToObject<int?>() ?? 0,
@@ -428,15 +563,32 @@ namespace Erp_Aits.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("HR/PayrollEntryDetails/{id}")]
-        public async Task<ActionResult> UpdatePayrollEntry(string id, SalaryRegister model)
+        public async Task<ActionResult> UpdatePayrollEntry(string id, SalaryRegister model, IFormCollection form)
         {
             try
             {
-                if (string.IsNullOrWhiteSpace(model.Company) || string.IsNullOrWhiteSpace(model.Currency) || string.IsNullOrWhiteSpace(model.PayrollPayableAccount) || string.IsNullOrWhiteSpace(model.CostCenter) || model.StartDate == default || model.EndDate == default || model.EndDate < model.StartDate)
-                    throw new InvalidOperationException("Complete the required company, currency, payable account, cost center, and valid payroll dates.");
-                var payload = new JObject { ["posting_date"] = model.PostingDate.ToString("yyyy-MM-dd"), ["company"] = model.Company, ["currency"] = model.Currency, ["exchange_rate"] = model.ExchangeRate, ["payroll_payable_account"] = model.PayrollPayableAccount, ["salary_slip_based_on_timesheet"] = model.SalarySlipBasedOnTimesheet ? 1 : 0, ["payroll_frequency"] = model.SalarySlipBasedOnTimesheet ? null : model.PayrollFrequency, ["start_date"] = model.StartDate.ToString("yyyy-MM-dd"), ["end_date"] = model.EndDate.ToString("yyyy-MM-dd"), ["branch"] = model.Branch, ["department"] = model.Department, ["designation"] = model.Designation, ["grade"] = model.Grade, ["validate_attendance"] = model.ValidateAttendance ? 1 : 0, ["cost_center"] = model.CostCenter, ["project"] = model.Project, ["payment_account"] = model.PaymentAccount, ["bank_account"] = model.BankAccount };
+                if (string.IsNullOrWhiteSpace(model.Company) || string.IsNullOrWhiteSpace(model.Currency) || string.IsNullOrWhiteSpace(model.PayrollPayableAccount) || model.StartDate == default || model.EndDate == default || model.EndDate < model.StartDate)
+                    throw new InvalidOperationException("Complete the required company, currency, payable account, and valid payroll dates.");
+                var existing = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
+                var postedPaymentAccount = form["PaymentAccount"].ToString().Trim();
+                var postedBankAccount = form["BankAccount"].ToString().Trim();
+                var paymentAccount = string.IsNullOrWhiteSpace(postedPaymentAccount)
+                    ? existing["payment_account"]?.ToString() ?? ""
+                    : postedPaymentAccount;
+                var bankAccount = string.IsNullOrWhiteSpace(postedBankAccount)
+                    ? existing["bank_account"]?.ToString() ?? ""
+                    : postedBankAccount;
+                var payload = new JObject { ["posting_date"] = model.PostingDate.ToString("yyyy-MM-dd"), ["company"] = model.Company, ["currency"] = model.Currency, ["exchange_rate"] = model.ExchangeRate, ["payroll_payable_account"] = model.PayrollPayableAccount, ["salary_slip_based_on_timesheet"] = model.SalarySlipBasedOnTimesheet ? 1 : 0, ["payroll_frequency"] = model.SalarySlipBasedOnTimesheet ? null : model.PayrollFrequency, ["start_date"] = model.StartDate.ToString("yyyy-MM-dd"), ["end_date"] = model.EndDate.ToString("yyyy-MM-dd"), ["branch"] = model.Branch, ["department"] = model.Department, ["designation"] = model.Designation, ["grade"] = model.Grade, ["validate_attendance"] = model.ValidateAttendance ? 1 : 0, ["cost_center"] = string.IsNullOrWhiteSpace(model.CostCenter) ? null : model.CostCenter, ["project"] = model.Project, ["payment_account"] = paymentAccount, ["bank_account"] = bankAccount };
                 await _erpNextService.PutAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id), payload);
-                TempData["Success"] = "Payroll Entry saved in ERPNext. You can now get eligible employees.";
+                var saved = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry could not be reloaded after update.");
+                if (!string.IsNullOrWhiteSpace(postedPaymentAccount) &&
+                    !string.Equals(saved["payment_account"]?.ToString(), paymentAccount, StringComparison.Ordinal))
+                    throw new InvalidOperationException("ERPNext did not save the selected Payment Account.");
+                TempData["Success"] = "Payroll Entry saved in ERPNext.";
                 return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Payroll Entry update failed: " + ShortErpNextError(ex.Message); return RedirectToAction(nameof(PayrollEntryDetails), new { id }); }
@@ -453,7 +605,9 @@ namespace Erp_Aits.Controllers
                 var start = doc["start_date"]?.ToObject<DateTime?>() ?? throw new InvalidOperationException("Set the payroll Start Date first.");
                 var end = doc["end_date"]?.ToObject<DateTime?>() ?? throw new InvalidOperationException("Set the payroll End Date first.");
                 var company = doc["company"]?.ToString() ?? throw new InvalidOperationException("Set the Company first.");
-                var assignmentResponse = await _erpNextService.GetAsync("/api/resource/Salary%20Structure%20Assignment?fields=[\"employee\",\"employee_name\",\"department\",\"designation\",\"from_date\"]&filters=" + Uri.EscapeDataString(new JArray(new JArray("company", "=", company), new JArray("from_date", "<=", end.ToString("yyyy-MM-dd"))).ToString(Formatting.None)) + "&limit_page_length=500");
+                // ERPNext can create a Salary Slip only when the submitted Salary
+                // Structure Assignment is already effective on the payroll start date.
+                var assignmentResponse = await _erpNextService.GetAsync("/api/resource/Salary%20Structure%20Assignment?fields=[\"employee\",\"employee_name\",\"department\",\"designation\",\"from_date\"]&filters=" + Uri.EscapeDataString(new JArray(new JArray("company", "=", company), new JArray("docstatus", "=", 1), new JArray("from_date", "<=", start.ToString("yyyy-MM-dd"))).ToString(Formatting.None)) + "&limit_page_length=500");
                 var assignedEmployeeIds = new HashSet<string>((JObject.Parse(assignmentResponse)["data"] as JArray ?? new JArray()).Select(x => x["employee"]?.ToString() ?? ""));
                 var employees = (await GetPayrollEmployeeOptionsAsync()).Where(employee => assignedEmployeeIds.Contains(employee.Id) && string.Equals(employee.Status, "Active", StringComparison.OrdinalIgnoreCase) && string.Equals(employee.Company, company, StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(employee.DateOfJoining) || DateTime.Parse(employee.DateOfJoining) <= end) && (string.IsNullOrWhiteSpace(employee.RelievingDate) || DateTime.Parse(employee.RelievingDate) >= start) && (string.IsNullOrWhiteSpace(doc["branch"]?.ToString()) || employee.Branch == doc["branch"]?.ToString()) && (string.IsNullOrWhiteSpace(doc["department"]?.ToString()) || employee.Department == doc["department"]?.ToString()) && (string.IsNullOrWhiteSpace(doc["designation"]?.ToString()) || employee.Designation == doc["designation"]?.ToString()) && (string.IsNullOrWhiteSpace(doc["grade"]?.ToString()) || employee.Grade == doc["grade"]?.ToString())).ToList();
                 var rows = new JArray(employees.Select(employee => new JObject { ["employee"] = employee.Id, ["employee_name"] = employee.EmployeeName, ["department"] = employee.Department, ["designation"] = employee.Designation }));
@@ -462,6 +616,208 @@ namespace Erp_Aits.Controllers
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Get Employees failed: " + ShortErpNextError(ex.Message); }
             return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/PayrollEntryCreateSalarySlips/{id}")]
+        public async Task<ActionResult> CreatePayrollEntrySalarySlips(string id, string[] selectedEmployees)
+        {
+            try
+            {
+                var doc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
+                if (doc["docstatus"]?.ToObject<int?>() != 0)
+                    throw new InvalidOperationException("Salary slips can only be created from a draft Payroll Entry.");
+
+                var selected = new HashSet<string>((selectedEmployees ?? Array.Empty<string>())
+                    .Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
+                var loadedRows = doc["employees"] as JArray ?? new JArray();
+                var selectedRows = new JArray(loadedRows.Where(row => selected.Contains(row["employee"]?.ToString() ?? "")));
+                if (!selectedRows.Any())
+                    throw new InvalidOperationException("Select at least one employee loaded by this Payroll Entry.");
+
+                // ERPNext creates slips from the employee child table. Keep only the
+                // checked, already eligible rows so it cannot create slips for others.
+                await _erpNextService.PutAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id), new JObject { ["employees"] = selectedRows });
+                // PUT changes ERPNext's modified timestamp. Fetch the saved document
+                // again so run_doc_method receives that current timestamp instead of
+                // the stale copy read before the employee selection was saved.
+                doc = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry could not be reloaded after saving selected employees.");
+                await _erpNextService.PostMethodAsync(
+                    "/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/create_salary_slips",
+                    new { employees = selected.ToArray() });
+
+                // ERPNext can create Salary Slips in the background. Do not claim
+                // success until the saved Payroll Entry confirms its outcome.
+                var updatedDoc = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry could not be reloaded after creating Salary Slips.");
+                if (string.Equals(updatedDoc["status"]?.ToString(), "Failed", StringComparison.OrdinalIgnoreCase))
+                {
+                    var reason = updatedDoc["error_message"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(reason))
+                    {
+                        reason = System.Net.WebUtility.HtmlDecode(
+                            System.Text.RegularExpressions.Regex.Replace(reason, "<[^>]+>", " "));
+                        reason = System.Text.RegularExpressions.Regex.Replace(reason, "\\s+", " ").Trim();
+                    }
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(reason)
+                        ? "ERPNext marked the Payroll Entry as Failed. No Salary Slip was created."
+                        : reason);
+                }
+
+                var salarySlipResponse = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Salary%20Slip?fields=[\"name\"]&filters=" +
+                    Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
+                    "&limit_page_length=500"));
+                var createdSlips = salarySlipResponse["data"] as JArray ?? new JArray();
+                if (createdSlips.Count == 0)
+                {
+                    if (string.Equals(updatedDoc["status"]?.ToString(), "Queued", StringComparison.OrdinalIgnoreCase))
+                        TempData["Success"] = "Salary Slip creation has been queued in ERPNext. Refresh this page after it finishes.";
+                    else
+                        throw new InvalidOperationException("ERPNext did not create a Salary Slip. Check the Salary Structure Assignment for the selected employee.");
+                }
+                else
+                {
+                    TempData["Success"] = $"Created {createdSlips.Count} Salary Slip draft(s) in ERPNext.";
+                }
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Create Salary Slip failed: " + ShortErpNextError(ex.Message);
+            }
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/PayrollEntryDeleteEmployees/{id}")]
+        public async Task<ActionResult> DeletePayrollEntryEmployees(string id, string[] selectedEmployees)
+        {
+            try
+            {
+                var doc = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
+                if (doc["docstatus"]?.ToObject<int?>() != 0)
+                    throw new InvalidOperationException("Employees can only be removed from a draft Payroll Entry.");
+
+                var selected = new HashSet<string>((selectedEmployees ?? Array.Empty<string>())
+                    .Where(employee => !string.IsNullOrWhiteSpace(employee)), StringComparer.Ordinal);
+                if (selected.Count == 0)
+                    throw new InvalidOperationException("Select at least one employee to delete.");
+
+                var rows = doc["employees"] as JArray ?? new JArray();
+                var remainingRows = new JArray(rows.Where(row => !selected.Contains(row["employee"]?.ToString() ?? "")));
+                var deletedCount = rows.Count - remainingRows.Count;
+                if (deletedCount == 0)
+                    throw new InvalidOperationException("The selected employees are no longer in this Payroll Entry.");
+
+                await _erpNextService.PutAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id),
+                    new JObject { ["employees"] = remainingRows });
+                TempData["Success"] = $"Removed {deletedCount} employee(s) from this Payroll Entry.";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Delete employees failed: " + ShortErpNextError(ex.Message);
+            }
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/PayrollEntrySubmitSalarySlips/{id}")]
+        public async Task<ActionResult> SubmitPayrollEntrySalarySlips(string id)
+        {
+            try
+            {
+                var doc = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
+                await _erpNextService.PostMethodAsync("/api/method/run_doc_method", new
+                {
+                    docs = doc.ToString(Formatting.None),
+                    method = "submit_salary_slips"
+                });
+
+                // ERPNext creates the payroll/accrual Journal Entry while it submits
+                // the Salary Slips. This is distinct from a later Bank Entry.
+                var slipsResponse = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Salary%20Slip?fields=[\"name\",\"journal_entry\"]&filters=" +
+                    Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
+                    "&limit_page_length=500"));
+                var journalEntryId = (slipsResponse["data"] as JArray ?? new JArray())
+                    .Select(slip => slip["journal_entry"]?.ToString())
+                    .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+                if (string.IsNullOrWhiteSpace(journalEntryId))
+                    throw new InvalidOperationException("ERPNext submitted the Salary Slips but did not create their Journal Entry. Check the Salary Structure component accounts.");
+
+                TempData["Success"] = "Salary Slips submitted and Journal Entry created: " + journalEntryId + ".";
+                return RedirectToAction(nameof(JournalEntry), new { id = journalEntryId });
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Submit Salary Slips failed: " + ShortErpNextError(ex.Message);
+            }
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/PayrollEntryMakeBankEntry/{id}")]
+        public async Task<ActionResult> MakePayrollEntryBankEntry(string id)
+        {
+            try
+            {
+                var doc = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                    ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
+                if (string.IsNullOrWhiteSpace(doc["payment_account"]?.ToString()))
+                    throw new InvalidOperationException("Payment Account is mandatory.");
+                var salarySlipsAreSubmitted = doc["salary_slips_submitted"]?.ToString() == "1" ||
+                    string.Equals(doc["status"]?.ToString(), "Submitted", StringComparison.OrdinalIgnoreCase);
+                if (!salarySlipsAreSubmitted)
+                {
+                    var salarySlipResponse = JObject.Parse(await _erpNextService.GetAsync(
+                        "/api/resource/Salary%20Slip?fields=[\"name\",\"docstatus\"]&filters=" +
+                        Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
+                        "&limit_page_length=500"));
+                    var payrollSalarySlips = salarySlipResponse["data"] as JArray ?? new JArray();
+                    salarySlipsAreSubmitted = payrollSalarySlips.Any() &&
+                        payrollSalarySlips.All(slip => slip["docstatus"]?.ToObject<int?>() == 1);
+                }
+                if (!salarySlipsAreSubmitted)
+                    throw new InvalidOperationException("Submit the Salary Slips before making the Bank Entry.");
+
+                await _erpNextService.PostMethodAsync(
+                    "/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/make_bank_entry",
+                    new { for_withheld_salaries = false });
+
+                // make_bank_entry links its created Journal Entry back to each
+                // submitted Salary Slip. Verify that link before declaring success.
+                var slipsResponse = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Salary%20Slip?fields=[\"name\",\"journal_entry\"]&filters=" +
+                    Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
+                    "&limit_page_length=500"));
+                var journalEntryId = (slipsResponse["data"] as JArray ?? new JArray())
+                    .Select(slip => slip["journal_entry"]?.ToString())
+                    .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+                if (string.IsNullOrWhiteSpace(journalEntryId))
+                    throw new InvalidOperationException("ERPNext did not create a Bank Entry Journal Entry for this Payroll Entry.");
+
+                TempData["Success"] = "Bank Entry Journal Entry created from the Payroll Entry: " + journalEntryId + ".";
+                return RedirectToAction(nameof(JournalEntry), new { id = journalEntryId });
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Make Bank Entry failed: " + ShortErpNextError(ex.Message);
+                return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+            }
         }
 
         [HttpPost]
@@ -500,6 +856,16 @@ namespace Erp_Aits.Controllers
             ViewBag.Projects = await GetSalaryRegisterLinkOptionsAsync("Project");
             ViewBag.BankAccounts = await GetSalaryRegisterLinkOptionsAsync("Bank Account");
             ViewBag.Employees = await GetPayrollEmployeeOptionsAsync();
+        }
+
+        private async Task<string> GetCompanyDefaultPayrollPayableAccountAsync(string company)
+        {
+            if (string.IsNullOrWhiteSpace(company)) return "";
+            var filters = Uri.EscapeDataString(new JObject { ["name"] = company }.ToString(Formatting.None));
+            var response = await _erpNextService.GetAsync("/api/method/frappe.client.get_value?doctype=Company&filters=" + filters
+                + "&fieldname=default_payroll_payable_account");
+            var message = JObject.Parse(response)["message"] as JObject;
+            return message?["default_payroll_payable_account"]?.ToString() ?? "";
         }
 
         private async Task<List<PayrollEmployeeOption>> GetPayrollEmployeeOptionsAsync()
@@ -1228,7 +1594,9 @@ namespace Erp_Aits.Controllers
             {
                 ["company"] = form["Company"].ToString(), ["letter_head"] = form["LetterHead"].ToString(), ["is_active"] = form["IsActive"].ToString(), ["is_default"] = form["IsDefault"].ToString(), ["currency"] = form["Currency"].ToString(),
                 ["leave_encashment_amount_per_day"] = form["LeaveEncashmentAmountPerDay"].ToString(), ["max_benefits"] = form["MaxBenefitsAmount"].ToString(), ["salary_slip_based_on_timesheet"] = form.ContainsKey("SalarySlipBasedOnTimesheet") ? 1 : 0, ["payroll_frequency"] = form["PayrollFrequency"].ToString(), ["salary_component"] = form["SalaryComponent"].ToString(), ["hour_rate"] = form["HourRate"].ToString(),
-                ["mode_of_payment"] = form["ModeOfPayment"].ToString(), ["payment_account"] = form["PaymentAccount"].ToString(), ["earnings"] = BuildSalaryComponentRows(form["EarningsComponents"], form["EarningsAmounts"]), ["deductions"] = BuildSalaryComponentRows(form["DeductionsComponents"], form["DeductionsAmounts"])
+                ["mode_of_payment"] = form["ModeOfPayment"].ToString(), ["payment_account"] = form["PaymentAccount"].ToString(),
+                ["earnings"] = BuildSalaryStructureComponentRows(form, "Earnings"),
+                ["deductions"] = BuildSalaryStructureComponentRows(form, "Deductions")
             };
             if (includeName) payload["name"] = form["Name"].ToString();
             return payload;
@@ -2583,17 +2951,21 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/JournalEntry")]
-        public async Task<ActionResult> JournalEntry(string id)
+        public async Task<ActionResult> JournalEntry(string id, string company, string title, string entryType)
         {
             var entries = new List<JournalEntryErpListItem>();
             try
             {
                 var filters = new JArray();
                 if (!string.IsNullOrWhiteSpace(id)) filters.Add(new JArray("name", "like", "%" + id + "%"));
-                var response = await _erpNextService.GetAsync("/api/resource/Journal%20Entry?fields=[\"name\",\"title\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100");
-                foreach (var item in JObject.Parse(response)["data"] as JArray ?? new JArray()) entries.Add(new JournalEntryErpListItem { Name = item["name"]?.ToString() ?? "", Title = item["title"]?.ToString() ?? "", Status = item["docstatus"]?.Value<int>() == 1 ? "Submitted" : item["docstatus"]?.Value<int>() == 2 ? "Cancelled" : "Draft", PostingDate = item["posting_date"]?.ToString() ?? "", TotalDebit = item["total_debit"]?.ToString() ?? "", ReferenceNumber = item["cheque_no"]?.ToString() ?? "" });
+                if (!string.IsNullOrWhiteSpace(company)) filters.Add(new JArray("company", "like", "%" + company + "%"));
+                if (!string.IsNullOrWhiteSpace(title)) filters.Add(new JArray("title", "like", "%" + title + "%"));
+                if (!string.IsNullOrWhiteSpace(entryType)) filters.Add(new JArray("voucher_type", "=", entryType));
+                var response = await _erpNextService.GetAsync("/api/resource/Journal%20Entry?fields=[\"name\",\"title\",\"company\",\"voucher_type\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100");
+                foreach (var item in JObject.Parse(response)["data"] as JArray ?? new JArray()) entries.Add(new JournalEntryErpListItem { Name = item["name"]?.ToString() ?? "", Title = item["title"]?.ToString() ?? "", Company = item["company"]?.ToString() ?? "", EntryType = item["voucher_type"]?.ToString() ?? "", Status = item["docstatus"]?.Value<int>() == 1 ? "Submitted" : item["docstatus"]?.Value<int>() == 2 ? "Cancelled" : "Draft", PostingDate = item["posting_date"]?.ToString() ?? "", TotalDebit = item["total_debit"]?.ToString() ?? "", ReferenceNumber = item["cheque_no"]?.ToString() ?? "" });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Journal Entries could not be loaded: " + ShortErpNextError(ex.Message); }
+            ViewBag.IdFilter = id; ViewBag.CompanyFilter = company; ViewBag.TitleFilter = title; ViewBag.EntryTypeFilter = entryType;
             ViewBag.JournalEntries = entries; return View("~/Views/HR/JournalEntry.cshtml");
         }
 
@@ -2717,7 +3089,7 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/SalaryStructureAssignment")]
-        public async Task<ActionResult> SalaryStructureAssignment(string id)
+        public async Task<ActionResult> SalaryStructureAssignment(string id, string employee, string department, string designation, string salaryStructure)
         {
             ViewBag.Title = "Salary Structure Assignment";
             var assignments = new List<SalaryStructureAssignmentListItem>();
@@ -2725,12 +3097,25 @@ namespace Erp_Aits.Controllers
             {
                 var filters = new JArray();
                 if (!string.IsNullOrWhiteSpace(id)) filters.Add(new JArray("name", "like", "%" + id + "%"));
+                if (!string.IsNullOrWhiteSpace(employee)) filters.Add(new JArray("employee", "=", employee));
+                if (!string.IsNullOrWhiteSpace(department)) filters.Add(new JArray("department", "=", department));
+                if (!string.IsNullOrWhiteSpace(designation)) filters.Add(new JArray("designation", "=", designation));
+                if (!string.IsNullOrWhiteSpace(salaryStructure)) filters.Add(new JArray("salary_structure", "=", salaryStructure));
                 var response = await _erpNextService.GetAsync("/api/resource/Salary%20Structure%20Assignment?fields=[\"name\",\"employee\",\"employee_name\",\"department\",\"designation\",\"salary_structure\",\"modified\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100");
                 foreach (var item in JObject.Parse(response)["data"] as JArray ?? new JArray())
                     assignments.Add(new SalaryStructureAssignmentListItem { Name = item["name"]?.ToString() ?? "", Employee = item["employee"]?.ToString() ?? "", EmployeeName = item["employee_name"]?.ToString() ?? "", Department = item["department"]?.ToString() ?? "", Designation = item["designation"]?.ToString() ?? "", SalaryStructure = item["salary_structure"]?.ToString() ?? "", Modified = item["modified"]?.ToString() ?? "" });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Salary Structure Assignments could not be loaded: " + ShortErpNextError(ex.Message); }
             ViewBag.SalaryStructureAssignments = assignments;
+            ViewBag.AssignmentFilterEmployees = assignments
+                .Where(x => !string.IsNullOrWhiteSpace(x.Employee))
+                .GroupBy(x => x.Employee)
+                .Select(x => new { Value = x.Key, Label = string.IsNullOrWhiteSpace(x.First().EmployeeName) ? x.Key : x.Key + " — " + x.First().EmployeeName })
+                .OrderBy(x => x.Label)
+                .ToList();
+            ViewBag.AssignmentFilterDepartments = assignments.Select(x => x.Department).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x => x).ToList();
+            ViewBag.AssignmentFilterDesignations = assignments.Select(x => x.Designation).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x => x).ToList();
+            ViewBag.AssignmentFilterStructures = assignments.Select(x => x.SalaryStructure).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().OrderBy(x => x).ToList();
             return View("~/Views/HR/SalaryStructureAssignment.cshtml");
         }
 
@@ -2763,7 +3148,6 @@ namespace Erp_Aits.Controllers
                     ["employee"] = form["Employee"].ToString(), ["salary_structure"] = form["SalaryStructure"].ToString(), ["from_date"] = form["FromDate"].ToString(), ["income_tax_slab"] = form["IncomeTaxSlab"].ToString(), ["company"] = form["Company"].ToString(), ["payroll_payable_account"] = form["PayrollPayableAccount"].ToString(), ["currency"] = form["Currency"].ToString(), ["branch"] = form["Branch"].ToString(), ["department"] = form["Department"].ToString(), ["designation"] = form["Designation"].ToString(), ["employee_grade"] = form["EmployeeGrade"].ToString(), ["grade"] = form["EmployeeGrade"].ToString(), ["employee_type"] = form["EmployeeType"].ToString(), ["base"] = form["Base"].ToString(), ["variable"] = form["Variable"].ToString(), ["leave_encashment_amount_per_day"] = form["LeaveEncashmentAmountPerDay"].ToString(), ["taxable_earnings_till_date"] = form["TaxableEarningsTillDate"].ToString(), ["tax_deducted_till_date"] = form["TaxDeductedTillDate"].ToString(), ["payroll_cost_centers"] = BuildAssignmentCostCenters(form["CostCenters"], form["CostCenterPercentages"])
                 };
                 var response = JObject.Parse(await _erpNextService.PostAsync("/api/resource/Salary%20Structure%20Assignment", payload));
-                TempData["Success"] = "Salary Structure Assignment created in ERPNext.";
                 return RedirectToAction(nameof(SalaryStructureAssignmentDetails), new { id = response["data"]?["name"]?.ToString() });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Salary Structure Assignment creation failed: " + ShortErpNextError(ex.Message); await LoadSalaryStructureAssignmentOptionsAsync(); return View("~/Views/HR/CreateSalaryStructureAssignment.cshtml"); }
@@ -3014,6 +3398,25 @@ namespace Erp_Aits.Controllers
         }
 
         [HttpGet]
+        [Route("HR/SalarySlipDetails")]
+        public async Task<ActionResult> SalarySlipDetails(string id)
+        {
+            try
+            {
+                var response = await _erpNextService.GetAsync(
+                    "/api/resource/Salary%20Slip/" + Uri.EscapeDataString(id));
+                ViewBag.Document = JObject.Parse(response)["data"] as JObject
+                    ?? throw new InvalidOperationException("Salary Slip was not found in ERPNext.");
+                return View("~/Views/HR/SalarySlipDetails.cshtml");
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Salary Slip could not be opened: " + ShortErpNextError(ex.Message);
+                return RedirectToAction(nameof(SalarySlip));
+            }
+        }
+
+        [HttpGet]
         [Route("HR/CreateSalarySlip")]
         public async Task<ActionResult> CreateSalarySlip()
         {
@@ -3148,6 +3551,59 @@ namespace Erp_Aits.Controllers
             {
                 return new List<string>();
             }
+        }
+
+        [HttpGet]
+        [Route("HR/GetSalaryStructureComponentDefaults")]
+        public async Task<IActionResult> GetSalaryStructureComponentDefaults(string component)
+        {
+            if (string.IsNullOrWhiteSpace(component))
+                return BadRequest(new { message = "Salary Component is required." });
+
+            try
+            {
+                var document = JObject.Parse(await _erpNextService.GetAsync(
+                    "/api/resource/Salary%20Component/" + Uri.EscapeDataString(component)))["data"] as JObject;
+                if (document == null)
+                    return NotFound(new { message = "Salary Component was not found in ERPNext." });
+
+                var amount = document["amount"] ?? document["default_amount"] ?? document["current_amount"];
+                var paymentDays = document["depends_on_payment_days"]?.ToString();
+                var taxApplicable = document["is_tax_applicable"]?.ToString();
+                return Json(new
+                {
+                    abbreviation = document["salary_component_abbr"]?.ToString() ?? string.Empty,
+                    amount = amount?.ToString() ?? string.Empty,
+                    dependsOnPaymentDays = paymentDays == "1" || string.Equals(paymentDays, "true", StringComparison.OrdinalIgnoreCase),
+                    isTaxApplicable = taxApplicable == "1" || string.Equals(taxApplicable, "true", StringComparison.OrdinalIgnoreCase)
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(new { message = ShortErpNextError(ex.Message) });
+            }
+        }
+
+        private static JArray BuildSalaryStructureComponentRows(IFormCollection form, string prefix)
+        {
+            var rows = new JArray();
+            var components = form[prefix + "Components"].ToList();
+            var amounts = form[prefix + "Amounts"].ToList();
+            var abbreviations = form[prefix + "Abbrs"].ToList();
+            for (var index = 0; index < components.Count; index++)
+            {
+                if (string.IsNullOrWhiteSpace(components[index])) continue;
+                var rowNumber = index + 1;
+                rows.Add(new JObject
+                {
+                    ["salary_component"] = components[index],
+                    ["abbr"] = index < abbreviations.Count ? abbreviations[index] : string.Empty,
+                    ["amount"] = index < amounts.Count ? amounts[index] : "0",
+                    ["depends_on_payment_days"] = form.ContainsKey($"{prefix}DependsOnPaymentDays_{rowNumber}") ? 1 : 0,
+                    ["is_tax_applicable"] = form.ContainsKey($"{prefix}IsTaxApplicable_{rowNumber}") ? 1 : 0
+                });
+            }
+            return rows;
         }
 
         private static JArray BuildSalaryComponentRows(IEnumerable<string> components, IEnumerable<string> amounts)
@@ -6389,6 +6845,29 @@ namespace Erp_Aits.Controllers
                 {
                     var jsonText = message.Substring(jsonStart);
                     var json = JObject.Parse(jsonText);
+
+                    // Frappe puts the actionable validation text in
+                    // _server_messages while "exception" often contains only
+                    // a generic type such as DoesNotExistError.
+                    var serverMessages = json["_server_messages"]?.ToString();
+                    if (!string.IsNullOrWhiteSpace(serverMessages))
+                    {
+                        var entries = JArray.Parse(serverMessages);
+                        foreach (var entry in entries)
+                        {
+                            var entryText = entry.Type == JTokenType.String ? entry.ToString() : entry.ToString(Formatting.None);
+                            var entryJson = JObject.Parse(entryText);
+                            var detail = entryJson["message"]?.ToString() ?? entryJson["title"]?.ToString();
+                            if (!string.IsNullOrWhiteSpace(detail))
+                            {
+                                detail = System.Net.WebUtility.HtmlDecode(
+                                    System.Text.RegularExpressions.Regex.Replace(detail, "<[^>]+>", " "));
+                                detail = System.Text.RegularExpressions.Regex.Replace(detail, "\\s+", " ").Trim();
+                                if (!string.IsNullOrWhiteSpace(detail))
+                                    return detail;
+                            }
+                        }
+                    }
 
                     var exception = json["exception"]?.ToString();
                     if (!string.IsNullOrWhiteSpace(exception))
@@ -10550,11 +11029,37 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/EmployeeCheckin")]
-        public ActionResult EmployeeCheckin()
+        public ActionResult EmployeeCheckin(string? id = null, string? employee = null, string? employeeName = null, int page = 1, int pageSize = 20)
         {
             var list = _employeeCheckinService.GetAllCheckins();
 
-            return View("~/Views/HR/EmployeeCheckin.cshtml", list);
+            if (!string.IsNullOrWhiteSpace(id))
+                list = list.Where(x =>
+                    (x.Employee ?? "").Contains(id, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(employee))
+                list = list.Where(x => ($"{x.Employee} {x.EmployeeName}").Contains(employee, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(employeeName))
+                list = list.Where(x => (x.EmployeeName ?? "").Contains(employeeName, StringComparison.OrdinalIgnoreCase)).ToList();
+
+            pageSize = pageSize is 20 or 50 or 100 ? pageSize : 20;
+            var totalRecords = list.Count;
+            var totalPages = Math.Max(1, (int)Math.Ceiling(totalRecords / (double)pageSize));
+            page = Math.Clamp(page, 1, totalPages);
+
+            ViewBag.CheckinIdFilter = id;
+            ViewBag.CheckinEmployeeFilter = employee;
+            ViewBag.CheckinEmployeeNameFilter = employeeName;
+            ViewBag.CheckinPage = page;
+            ViewBag.CheckinPageSize = pageSize;
+            ViewBag.CheckinTotalPages = totalPages;
+            ViewBag.CheckinTotalRecords = totalRecords;
+            ViewBag.CheckinEmployees = _employeeService.GetAllEmployees()
+                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeCode))
+                .OrderBy(x => x.EmployeeCode)
+                .Select(x => new { Code = x.EmployeeCode, Name = x.FullName })
+                .ToList();
+
+            return View("~/Views/HR/EmployeeCheckin.cshtml", list.Skip((page - 1) * pageSize).Take(pageSize).ToList());
         }
 
 
@@ -12909,14 +13414,15 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/Employee")]
-        public async Task<ActionResult> Employee(string status = "Active")
+        public async Task<ActionResult> Employee(string status = "Active", string? employeeId = null, string? name = null, string? department = null, string sort = "newest")
         {
-            // ERPNext keeps inactive employees as normal Employee documents. Refresh those
-            // records on opening the directory so they are available in the Inactive/All tabs.
+            // Refresh the complete ERPNext employee directory whenever this page is loaded.
+            // This keeps new active employees, updates, inactive records, and missing ERPNext
+            // employees aligned without requiring a separate Sync button.
             // Do not let a temporary ERP error stop the local employee list from opening.
             try
             {
-                await SyncInactiveEmployeesFromErpNextSilent();
+                await SyncEmployeesFromErpNextSilent();
             }
             catch
             {
@@ -12932,7 +13438,21 @@ namespace Erp_Aits.Controllers
                     .ToList();
             }
 
+            if (!string.IsNullOrWhiteSpace(employeeId))
+                employees = employees.Where(x => (x.EmployeeCode ?? "").Contains(employeeId, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(name))
+                employees = employees.Where(x => ($"{x.FullName} {x.FirstName} {x.LastName}").Contains(name, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (!string.IsNullOrWhiteSpace(department))
+                employees = employees.Where(x => (x.Department ?? "").Contains(department, StringComparison.OrdinalIgnoreCase)).ToList();
+            employees = string.Equals(sort, "oldest", StringComparison.OrdinalIgnoreCase)
+                ? employees.OrderBy(x => x.Id).ToList()
+                : employees.OrderByDescending(x => x.Id).ToList();
+
             ViewBag.StatusFilter = status;
+            ViewBag.EmployeeIdFilter = employeeId;
+            ViewBag.NameFilter = name;
+            ViewBag.DepartmentFilter = department;
+            ViewBag.Sort = sort;
             return View(employees);
         }
 
@@ -15059,6 +15579,20 @@ namespace Erp_Aits.Controllers
 
             ViewBag.EmployeeFilter = employee;
             ViewBag.StatusFilter = status;
+            var attendanceEmployees = _employeeService.GetAllEmployees(null)
+                .Where(x => string.Equals(x.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(x => x.FullName)
+                .ToList();
+            ViewBag.AttendanceEmployees = attendanceEmployees;
+            var holidayDatesByList = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var holidayListName in attendanceEmployees.Select(x => x.HolidayList).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var holidayList = _holidayListService.GetByName(holidayListName);
+                if (holidayList != null)
+                    holidayDatesByList[holidayListName] = (_holidayListService.GetById(holidayList.Id)?.Holidays ?? new List<HolidayListDate>())
+                        .Select(x => x.HolidayDate.ToString("yyyy-MM-dd")).ToList();
+            }
+            ViewBag.AttendanceHolidayDates = holidayDatesByList;
 
             List<Attendance> list;
             try
@@ -15083,6 +15617,82 @@ namespace Erp_Aits.Controllers
             ViewBag.TotalRecords = totalRecords;
             ViewBag.TotalPages = totalPages;
             return View("Attendance", list);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/BulkMarkAttendance")]
+        public async Task<ActionResult> BulkMarkAttendance(BulkAttendanceRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.EmployeeCode) || request.SelectedDates == null || !request.SelectedDates.Any())
+            {
+                TempData["ErpNextError"] = "Choose an employee and at least one attendance date.";
+                return RedirectToAction(nameof(Attendance));
+            }
+
+            var employee = _employeeService.GetAllEmployees(null).FirstOrDefault(x =>
+                string.Equals(x.EmployeeCode, request.EmployeeCode, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(x.ErpNextId, request.EmployeeCode, StringComparison.OrdinalIgnoreCase));
+            if (employee == null)
+            {
+                TempData["ErpNextError"] = "The selected employee was not found in Employee Master.";
+                return RedirectToAction(nameof(Attendance));
+            }
+
+            var holidayDates = new HashSet<DateTime>();
+            if (request.ExcludeHolidays && !string.IsNullOrWhiteSpace(employee.HolidayList))
+            {
+                var holidayList = _holidayListService.GetByName(employee.HolidayList);
+                var holidayDetails = holidayList == null ? null : _holidayListService.GetById(holidayList.Id);
+                foreach (var holiday in holidayDetails?.Holidays ?? new List<HolidayListDate>())
+                    holidayDates.Add(holiday.HolidayDate.Date);
+            }
+
+            var employeeCode = string.IsNullOrWhiteSpace(employee.ErpNextId) ? employee.EmployeeCode : employee.ErpNextId;
+            var existingDates = _attendanceService.GetAllAttendance(employeeCode, null)
+                .Where(x => string.Equals(x.Employee, employeeCode, StringComparison.OrdinalIgnoreCase))
+                .Select(x => x.AttendanceDate.Date)
+                .ToHashSet();
+
+            var dates = request.SelectedDates.Select(x => x.Date).Distinct().OrderBy(x => x).Take(366).ToList();
+            var marked = 0;
+            var skipped = 0;
+            var errors = new List<string>();
+            foreach (var date in dates)
+            {
+                if ((request.ExcludeHolidays && date.DayOfWeek == DayOfWeek.Sunday) || holidayDates.Contains(date) || existingDates.Contains(date))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                try
+                {
+                    await CreateAttendanceInErpNextAndMirrorAsync(new Attendance
+                    {
+                        Employee = employeeCode,
+                        EmployeeName = employee.FullName,
+                        Department = employee.Department,
+                        Company = employee.Company,
+                        AttendanceDate = date,
+                        Status = request.Status
+                    });
+                    marked++;
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"{date:dd-MM-yyyy}: {ExtractErpNextErrorMessage(ex.Message)}");
+                }
+            }
+
+            if (marked > 0)
+                TempData["Success"] = $"Bulk attendance marked for {employee.FullName}: {marked} date(s)." + (skipped > 0 ? $" {skipped} date(s) skipped." : "");
+            if (errors.Count > 0)
+                TempData["ErpNextError"] = $"Could not mark {errors.Count} date(s): {string.Join(" | ", errors.Take(3))}";
+            if (marked == 0 && errors.Count == 0)
+                TempData["ErpNextError"] = "No attendance was marked. The selected dates are holidays, Sundays, or already marked.";
+
+            return RedirectToAction(nameof(Attendance));
         }
 
 
@@ -20885,6 +21495,12 @@ VALUES
         {
             try
             {
+            ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.LeavePeriod));
+            ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.LeavePolicy));
+            ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.Description));
+                model.Description = string.IsNullOrWhiteSpace(model.Description)
+                    ? $"Leave allocation for {model.LeaveType}"
+                    : model.Description.Trim();
                 ValidateLeaveAllocation(model);
 
                 // Always retain a valid draft in HRMS first.  ERPNext can be unavailable or
@@ -20895,6 +21511,12 @@ VALUES
 
                 try
                 {
+            // A leave-policy assignment is an ERP-side dependency. Keep the HRMS
+            // draft first, then resolve and sync it when that dependency exists.
+            await ResolveLeaveAllocationDependenciesAsync(model);
+            model.Id = localId;
+            _leaveAllocationService.Update(model);
+
                     var response = await _erpNextService.PostAsync(
                         $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}",
                         BuildLeaveAllocationPayload(model));
@@ -20910,7 +21532,7 @@ VALUES
                 }
                 catch (Exception syncEx)
                 {
-                    TempData["ErpNextError"] = "Saved in HRMS as Draft. ERPNext sync: " + ExtractErpNextErrorMessage(syncEx.Message);
+            TempData["ErpNextError"] = "Saved in HRMS as Draft. ERP sync is pending: " + ExtractErpNextErrorMessage(syncEx.Message);
                 }
 
                 return RedirectToAction("LeaveAllocationDetails", "HR", new { id = localId });
@@ -21455,40 +22077,51 @@ VALUES
                     throw new Exception("You can not edit submitted or cancelled document.");
                 }
 
-                model.LeavePolicy = string.IsNullOrWhiteSpace(model.LeavePolicy)
-                    ? existing.LeavePolicy
-                    : model.LeavePolicy;
-                ValidateLeaveAllocation(model);
                 model.Id = id;
+        model.Series = string.IsNullOrWhiteSpace(model.Series) ? existing.Series : model.Series;
+        model.ErpNextId = existing.ErpNextId;
                 model.EmployeeName = string.IsNullOrWhiteSpace(model.EmployeeName) ? existing.EmployeeName : model.EmployeeName;
                 model.Company = string.IsNullOrWhiteSpace(model.Company) ? existing.Company : model.Company;
+        model.LeavePeriod = string.IsNullOrWhiteSpace(model.LeavePeriod) ? existing.LeavePeriod : model.LeavePeriod;
+        model.LeavePolicy = string.IsNullOrWhiteSpace(model.LeavePolicy) ? existing.LeavePolicy : model.LeavePolicy;
+        model.Description = string.IsNullOrWhiteSpace(model.Description) ? existing.Description : model.Description;
                 model.DocStatus = 0;
                 model.Status = "Draft";
+        ValidateLeaveAllocation(model);
                 _leaveAllocationService.Update(model);
 
-                string erpId = existing.ErpNextId;
-                if (string.IsNullOrWhiteSpace(erpId))
-                {
-                    var createResponse = await _erpNextService.PostAsync(
-                        $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}",
-                        BuildLeaveAllocationPayload(model));
-                    erpId = ExtractErpDocName(createResponse);
-                }
-                else
-                {
-                    await _erpNextService.PutAsync(
-                        $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}",
-                        BuildLeaveAllocationPayload(model));
-                }
+        try
+        {
+            await ResolveLeaveAllocationDependenciesAsync(model);
+            _leaveAllocationService.Update(model);
 
-                string detailJson = await _erpNextService.GetAsync(
-                    $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}");
+            string erpId = model.ErpNextId;
+            if (string.IsNullOrWhiteSpace(erpId))
+            {
+                var createResponse = await _erpNextService.PostAsync(
+                    $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}",
+                    BuildLeaveAllocationPayload(model));
+                erpId = ExtractErpDocName(createResponse);
+            }
+            else
+            {
+                await _erpNextService.PutAsync(
+                    $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}",
+                    BuildLeaveAllocationPayload(model));
+            }
 
-                var updated = MapErpLeaveAllocation(JObject.Parse(detailJson)["data"]);
-                updated.Id = id;
-                _leaveAllocationService.Update(updated);
+            string detailJson = await _erpNextService.GetAsync(
+                $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}");
 
-                TempData["Success"] = "Leave Allocation saved in ERPNext and HRMS.";
+            var updated = MapErpLeaveAllocation(JObject.Parse(detailJson)["data"]);
+            updated.Id = id;
+            _leaveAllocationService.Update(updated);
+            TempData["Success"] = "Leave Allocation saved in ERPNext and HRMS.";
+        }
+        catch (Exception syncEx)
+        {
+            TempData["ErpNextError"] = "Saved in HRMS as Draft. ERP sync is pending: " + ExtractErpNextErrorMessage(syncEx.Message);
+        }
                 return RedirectToAction("LeaveAllocationDetails", new { id });
             }
             catch (Exception ex)
@@ -21664,6 +22297,66 @@ VALUES
             };
         }
 
+        private async Task ResolveLeaveAllocationDependenciesAsync(LeaveAllocation model)
+        {
+            if (string.IsNullOrWhiteSpace(model.Employee))
+                return;
+
+            bool IsApplicable(LeavePolicyAssignment assignment)
+            {
+                if (assignment == null || assignment.DocStatus != 1 ||
+                    string.IsNullOrWhiteSpace(assignment.LeavePolicy))
+                    return false;
+
+                if (model.FromDate != default && assignment.EffectiveFrom != default &&
+                    assignment.EffectiveFrom.Date > model.FromDate.Date)
+                    return false;
+
+                if (model.ToDate != default && assignment.EffectiveTo != default &&
+                    assignment.EffectiveTo.Date < model.ToDate.Date)
+                    return false;
+
+                return true;
+            }
+
+            var assignments = _leavePolicyAssignmentService
+                .GetAll(employee: model.Employee.Trim())
+                .Where(IsApplicable)
+                .ToList();
+
+            if (!assignments.Any())
+            {
+                var fields = "[\"name\",\"employee\",\"employee_name\",\"company\",\"leave_policy\",\"leave_period\",\"effective_from\",\"effective_to\",\"docstatus\"]";
+                var filters = new JArray(
+                    new JArray("employee", "=", model.Employee.Trim()),
+                    new JArray("docstatus", "=", 1));
+                var url = $"/api/resource/{Uri.EscapeDataString("Leave Policy Assignment")}" +
+                          $"?fields={Uri.EscapeDataString(fields)}" +
+                          $"&filters={Uri.EscapeDataString(filters.ToString(Newtonsoft.Json.Formatting.None))}" +
+                          "&limit_page_length=500";
+                var response = JObject.Parse(await _erpNextService.GetAsync(url));
+                assignments = (response["data"] as JArray)?
+                    .Children<JObject>()
+                    .Select(MapErpLeavePolicyAssignment)
+                    .Where(IsApplicable)
+                    .ToList() ?? new List<LeavePolicyAssignment>();
+            }
+
+            var assignment = assignments
+                .OrderByDescending(x => !string.IsNullOrWhiteSpace(model.Company) &&
+                                        string.Equals(x.Company, model.Company, StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(x => x.EffectiveFrom)
+                .FirstOrDefault();
+
+            if (assignment == null)
+                throw new Exception("No submitted Leave Policy Assignment was found for the selected employee and allocation dates.");
+
+            model.LeavePolicy = assignment.LeavePolicy;
+            model.LeavePeriod = assignment.LeavePeriod;
+            if (!string.IsNullOrWhiteSpace(assignment.Company))
+                model.Company = assignment.Company;
+        }
+
         private Dictionary<string, object> BuildLeaveAllocationPayload(LeaveAllocation model)
         {
             return new Dictionary<string, object>
@@ -21686,10 +22379,9 @@ VALUES
         {
             if (string.IsNullOrWhiteSpace(model.Employee)) throw new Exception("Employee is required.");
             if (string.IsNullOrWhiteSpace(model.LeaveType)) throw new Exception("Leave Type is required.");
-            if (string.IsNullOrWhiteSpace(model.LeavePolicy)) throw new Exception("Leave Policy is required.");
             if (model.FromDate == default) throw new Exception("From Date is required.");
             if (model.ToDate == default) throw new Exception("To Date is required.");
-            if (model.ToDate <= model.FromDate) throw new Exception("To Date must be after From Date.");
+        if (model.ToDate < model.FromDate) throw new Exception("To Date cannot be before From Date.");
         }
 
 
@@ -22782,8 +23474,21 @@ VALUES
                 var json = await _erpNextService.GetAsync("/api/resource/Payment%20Entry/" + Uri.EscapeDataString(name));
                 var entry = MapErpPaymentEntry(JObject.Parse(json)["data"]);
                 if (entry == null) throw new Exception("ERPNext returned an empty payment entry.");
-                var localId = _paymentEntryService.InsertOrUpdate(entry);
-                return RedirectToAction("PaymentEntryDetails", new { id = localId });
+
+                try
+                {
+                    var localId = _paymentEntryService.InsertOrUpdate(entry);
+                    return RedirectToAction("PaymentEntryDetails", new { id = localId });
+                }
+                catch (SqlException ex) when (ex.Number == -2)
+                {
+                    // A local cache timeout must not prevent users from opening
+                    // a document that ERPNext has already returned successfully.
+                    ViewBag.PaymentEntryReadOnly = true;
+                    ViewBag.PaymentEntryLiveWarning =
+                        "Opened live from ERPNext. HRMS could not cache this entry right now, so it is read-only. Please try again later to enable editing.";
+                    return View("~/Views/HR/PaymentEntryDetails.cshtml", entry);
+                }
             }
             catch (Exception ex)
             {
@@ -24822,7 +25527,7 @@ VALUES
                     service.UpdateAttendance(model);
 
                     TempData["Success"] = "Attendance saved successfully.";
-                    return RedirectToAction("AttendanceDetails", new { id = model.Id });
+                    return RedirectToAction("AttendanceDetails", new { id = model.Id, ready = true });
                 }
 
                 if (actionCommand == "Submit")
@@ -25108,27 +25813,7 @@ VALUES
 
             try
             {
-                if (!string.IsNullOrWhiteSpace(record.ErpNextId))
-                {
-                    string erpId = Uri.EscapeDataString(record.ErpNextId);
-
-                    try
-                    {
-                        await _erpNextService.DeleteAsync($"/api/resource/Attendance/{erpId}");
-                    }
-                    catch
-                    {
-                        await _erpNextService.PostMethodAsync("/api/method/frappe.client.cancel", new
-                        {
-                            doctype = "Attendance",
-                            name = record.ErpNextId
-                        });
-
-                        await _erpNextService.DeleteAsync($"/api/resource/Attendance/{erpId}");
-                    }
-                }
-
-                service.SoftDeleteById(id);
+                await DeleteAttendanceFromErpAndHrmsAsync(record, service);
                 TempData["Success"] = "Attendance deleted successfully.";
             }
             catch (Exception ex)
@@ -25137,6 +25822,48 @@ VALUES
             }
 
             return RedirectToAction("Attendance");
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/BulkDeleteAttendance")]
+        public async Task<ActionResult> BulkDeleteAttendance(int[] selectedIds)
+        {
+            if (selectedIds == null || selectedIds.Length == 0)
+            {
+                TempData["ErpNextError"] = "Select at least one attendance record to delete.";
+                return RedirectToAction(nameof(Attendance));
+            }
+
+            var service = new AttendanceService(_connectionString);
+            var deleted = 0;
+            var failures = new List<string>();
+            foreach (var id in selectedIds.Distinct())
+            {
+                var record = service.GetById(id);
+                if (record == null) { failures.Add($"#{id} was not found"); continue; }
+                try { await DeleteAttendanceFromErpAndHrmsAsync(record, service); deleted++; }
+                catch (Exception ex) { failures.Add($"#{id}: {CleanErpNextError(ex)}"); }
+            }
+
+            if (deleted > 0) TempData["Success"] = $"{deleted} attendance record(s) deleted from ERPNext and HRMS.";
+            if (failures.Count > 0) TempData["ErpNextError"] = $"Could not delete {failures.Count} record(s): {string.Join(" | ", failures.Take(3))}";
+            return RedirectToAction(nameof(Attendance));
+        }
+
+        private async Task DeleteAttendanceFromErpAndHrmsAsync(Attendance record, AttendanceService service)
+        {
+            if (!string.IsNullOrWhiteSpace(record.ErpNextId))
+            {
+                var erpId = Uri.EscapeDataString(record.ErpNextId);
+                try { await _erpNextService.DeleteAsync($"/api/resource/Attendance/{erpId}"); }
+                catch
+                {
+                    await _erpNextService.PostMethodAsync("/api/method/frappe.client.cancel", new { doctype = "Attendance", name = record.ErpNextId });
+                    await _erpNextService.DeleteAsync($"/api/resource/Attendance/{erpId}");
+                }
+            }
+            service.SoftDeleteById(record.Id);
         }
 
 
@@ -25223,7 +25950,7 @@ VALUES
 
         [HttpGet]
         [Route("HR/AttendanceDetails/{id:int}")]
-        public async Task<ActionResult> AttendanceDetails(int id, bool edit = false)
+        public async Task<ActionResult> AttendanceDetails(int id, bool edit = false, bool ready = false)
         {
             var service = new AttendanceService(_connectionString);
 
@@ -25232,6 +25959,7 @@ VALUES
 
             await LoadDropdownsToViewBag();
             ViewBag.EditMode = edit && record.DocStatus == 0;
+            ViewBag.ReadyToSubmit = ready && record.DocStatus == 0;
 
             return View("AttendanceDetails", record);
         }
@@ -42085,6 +42813,557 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
             await LoadEmployeeDropdownsAsync();
 
             return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/EmployeeAttachmentUpload")]
+        public async Task<IActionResult> EmployeeAttachmentUpload(int employeeId, List<IFormFile> files, bool isPrivate = true, string fieldName = "attachments")
+        {
+            var employee = _employeeService.GetById(employeeId);
+            if (employee == null) return NotFound();
+            if (files == null || files.Count == 0) return BadRequest(new { message = "Choose at least one file." });
+            if (files.Count > 10 || files.Any(file => file.Length <= 0 || file.Length > 20 * 1024 * 1024))
+                return BadRequest(new { message = "Upload up to 10 files, each no larger than 20 MB." });
+            if (!string.Equals(fieldName, "attachments", StringComparison.OrdinalIgnoreCase) && !string.Equals(fieldName, "image", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new { message = "Invalid attachment type." });
+
+            var documentName = FirstNonEmpty(employee.ErpNextId, employee.EmployeeCode);
+            if (string.IsNullOrWhiteSpace(documentName)) return BadRequest(new { message = "This employee is not linked to ERPNext yet." });
+
+            try
+            {
+                foreach (var file in files)
+                    await _erpNextService.UploadFileAsync(file, "Employee", documentName, fieldName, isPrivate);
+                return Json(new { success = true, message = files.Count == 1 ? "Attachment uploaded." : $"{files.Count} attachments uploaded." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { message = "ERPNext upload failed: " + ShortErpNextError(ex.Message) });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/EmployeeAttachmentLink")]
+        public async Task<IActionResult> EmployeeAttachmentLink(int employeeId, string link, bool isPrivate = true)
+        {
+            var employee = _employeeService.GetById(employeeId);
+            if (employee == null) return NotFound();
+            if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                return BadRequest(new { message = "Enter a valid http or https link." });
+
+            var documentName = FirstNonEmpty(employee.ErpNextId, employee.EmployeeCode);
+            if (string.IsNullOrWhiteSpace(documentName)) return BadRequest(new { message = "This employee is not linked to ERPNext yet." });
+
+            try
+            {
+                var attachmentName = System.IO.Path.GetFileName(uri.LocalPath);
+                await _erpNextService.PostAsync("/api/resource/File", new JObject
+                {
+                    ["file_url"] = uri.ToString(),
+                    ["file_name"] = string.IsNullOrWhiteSpace(attachmentName) ? uri.Host : attachmentName,
+                    ["attached_to_doctype"] = "Employee",
+                    ["attached_to_name"] = documentName,
+                    ["attached_to_field"] = "attachments",
+                    ["is_private"] = isPrivate ? 1 : 0
+                });
+                return Json(new { success = true, message = "Link added to this employee." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { message = "Could not save the link: " + ShortErpNextError(ex.Message) });
+            }
+        }
+
+        [HttpGet]
+        [Route("HR/EmployeeAttachmentLibrary/{employeeId:int}")]
+        public async Task<IActionResult> EmployeeAttachmentLibrary(int employeeId)
+        {
+            var employee = _employeeService.GetById(employeeId);
+            if (employee == null) return NotFound();
+            var documentName = FirstNonEmpty(employee.ErpNextId, employee.EmployeeCode);
+            if (string.IsNullOrWhiteSpace(documentName)) return Json(new { items = Array.Empty<object>() });
+
+            try
+            {
+                var filters = new JArray(
+                    new JArray("attached_to_doctype", "=", "Employee"),
+                    new JArray("attached_to_name", "=", documentName));
+                var response = await _erpNextService.GetAsync("/api/resource/File?fields=" + Uri.EscapeDataString("[\"name\",\"file_name\",\"file_url\",\"is_private\"]") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&limit_page_length=50");
+                var items = (JObject.Parse(response)["data"] as JArray ?? new JArray()).Select(file => new
+                {
+                    name = file["file_name"]?.ToString() ?? file["name"]?.ToString() ?? "Attachment",
+                    url = file["file_url"]?.ToString() ?? "",
+                    isPrivate = file["is_private"]?.Value<int>() == 1
+                });
+                return Json(new { items });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { message = "Could not load the attachment library: " + ShortErpNextError(ex.Message) });
+            }
+        }
+
+        private bool TryGetMasterAttachmentTarget(string masterType, string recordId, out string doctype, out string documentName)
+        {
+            doctype = string.Empty;
+            documentName = string.Empty;
+
+            switch (masterType?.Trim())
+            {
+                case "Journal Entry":
+                    doctype = "Journal Entry";
+                    documentName = recordId?.Trim() ?? string.Empty;
+                    return !string.IsNullOrWhiteSpace(documentName);
+                case "Additional Salary":
+                    doctype = "Additional Salary";
+                    documentName = recordId?.Trim() ?? string.Empty;
+                    return !string.IsNullOrWhiteSpace(documentName);
+                case "Salary Component":
+                case "Salary Structure":
+                case "Income Tax Slab":
+                case "Payroll Period":
+                case "Salary Structure Assignment":
+                case "Payroll Entry":
+                case "Salary Withholding":
+                case "Employee Incentive":
+                case "Retention Bonus":
+                case "Account":
+                case "Cost Center":
+                case "Accounting Dimension":
+                case "Currency":
+                case "Employee Tax Exemption Declaration":
+                case "Employee Tax Exemption Category":
+                case "Employee Tax Exemption Sub Category":
+                case "Employee Tax Exemption Proof Submission":
+                case "Employee Benefit Application":
+                case "Employee Benefit Claim":
+                    doctype = masterType.Trim();
+                    documentName = recordId?.Trim() ?? string.Empty;
+                    return !string.IsNullOrWhiteSpace(documentName);
+            }
+
+            return int.TryParse(recordId, out var localRecordId)
+                && TryGetMasterAttachmentTarget(masterType, localRecordId, out doctype, out documentName);
+        }
+
+        private bool TryGetMasterAttachmentTarget(string masterType, int recordId, out string doctype, out string documentName)
+        {
+            doctype = string.Empty;
+            documentName = string.Empty;
+
+            switch (masterType?.Trim())
+            {
+                case "Branch":
+                    var branch = _branchService.GetById(recordId);
+                    doctype = "Branch";
+                    documentName = branch?.ErpName?.Trim() ?? string.Empty;
+                    break;
+                case "Department":
+                    var department = _departmentService.GetById(recordId);
+                    doctype = "Department";
+                    documentName = department?.DepartmentName?.Trim() ?? string.Empty;
+                    break;
+                case "Designation":
+                    var designation = _designationService.GetById(recordId);
+                    doctype = "Designation";
+                    documentName = designation?.DesignationCode?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Group":
+                    var employeeGroup = _employeeGroupService.GetById(recordId);
+                    doctype = "Employee Group";
+                    documentName = employeeGroup?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Grade":
+                    var employeeGrade = _employeeGradeService.GetById(recordId);
+                    doctype = "Employee Grade";
+                    documentName = employeeGrade?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Leave Application":
+                    var leaveApplication = _leaveApplicationService.GetAllLeaves().FirstOrDefault(item => item.Id == recordId);
+                    doctype = "Leave Application";
+                    documentName = FirstNonEmpty(leaveApplication?.ErpNextId, leaveApplication?.LeaveApplicationCode);
+                    break;
+                case "Compensatory Leave Request":
+                    var compensatoryLeave = _compensatoryLeaveRequestService.GetAllRequests().FirstOrDefault(item => item.Id == recordId);
+                    doctype = "Compensatory Leave Request";
+                    documentName = compensatoryLeave?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Holiday List":
+                    var holidayList = _holidayListService.GetById(recordId);
+                    doctype = "Holiday List";
+                    documentName = FirstNonEmpty(holidayList?.ErpNextId, holidayList?.HolidayListName);
+                    break;
+                case "Leave Type":
+                    var leaveType = _leaveTypeService.GetById(recordId);
+                    doctype = "Leave Type";
+                    documentName = FirstNonEmpty(leaveType?.ErpNextId, leaveType?.LeaveTypeName);
+                    break;
+                case "Leave Period":
+                    var leavePeriod = _leavePeriodService.GetById(recordId);
+                    doctype = "Leave Period";
+                    documentName = leavePeriod?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Leave Policy":
+                    var leavePolicy = _leavePolicyService.GetById(recordId);
+                    doctype = "Leave Policy";
+                    documentName = FirstNonEmpty(leavePolicy?.ErpNextId, leavePolicy?.Title);
+                    break;
+                case "Leave Block List":
+                    var leaveBlockList = _leaveBlockListService.GetById(recordId);
+                    doctype = "Leave Block List";
+                    documentName = FirstNonEmpty(leaveBlockList?.ErpNextId, leaveBlockList?.LeaveBlockListName);
+                    break;
+                case "Leave Allocation":
+                    var leaveAllocation = _leaveAllocationService.GetById(recordId);
+                    doctype = "Leave Allocation";
+                    documentName = leaveAllocation?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Leave Policy Assignment":
+                    var leavePolicyAssignment = _leavePolicyAssignmentService.GetById(recordId);
+                    doctype = "Leave Policy Assignment";
+                    documentName = leavePolicyAssignment?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Leave Encashment":
+                    var leaveEncashment = _leaveEncashmentService.GetById(recordId);
+                    doctype = "Leave Encashment";
+                    documentName = leaveEncashment == null ? string.Empty : "HRMS-LeaveEncashment-" + leaveEncashment.Id;
+                    break;
+                case "Attendance":
+                    var attendance = _attendanceService.GetById(recordId);
+                    doctype = "Attendance";
+                    documentName = FirstNonEmpty(attendance?.ErpNextId, attendance?.AttendanceCode);
+                    break;
+                case "Attendance Request":
+                    var attendanceRequest = _attendanceRequestService.GetById(recordId);
+                    doctype = "Attendance Request";
+                    documentName = FirstNonEmpty(attendanceRequest?.ErpNextId, attendanceRequest?.AttendanceRequestCode);
+                    break;
+                case "Employee Checkin":
+                    var employeeCheckin = _employeeCheckinService.GetById(recordId);
+                    doctype = "Employee Checkin";
+                    documentName = employeeCheckin?.EmployeeCheckinCode?.Trim() ?? string.Empty;
+                    break;
+                case "Expense Claim":
+                    var expenseClaim = _expenseClaimService.GetExpenseClaimById(recordId);
+                    doctype = "Expense Claim";
+                    documentName = FirstNonEmpty(expenseClaim?.ErpNextId, expenseClaim?.ExpenseClaimCode);
+                    break;
+                case "Expense Claim Type":
+                    var expenseClaimType = _expenseClaimTypeService.GetById(recordId);
+                    doctype = "Expense Claim Type";
+                    documentName = FirstNonEmpty(expenseClaimType?.ErpNextId, expenseClaimType?.Name);
+                    break;
+                case "Employee Advance":
+                    var employeeAdvance = _employeeAdvanceService.GetById(recordId);
+                    doctype = "Employee Advance";
+                    documentName = employeeAdvance?.EmployeeAdvanceCode?.Trim() ?? string.Empty;
+                    break;
+                case "Travel Request":
+                    var travelRequest = _travelRequestService.GetAllTravelRequests().FirstOrDefault(item => item.Id == recordId);
+                    doctype = "Travel Request";
+                    documentName = travelRequest?.TravelRequestCode?.Trim() ?? string.Empty;
+                    break;
+                case "Purpose of Travel":
+                    var purposeOfTravel = _purposeOfTravelService.GetById(recordId);
+                    doctype = "Purpose of Travel";
+                    documentName = FirstNonEmpty(purposeOfTravel?.ErpNextId, purposeOfTravel?.Purpose);
+                    break;
+                case "Payment Entry":
+                    var paymentEntry = _paymentEntryService.GetById(recordId);
+                    doctype = "Payment Entry";
+                    documentName = paymentEntry?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Vehicle":
+                    var vehicle = _vehicleService.GetById(recordId);
+                    doctype = "Vehicle";
+                    documentName = vehicle?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Driver":
+                    var driver = _driverService.GetById(recordId);
+                    doctype = "Driver";
+                    documentName = driver?.DriverCode?.Trim() ?? string.Empty;
+                    break;
+                case "Vehicle Service Item":
+                    var vehicleServiceItem = _vehicleServiceItemService.GetById(recordId);
+                    doctype = "Vehicle Service Item";
+                    documentName = vehicleServiceItem?.ServiceItem?.Trim() ?? string.Empty;
+                    break;
+                case "Vehicle Log":
+                    var vehicleLog = _vehicleLogService.GetById(recordId);
+                    doctype = "Vehicle Log";
+                    documentName = vehicleLog == null ? string.Empty : "HRMS-VehicleLog-" + vehicleLog.Id;
+                    break;
+                case "Job Opening":
+                    var jobOpening = _jobOpeningService.GetById(recordId);
+                    doctype = "Job Opening";
+                    documentName = jobOpening?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "ATS Job Opening":
+                    var atsJobOpening = new ATSJobOpeningService(_connectionString).GetById(recordId);
+                    doctype = "Job Opening";
+                    documentName = atsJobOpening?.ATSJobOpeningCode?.Trim() ?? string.Empty;
+                    break;
+                case "Job Applicant":
+                    var jobApplicant = _jobApplicantService.GetById(recordId);
+                    doctype = "Job Applicant";
+                    documentName = jobApplicant?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Job Offer":
+                    var jobOffer = _jobOfferService.GetById(recordId);
+                    doctype = "Job Offer";
+                    documentName = jobOffer?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Staffing Plan":
+                    var staffingPlan = _staffingPlanService.GetById(recordId);
+                    doctype = "Staffing Plan";
+                    documentName = staffingPlan?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Job Requisition":
+                    var jobRequisition = _jobRequisitionService.GetById(recordId);
+                    doctype = "Job Requisition";
+                    documentName = jobRequisition?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Referral":
+                    var employeeReferral = _employeeReferralService.GetById(recordId);
+                    doctype = "Employee Referral";
+                    documentName = employeeReferral?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Interview Type":
+                    var interviewType = _interviewTypeService.GetById(recordId);
+                    doctype = "Interview Type";
+                    documentName = interviewType?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Interview Round":
+                    var interviewRound = _interviewRoundService.GetById(recordId);
+                    doctype = "Interview Round";
+                    documentName = interviewRound?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Interview":
+                    var interview = _interviewService.GetById(recordId);
+                    doctype = "Interview";
+                    documentName = interview?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Interview Feedback":
+                    var interviewFeedback = _interviewFeedbackService.GetById(recordId);
+                    doctype = "Interview Feedback";
+                    documentName = interviewFeedback?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Appointment Letter Template":
+                    var appointmentTemplate = _appointmentLetterTemplateService.GetById(recordId);
+                    doctype = "Appointment Letter Template";
+                    documentName = appointmentTemplate?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Appointment Letter":
+                    var appointmentLetter = _appointmentLetterService.GetById(recordId);
+                    doctype = "Appointment Letter";
+                    documentName = appointmentLetter?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Onboarding Template":
+                    var onboardingTemplate = _employeeOnboardingTemplateService.GetById(recordId);
+                    doctype = "Employee Onboarding Template";
+                    documentName = onboardingTemplate?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Onboarding":
+                    var onboarding = _employeeOnboardingService.GetById(recordId);
+                    doctype = "Employee Onboarding";
+                    documentName = onboarding?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Skill Map":
+                    var skillMap = _employeeSkillMapService.GetById(recordId);
+                    doctype = "Employee Skill Map";
+                    documentName = skillMap?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Separation":
+                    var separation = _employeeSeparationService.GetById(recordId);
+                    doctype = "Employee Separation";
+                    documentName = separation?.EmployeeSeparationCode?.Trim() ?? string.Empty;
+                    break;
+                case "Grievance Type":
+                    var grievanceType = _grievanceTypeService.GetById(recordId);
+                    doctype = "Grievance Type";
+                    documentName = grievanceType?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Grievance":
+                    var grievance = _employeeGrievanceService.GetById(recordId);
+                    doctype = "Employee Grievance";
+                    documentName = grievance?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Training Program":
+                    var trainingProgram = _trainingProgramService.GetById(recordId);
+                    doctype = "Training Program";
+                    documentName = trainingProgram?.TrainingProgramCode?.Trim() ?? string.Empty;
+                    break;
+                case "Training Event":
+                    var trainingEvent = _trainingEventService.GetById(recordId);
+                    doctype = "Training Event";
+                    documentName = trainingEvent?.TrainingEventCode?.Trim() ?? string.Empty;
+                    break;
+                case "Appraisal":
+                    var appraisal = _appraisalService.GetById(recordId);
+                    doctype = "Appraisal";
+                    documentName = appraisal?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Appraisal Cycle":
+                    var appraisalCycle = _appraisalCycleService.GetById(recordId);
+                    doctype = "Appraisal Cycle";
+                    documentName = appraisalCycle?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "KRA":
+                    var kra = _kraService.GetById(recordId);
+                    doctype = "KRA";
+                    documentName = kra?.ErpName?.Trim() ?? string.Empty;
+                    break;
+                case "Goal":
+                    var goal = _goalService.GetById(recordId);
+                    doctype = "Goal";
+                    documentName = goal?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Appraisal Template":
+                    var appraisalTemplate = _appraisalTemplateService.GetById(recordId);
+                    doctype = "Appraisal Template";
+                    documentName = appraisalTemplate?.ErpName?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Feedback Criteria":
+                    var feedbackCriteria = _employeeFeedbackCriteriaService.GetById(recordId);
+                    doctype = "Employee Feedback Criteria";
+                    documentName = feedbackCriteria?.CriteriaCode?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Performance Feedback":
+                    var performanceFeedback = _empPerfFeedbackService.GetById(recordId);
+                    doctype = "Employee Performance Feedback";
+                    documentName = performanceFeedback?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Energy Point Rule":
+                    var energyPointRule = _energyPointRuleService.GetById(recordId);
+                    doctype = "Energy Point Rule";
+                    documentName = energyPointRule?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Employee Promotion":
+                    var employeePromotion = _employeePromotionService.GetById(recordId);
+                    doctype = "Employee Promotion";
+                    documentName = employeePromotion?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Shift Type":
+                    var shiftType = _shiftTypeService.GetById(recordId);
+                    doctype = "Shift Type";
+                    documentName = FirstNonEmpty(shiftType?.Name, shiftType?.ShiftTypeCode);
+                    break;
+                case "Shift Assignment":
+                    var shiftAssignment = _hrShiftAssignmentService.GetById(recordId);
+                    doctype = "Shift Assignment";
+                    documentName = shiftAssignment?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Shift Schedule":
+                    var shiftSchedule = _hrShiftScheduleService.GetById(recordId);
+                    doctype = "Shift Schedule";
+                    documentName = shiftSchedule?.Name?.Trim() ?? string.Empty;
+                    break;
+                case "Shift Schedule Assignment":
+                    var shiftScheduleAssignment = _hrShiftScheduleAssignmentService.GetById(recordId);
+                    doctype = "Shift Schedule Assignment";
+                    documentName = shiftScheduleAssignment?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Shift Request":
+                    var shiftRequest = _shiftRequestService.GetById(recordId);
+                    doctype = "Shift Request";
+                    documentName = shiftRequest?.ShiftRequestCode?.Trim() ?? string.Empty;
+                    break;
+                case "Timesheet":
+                    var timesheet = _timeSheetService.GetById(recordId);
+                    doctype = "Timesheet";
+                    documentName = timesheet?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
+                case "Activity Type":
+                    var activityType = _activityTypeService.GetById(recordId);
+                    doctype = "Activity Type";
+                    documentName = activityType?.Name?.Trim() ?? string.Empty;
+                    break;
+                default:
+                    return false;
+            }
+
+            return !string.IsNullOrWhiteSpace(documentName);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/MasterAttachmentUpload")]
+        public async Task<IActionResult> MasterAttachmentUpload(string masterType, string recordId, List<IFormFile> files, bool isPrivate = true)
+        {
+            if (!TryGetMasterAttachmentTarget(masterType, recordId, out var doctype, out var documentName))
+                return BadRequest(new { message = "This saved record is not linked to ERPNext yet." });
+            if (files == null || files.Count == 0) return BadRequest(new { message = "Choose at least one file." });
+            if (files.Count > 10 || files.Any(file => file.Length <= 0 || file.Length > 20 * 1024 * 1024))
+                return BadRequest(new { message = "Upload up to 10 files, each no larger than 20 MB." });
+
+            try
+            {
+                foreach (var file in files)
+                    await _erpNextService.UploadFileAsync(file, doctype, documentName, string.Empty, isPrivate);
+                return Json(new { success = true, message = files.Count == 1 ? "Attachment uploaded." : $"{files.Count} attachments uploaded." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { message = "ERPNext upload failed: " + ShortErpNextError(ex.Message) });
+            }
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/MasterAttachmentLink")]
+        public async Task<IActionResult> MasterAttachmentLink(string masterType, string recordId, string link, bool isPrivate = true)
+        {
+            if (!TryGetMasterAttachmentTarget(masterType, recordId, out var doctype, out var documentName))
+                return BadRequest(new { message = "This saved record is not linked to ERPNext yet." });
+            if (!Uri.TryCreate(link, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                return BadRequest(new { message = "Enter a valid http or https link." });
+
+            try
+            {
+                var attachmentName = System.IO.Path.GetFileName(uri.LocalPath);
+                await _erpNextService.PostAsync("/api/resource/File", new JObject
+                {
+                    ["file_url"] = uri.ToString(),
+                    ["file_name"] = string.IsNullOrWhiteSpace(attachmentName) ? uri.Host : attachmentName,
+                    ["attached_to_doctype"] = doctype,
+                    ["attached_to_name"] = documentName,
+                    ["is_private"] = isPrivate ? 1 : 0
+                });
+                return Json(new { success = true, message = "Link added to this record." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { message = "Could not save the link: " + ShortErpNextError(ex.Message) });
+            }
+        }
+
+        [HttpGet]
+        [Route("HR/MasterAttachmentLibrary")]
+        public async Task<IActionResult> MasterAttachmentLibrary(string masterType, string recordId)
+        {
+            if (!TryGetMasterAttachmentTarget(masterType, recordId, out var doctype, out var documentName))
+                return BadRequest(new { message = "This saved record is not linked to ERPNext yet." });
+
+            try
+            {
+                var filters = new JArray(
+                    new JArray("attached_to_doctype", "=", doctype),
+                    new JArray("attached_to_name", "=", documentName));
+                var response = await _erpNextService.GetAsync("/api/resource/File?fields=" + Uri.EscapeDataString("[\"name\",\"file_name\",\"file_url\",\"is_private\"]") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&limit_page_length=50");
+                var items = (JObject.Parse(response)["data"] as JArray ?? new JArray()).Select(file => new
+                {
+                    name = file["file_name"]?.ToString() ?? file["name"]?.ToString() ?? "Attachment",
+                    url = file["file_url"]?.ToString() ?? string.Empty,
+                    isPrivate = file["is_private"]?.Value<int>() == 1
+                });
+                return Json(new { items });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { message = "Could not load the attachment library: " + ShortErpNextError(ex.Message) });
+            }
         }
         //[HttpPost]
         //public async Task<ActionResult> EditEmployee(Employee model)

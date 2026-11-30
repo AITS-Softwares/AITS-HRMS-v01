@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
 <span class="leave-ui" aria-hidden="true"></span>
 
-<form asp-action="CreateEmployeeAdvance" method="post">
+<form asp-action="CreateEmployeeAdvance" method="post" class="ea-create-page">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">New Employee Advance</h4>
         <button type="submit" class="btn btn-dark btn-sm">Save</button>
@@ -218,13 +218,19 @@
 </form>
 
 <style>
+    .ea-create-page { background:linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); border:1px solid #d3e3ed; border-radius:8px; color:#19354c; margin:20px auto; max-width:1180px; padding:24px; }
     .ea-form-header {
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: 0.75rem;
-        margin-bottom: 1.5rem;
+        background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%);
+        border-radius:8px;
+        box-shadow:0 12px 26px rgba(21,59,91,.16);
+        color:#fff;
+        margin-bottom: 18px;
+        padding:19px 21px;
     }
 
     .ea-detail-header-left {
@@ -232,17 +238,18 @@
         align-items: center;
         gap: 0.85rem;
     }
+    .ea-form-header h4 { color:#fff; font-weight:750; }
 
     .ea-back-btn {
         width: 38px;
         height: 38px;
         border-radius: 10px;
-        background: #fff;
-        border: 1px solid #e2e5e9;
+        background:rgba(255,255,255,.12);
+        border:1px solid rgba(255,255,255,.55);
         display: flex;
         align-items: center;
         justify-content: center;
-        color: #333;
+        color: #fff;
         text-decoration: none;
         font-size: 1.1rem;
         flex-shrink: 0;
@@ -250,28 +257,32 @@
     }
 
         .ea-back-btn:hover {
-            background: #f0f1f3;
-            color: #000;
+            background:rgba(255,255,255,.22);
+            color:#fff;
         }
 
     .ea-breadcrumb {
         font-size: 0.78rem;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: #9aa0a6;
+        color: #9bd5df;
         margin-bottom: 0.1rem;
     }
 
     .ea-save-btn {
-        border-radius: 8px;
+        background:#fff;
+        border-color:#fff;
+        border-radius:6px;
+        color:#153b5b;
         padding: 0.5rem 1.1rem;
-        font-weight: 500;
+        font-weight:700;
     }
 
     .ea-section {
-        background: #fff;
-        border-radius: 14px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        background:#fff;
+        border:1px solid #c9dce8;
+        border-radius:8px;
+        box-shadow:none;
         padding: 1.5rem;
         margin-bottom: 1.25rem;
     }
@@ -294,7 +305,7 @@
     .ea-form-label {
         font-size: 0.82rem;
         font-weight: 600;
-        color: #495057;
+        color:#315369;
         margin-bottom: 0.35rem;
     }
 
@@ -304,20 +315,20 @@
 
     .ea-input {
         border-radius: 8px;
-        border: 1px solid #dfe2e6;
+        border:1px solid #b7d1e3;
         padding: 0.55rem 0.85rem;
         font-size: 0.92rem;
         transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
         .ea-input:focus {
-            border-color: #495057;
-            box-shadow: 0 0 0 3px rgba(73, 80, 87, 0.1);
+            border-color:#087f7b;
+            box-shadow:0 0 0 3px rgba(8,127,123,.12);
         }
 
         .ea-input[readonly] {
-            background-color: #f8f9fa;
-            color: #6c757d;
+            background-color:#f3f8fb;
+            color:#537084;
         }
 
     .ea-amount-input-wrapper {
@@ -359,7 +370,7 @@
         position: relative;
         width: 42px;
         height: 24px;
-        background: #dfe2e6;
+        background:#c9dce8;
         border-radius: 999px;
         transition: background 0.2s ease;
         flex-shrink: 0;
@@ -379,7 +390,7 @@
         }
 
     .ea-toggle input:checked + .ea-toggle-slider {
-        background: #212529;
+        background:#087f7b;
     }
 
         .ea-toggle input:checked + .ea-toggle-slider::before {
@@ -388,18 +399,18 @@
 
     .ea-toggle-label {
         font-size: 0.9rem;
-        color: #333;
+        color:#315369;
         font-weight: 500;
     }
 
     .ea-mobile-save-bar {
         position: sticky;
         bottom: 0;
-        background: #fff;
+        background:#fff;
         padding: 0.85rem 0;
         margin-top: -0.5rem;
-        border-top: 1px solid #eee;
-        box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
+        border-top:1px solid #c9dce8;
+        box-shadow:0 -4px 12px rgba(21,59,91,.06);
     }
 
     @@media (max-width: 767px) {

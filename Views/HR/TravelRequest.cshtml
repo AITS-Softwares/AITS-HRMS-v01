@@ -164,6 +164,7 @@
         color: #94a3b8;
         font-size: 14px;
     }
+    .travel-live-filters{display:grid;grid-template-columns:1fr 1fr 1.25fr auto auto;gap:10px;align-items:end;margin:0 0 14px}.travel-live-filters label{display:block;margin:0 0 5px;color:#334e68;font-size:11px;font-weight:750}.travel-live-filters input{width:100%;height:38px;border:1px solid #cbd8e5;border-radius:8px;padding:7px 10px;color:#0f2544}.travel-live-filters input:focus{outline:0;border-color:#2dd4bf;box-shadow:0 0 0 3px rgba(45,212,191,.15)}.travel-sort-button{width:40px;height:38px;border:1px solid #cbd8e5;border-radius:8px;background:#effaf8;color:#0f766e;font-size:19px;font-weight:800}.travel-sort-button.active{background:#0f766e;color:#fff}
 </style>
 
 <div class="tr-list-wrapper">
@@ -184,17 +185,13 @@
         <div class="alert alert-success mb-3">@TempData["Success"]</div>
     }
 
-    <form method="get" asp-action="TravelRequest" class="row g-2 mb-3">
-        <div class="col-md-3">
-            <input type="text" name="id" class="form-control form-control-sm" placeholder="Filter by ID" value="@ViewBag.IdFilter" style="border-radius: 8px;" />
-        </div>
-        <div class="col-md-3">
-            <input type="text" name="employeeName" class="form-control form-control-sm" placeholder="Filter by Employee Name" value="@ViewBag.EmployeeNameFilter" style="border-radius: 8px;" />
-        </div>
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-sm btn-dark fw-bold px-3" style="border-radius: 8px;">Filter</button>
-        </div>
-    </form>
+    <div class="travel-live-filters" aria-label="Filter travel requests">
+        <div><label for="travelIdFilter">ID</label><input id="travelIdFilter" type="search" placeholder="Search ID" autocomplete="off" /></div>
+        <div><label for="travelEmployeeFilter">Employee</label><input id="travelEmployeeFilter" type="search" placeholder="Search employee" autocomplete="off" /></div>
+        <div><label for="travelEmployeeNameFilter">Employee Name</label><input id="travelEmployeeNameFilter" type="search" placeholder="Search employee name" autocomplete="off" /></div>
+        <button id="travelSortAscending" class="travel-sort-button" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+        <button id="travelSortDescending" class="travel-sort-button active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
+    </div>
 
     <div class="table-card">
         <table class="table table-hover align-middle">
@@ -205,10 +202,10 @@
                     <th>Employee Name</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="travelRequestRows">
                 @foreach (var tr in Model)
                 {
-                    <tr style="cursor:pointer;" onclick="location.href='@Url.Action("TravelRequestDetails", "HR", new { code = tr.TravelRequestCode })'">
+                    <tr data-travel-id="@tr.Id @tr.TravelRequestCode" data-travel-employee="@tr.Employee" data-travel-name="@tr.EmployeeName" style="cursor:pointer;" onclick="location.href='@Url.Action("TravelRequestDetails", "HR", new { code = tr.TravelRequestCode })'">
                         <td><span class="tr-id-badge">@tr.TravelRequestCode</span></td>
                         <td>@tr.Employee</td>
                         <td>@tr.EmployeeName</td>
@@ -224,3 +221,28 @@
     }
 
 </div>
+
+<script>
+    (() => {
+        const body = document.getElementById('travelRequestRows');
+        if (!body) return;
+        const rows = [...body.querySelectorAll('tr[data-travel-id]')];
+        const filters = { id: document.getElementById('travelIdFilter'), employee: document.getElementById('travelEmployeeFilter'), name: document.getElementById('travelEmployeeNameFilter') };
+        const ascending = document.getElementById('travelSortAscending');
+        const descending = document.getElementById('travelSortDescending');
+        let direction = -1, emptyRow;
+        if (rows.length) { emptyRow = document.createElement('tr'); emptyRow.hidden = true; emptyRow.innerHTML = '<td colspan="3" class="empty-state">No travel requests match this search.</td>'; body.appendChild(emptyRow); }
+        const includes = (value, query) => (value || '').toLocaleLowerCase().includes(query);
+        const paint = () => {
+            const query = Object.fromEntries(Object.entries(filters).map(([key, input]) => [key, input.value.trim().toLocaleLowerCase()]));
+            const matched = rows.filter(row => includes(row.dataset.travelId, query.id) && includes(row.dataset.travelEmployee, query.employee) && includes(row.dataset.travelName, query.name)).sort((a, b) => direction * (+a.dataset.travelId.split(' ')[0] - +b.dataset.travelId.split(' ')[0]));
+            matched.forEach(row => { body.appendChild(row); row.hidden = false; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
+            if (emptyRow) emptyRow.hidden = matched.length !== 0;
+            ascending.classList.toggle('active', direction === 1); descending.classList.toggle('active', direction === -1);
+        };
+        Object.values(filters).forEach(input => input.addEventListener('input', paint));
+        ascending.onclick = () => { direction = 1; paint(); }; descending.onclick = () => { direction = -1; paint(); };
+        paint();
+    })();
+</script>

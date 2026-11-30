@@ -20,7 +20,20 @@
     var submitPayrollEntryAction = Url.Action("SetPayrollEntryStatus", "HR", new { id = detailId, status = 1 });
     var cancelPayrollEntryAction = Url.Action("SetPayrollEntryStatus", "HR", new { id = detailId, status = 2 });
     var generatedEmployees = ViewBag.GeneratedEmployees as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray();
+    var createSalarySlipsAction = Url.Action("CreatePayrollEntrySalarySlips", "HR", new { id = detailId });
+    var submitSalarySlipsAction = Url.Action("SubmitPayrollEntrySalarySlips", "HR", new { id = detailId });
+    var deletePayrollEmployeesAction = Url.Action("DeletePayrollEntryEmployees", "HR", new { id = detailId });
+    var salarySlipsCreated = ViewBag.SalarySlipsCreated as bool? ?? false;
+    var salarySlipsSubmitted = ViewBag.SalarySlipsSubmitted as bool? ?? false;
     var isDraft = Model.DocStatus == 0;
+    if (!string.IsNullOrWhiteSpace(Model.Currency) && !currencies.Contains(Model.Currency, StringComparer.OrdinalIgnoreCase))
+    {
+        currencies.Insert(0, Model.Currency);
+    }
+    if (!string.IsNullOrWhiteSpace(Model.PayrollPayableAccount) && !accounts.Contains(Model.PayrollPayableAccount, StringComparer.Ordinal))
+    {
+        accounts.Insert(0, Model.PayrollPayableAccount);
+    }
 }
 
 <style>
@@ -31,7 +44,7 @@
     .salary-form__head { padding:22px 24px; margin-bottom:20px; background:#14253d; border-radius:7px; }.salary-form__crumb { color:#9bd4cf; }.salary-form h2 { color:#fff; }
     .salary-form__btn { border-color:#8fa1b6; }.salary-form__btn-primary { background:#0f766e; border-color:#0f766e; }.salary-form__btn-primary:hover { background:#115e59; }
     .salary-form__section { border-color:#cbd8e5; }.salary-form__section-head { background:#f4f8fc; border-left:4px solid #2563eb; border-bottom-color:#dbe3ec; }.salary-form__section:nth-of-type(3) .salary-form__section-head { border-left-color:#0f766e; }.salary-form__section:nth-of-type(4) .salary-form__section-head { border-left-color:#d97706; }.salary-form__section-head h5 { color:#14253d; }
-    .salary-form input,.salary-form select { border-color:#b8c7d7; background:#fbfdff; }.salary-form__readonly { background:#edf2f7 !important; }.salary-form__employee { border-color:#8fa1b6; background:#f8fbfe; }
+    .salary-form input,.salary-form select { border-color:#b8c7d7; background:#fbfdff; }.salary-form select option { background:#fff; color:#172033; }.salary-form__readonly { background:#edf2f7 !important; }.salary-form__employee { border-color:#8fa1b6; background:#f8fbfe; }
     .salary-form__employee { color:#475569; }.salary-form__employee strong { color:#14253d; }.employee-grid { min-width:1100px; background:#fff; }.employee-grid th { background:#e8eff6; color:#475569; font-size:12px; font-weight:750; white-space:nowrap; }.employee-grid td { padding:7px; vertical-align:middle; }.employee-grid input[type="checkbox"] { width:16px; height:16px; }.employee-grid .employee-text,.employee-grid .employee-select,.employee-grid .employee-department,.employee-grid .employee-designation { min-width:150px; height:34px; }.employee-grid .employee-select { min-width:220px; }.employee-remove,.salary-form__add-row { border:0; border-radius:5px; font-size:13px; font-weight:650; padding:7px 10px; }.employee-remove { background:#fee2e2; color:#b91c1c; }.salary-form__add-row { background:#dbeafe; color:#1d4ed8; }.salary-form__attendance-note { margin-top:9px; padding:12px 14px; border:1px solid #a7e1d7; border-radius:5px; background:#e8f8f3; color:#0f766e; font-size:14px; }.smart-select { position:relative; width:100%; }.smart-select__input { width:100%; }.smart-select__menu { display:none; position:fixed; z-index:2000; max-height:250px; overflow:auto; background:#fff; border:1px solid #93a4b8; border-radius:5px; box-shadow:0 8px 18px rgba(15, 35, 56, .15); }.smart-select__menu button { width:100%; text-align:left; padding:8px 10px; border:0; background:#fff; color:#172033; font-size:14px; }.smart-select__menu button:hover { background:#e8f3f3; color:#0f766e; }.smart-select__menu span { display:block; padding:9px 10px; color:#64748b; font-size:13px; }
 </style>
 
@@ -39,14 +52,14 @@
     @Html.AntiForgeryToken()
     @if (TempData["ErpNextError"] != null) { <div class="alert alert-danger">@TempData["ErpNextError"]</div> }
     @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
-    <header class="salary-form__head"><div><div class="salary-form__crumb">Payroll / Payroll Entry</div><h2>@(isDetail ? Model.Name : "New Payroll Entry")</h2></div><div class="salary-form__actions"><a asp-action="PayrollEntry" class="salary-form__btn">Back to Payroll Entries</a>@if(isDetail && isDraft && readyToGetEmployees){<button id="getEmployeesButton" type="submit" formaction="@getEmployeesAction" class="salary-form__btn salary-form__btn-primary">Get Employees</button><button id="submitPayrollEntry" type="submit" formaction="@submitPayrollEntryAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Submit this Payroll Entry? It will become read-only.');">Submit</button>}else if(isDetail && isDraft){<button type="submit" class="salary-form__btn salary-form__btn-primary">Save</button>}else if(isDetail && Model.DocStatus == 1){<button type="submit" formaction="@cancelPayrollEntryAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Cancel this submitted Payroll Entry?');">Cancel</button>}else if(!isDetail){<button type="submit" class="salary-form__btn salary-form__btn-primary">Create Payroll Entry</button>}</div></header>
+    <header class="salary-form__head"><div><div class="salary-form__crumb">Payroll / Payroll Entry</div><h2>@(isDetail ? Model.Name : "New Payroll Entry")</h2></div><div class="salary-form__actions"><a asp-action="PayrollEntry" class="salary-form__btn">Back to Payroll Entries</a>@if(isDetail && isDraft && (salarySlipsSubmitted || salarySlipsCreated)){<button type="submit" class="salary-form__btn">Update</button>@if(!salarySlipsSubmitted){<button type="submit" formaction="@submitSalarySlipsAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Submit Salary Slips and automatically create the Bank Entry Journal Entry?');">Submit Salary Slips</button>}<a asp-action="PayrollEntryDetails" asp-route-id="@detailId" asp-route-readyToGetEmployees="true" class="salary-form__btn">Cancel</a>}else if(isDetail && isDraft && readyToGetEmployees){<button id="getEmployeesButton" type="submit" formaction="@getEmployeesAction" class="salary-form__btn salary-form__btn-primary">Get Employees</button>@if(generatedEmployees.Any()){<button id="createSalarySlipsButton" type="submit" formaction="@createSalarySlipsAction" class="salary-form__btn salary-form__btn-primary" disabled>Create Salary Slip</button>}}else if(isDetail && isDraft){<button type="submit" class="salary-form__btn salary-form__btn-primary">Save</button>}else if(isDetail && Model.DocStatus == 1){<button type="submit" formaction="@cancelPayrollEntryAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Cancel this submitted Payroll Entry?');">Cancel</button>}else if(!isDetail){<button type="submit" class="salary-form__btn salary-form__btn-primary">Create Payroll Entry</button>}</div></header>
 
     <fieldset disabled="@(!isDraft)"><section class="salary-form__section"><div class="salary-form__section-head"><h5>Payroll Period</h5><span>Required account and period information</span></div><div class="salary-form__content"><div class="salary-form__grid">
         <div><label class="required" asp-for="PostingDate">Posting Date</label><input asp-for="PostingDate" type="date" /></div>
         <div><label class="required" asp-for="Company">Company</label><select asp-for="Company"><option value="">Select company</option>@foreach(var option in companies){<option value="@option">@option</option>}</select></div>
-        <div><label class="required" asp-for="Currency">Currency</label><select asp-for="Currency"><option value="">Select currency</option>@foreach(var option in currencies){<option value="@option">@option</option>}</select></div>
+        <div><label class="required" asp-for="Currency">Currency</label><select id="Currency" name="Currency"><option value="">Select currency</option>@foreach(var option in currencies){<option value="@option" selected="@(string.Equals(option, Model.Currency, StringComparison.OrdinalIgnoreCase))">@option</option>}</select></div>
         <div><label class="required" asp-for="ExchangeRate">Exchange Rate</label><input asp-for="ExchangeRate" type="number" min="0" step="0.0001" /></div>
-        <div><label class="required" asp-for="PayrollPayableAccount">Payroll Payable Account</label><select asp-for="PayrollPayableAccount"><option value="">Select account</option>@foreach(var option in accounts){<option value="@option">@option</option>}</select></div>
+        <div><label class="required" asp-for="PayrollPayableAccount">Payroll Payable Account</label><select id="PayrollPayableAccount" name="PayrollPayableAccount"><option value="">Select account</option>@foreach(var option in accounts){<option value="@option" selected="@(string.Equals(option, Model.PayrollPayableAccount, StringComparison.Ordinal))">@option</option>}</select></div>
         <div><label asp-for="Status">Status</label><input asp-for="Status" class="salary-form__readonly" readonly /></div>
     </div></div></section>
 
@@ -62,16 +75,16 @@
         <div><label asp-for="Department">Department</label><select asp-for="Department"><option value="">All departments</option>@foreach(var option in departments){<option value="@option">@option</option>}</select></div>
         <div><label asp-for="Designation">Designation</label><select asp-for="Designation"><option value="">All designations</option>@foreach(var option in designations){<option value="@option">@option</option>}</select></div>
         <div><label asp-for="Grade">Grade</label><select asp-for="Grade"><option value="">All grades</option>@foreach(var option in grades){<option value="@option">@option</option>}</select></div>
-        <div><label asp-for="NumberOfEmployees">Number of Employees</label><input asp-for="NumberOfEmployees" class="salary-form__readonly" placeholder="Calculated by ERPNext" readonly /></div>
+        <div><label asp-for="NumberOfEmployees">Number of Employees</label><input asp-for="NumberOfEmployees" class="salary-form__readonly" readonly /></div>
     </div>
-    <div class="salary-form__employee mt-3"><strong>Employee Details</strong><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-2 employee-grid"><thead><tr><th><input type="checkbox" aria-label="Select all employees" /></th><th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th><th>Is Salary Withheld</th><th></th></tr></thead><tbody id="employeeRows"><tr><td><input type="checkbox" name="EmployeeSelected" /></td><td class="employee-number">1</td><td><select name="EmployeeIds" class="employee-select"><option value="">Select employee</option>@foreach (var option in employees) { <option value="@option.Id">@option.Id - @option.EmployeeName</option> }</select></td><td><input name="EmployeeNames" class="employee-text salary-form__readonly" placeholder="Employee Name" readonly /></td><td><select name="EmployeeDepartments" class="employee-department"><option value="">Select department</option>@foreach (var option in departments) { <option value="@option">@option</option> }</select></td><td><select name="EmployeeDesignations" class="employee-designation"><option value="">Select designation</option>@foreach (var option in designations) { <option value="@option">@option</option> }</select></td><td class="text-center"><input type="checkbox" name="IsSalaryWithheld" /></td><td><button type="button" class="employee-remove" title="Remove row">Remove</button></td></tr></tbody></table></div><button type="button" id="addEmployeeRow" class="salary-form__add-row">Add Row</button></div>
-    @if (isDetail && generatedEmployees.Any()) { <div class="salary-form__employee mt-3"><strong>Employees Loaded from ERPNext</strong><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-0 employee-grid"><thead><tr><th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th></tr></thead><tbody>@{ var employeeNumber = 0; }@foreach (var employee in generatedEmployees) { employeeNumber++; <tr><td>@employeeNumber</td><td>@employee["employee"]</td><td>@employee["employee_name"]</td><td>@employee["department"]</td><td>@employee["designation"]</td></tr> }</tbody></table></div></div> }
+    @if (!isDetail) { <div class="salary-form__employee mt-3"><strong>Employee Details</strong><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-2 employee-grid"><thead><tr><th><input type="checkbox" aria-label="Select all employees" /></th><th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th><th>Is Salary Withheld</th><th></th></tr></thead><tbody id="employeeRows"><tr><td><input type="checkbox" name="EmployeeSelected" /></td><td class="employee-number">1</td><td><select name="EmployeeIds" class="employee-select"><option value="">Select employee</option>@foreach (var option in employees) { <option value="@option.Id">@option.Id - @option.EmployeeName</option> }</select></td><td><input name="EmployeeNames" class="employee-text salary-form__readonly" placeholder="Employee Name" readonly /></td><td><select name="EmployeeDepartments" class="employee-department"><option value="">Select department</option>@foreach (var option in departments) { <option value="@option">@option</option> }</select></td><td><select name="EmployeeDesignations" class="employee-designation"><option value="">Select designation</option>@foreach (var option in designations) { <option value="@option">@option</option> }</select></td><td class="text-center"><input type="checkbox" name="IsSalaryWithheld" /></td><td><button type="button" class="employee-remove" title="Remove row">Remove</button></td></tr></tbody></table></div><button type="button" id="addEmployeeRow" class="salary-form__add-row">Add Row</button></div> }
+    @if (isDetail && generatedEmployees.Any()) { <div class="salary-form__employee mt-3"><strong>Employees Loaded from ERPNext</strong><div class="salary-form__hint">Only employees with a submitted Salary Structure Assignment effective on or before the Payroll Entry start date are shown. Select the employees whose Salary Slips you want to create or delete.</div><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-0 employee-grid"><thead><tr>@if(!salarySlipsCreated){<th><input id="selectAllPayrollEmployees" type="checkbox" aria-label="Select all loaded employees" /></th>}<th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th></tr></thead><tbody>@{ var employeeNumber = 0; }@foreach (var employee in generatedEmployees) { employeeNumber++; <tr>@if(!salarySlipsCreated){<td><input class="payroll-employee-select" type="checkbox" name="selectedEmployees" value="@employee["employee"]" aria-label="Select @employee["employee"]" /></td>}<td>@employeeNumber</td><td>@employee["employee"]</td><td>@employee["employee_name"]</td><td>@employee["department"]</td><td>@employee["designation"]</td></tr> }</tbody></table></div>@if(isDraft && !salarySlipsCreated){<button id="deletePayrollEmployeesButton" type="submit" formaction="@deletePayrollEmployeesAction" class="salary-form__add-row mt-3" disabled onclick="return confirm('Delete the selected employees from this Payroll Entry?');">Delete Selected Employees</button>}</div> }
     <div class="salary-form__check mt-2"><input asp-for="ValidateAttendance" type="checkbox" id="validateAttendance" /><div><label asp-for="ValidateAttendance">Validate Attendance</label><small>Apply attendance validation while processing.</small></div></div>
     <div id="attendanceNote" class="salary-form__attendance-note" style="display:@(Model.ValidateAttendance ? "block" : "none")">Attendance has been marked for all the employees between the selected payroll dates.</div>
     </div></section>
 
     <section class="salary-form__section"><div class="salary-form__section-head"><h5>Accounting and Payment</h5><span>Accounting dimensions and bank payment options</span></div><div class="salary-form__content"><div class="salary-form__grid">
-        <div><label class="required" asp-for="CostCenter">Cost Center</label><select asp-for="CostCenter"><option value="">Select cost center</option>@foreach(var option in costCenters){<option value="@option">@option</option>}</select></div>
+        <div><label asp-for="CostCenter">Cost Center</label><select asp-for="CostCenter"><option value="">Select cost center</option>@foreach(var option in costCenters){<option value="@option">@option</option>}</select></div>
         <div><label asp-for="Project">Project</label><select asp-for="Project"><option value="">No project</option>@foreach(var option in projects){<option value="@option">@option</option>}</select></div>
         <div><label asp-for="PaymentAccount">Payment Account</label><select asp-for="PaymentAccount"><option value="">Select payment account</option>@foreach(var option in accounts){<option value="@option">@option</option>}</select><div class="salary-form__hint">Select a payment account to create bank entries.</div></div>
         <div><label asp-for="BankAccount">Bank Account</label><select asp-for="BankAccount"><option value="">Select bank account</option>@foreach(var option in bankAccounts){<option value="@option">@option</option>}</select></div>
@@ -88,6 +101,39 @@
         const addEmployeeRow = document.getElementById('addEmployeeRow');
         const attendance = document.getElementById('validateAttendance');
         const attendanceNote = document.getElementById('attendanceNote');
+        const companySelect = document.getElementById('Company');
+        const payrollPayableAccountSelect = document.getElementById('PayrollPayableAccount');
+
+        if (companySelect && payrollPayableAccountSelect) {
+            const currencySelect = document.getElementById('Currency');
+            const loadCompanyDefaults = async function () {
+                if (!companySelect.value) {
+                    payrollPayableAccountSelect.value = '';
+                    return;
+                }
+
+                try {
+                    const response = await fetch('@Url.Action("GetCompanyPayrollDefaults", "HR")?company=' + encodeURIComponent(companySelect.value));
+                    const defaults = await response.json();
+                    const account = defaults.payrollPayableAccount || '';
+                    if (account && !Array.from(payrollPayableAccountSelect.options).some(option => option.value === account)) {
+                        payrollPayableAccountSelect.add(new Option(account, account));
+                    }
+                    payrollPayableAccountSelect.value = account;
+                } catch {
+                    // Keep an existing saved value visible if the default lookup is temporarily unavailable.
+                }
+            };
+
+            companySelect.addEventListener('change', loadCompanyDefaults);
+            if (currencySelect) {
+                if (!Array.from(currencySelect.options).some(option => option.value.toUpperCase() === 'INR')) {
+                    currencySelect.add(new Option('INR', 'INR'));
+                }
+                if (!currencySelect.value) currencySelect.value = 'INR';
+            }
+            if (companySelect.value && !payrollPayableAccountSelect.value) loadCompanyDefaults();
+        }
 
         function refreshRowNumbers() {
             employeeRows.querySelectorAll('tr').forEach((row, index) => row.querySelector('.employee-number').textContent = index + 1);
@@ -102,6 +148,7 @@
             }).join('');
         }
 
+        if (addEmployeeRow && employeeRows) {
         addEmployeeRow.addEventListener('click', function () {
             employeeRows.insertAdjacentHTML('beforeend', '<tr><td><input type="checkbox" name="EmployeeSelected"></td><td class="employee-number"></td><td><select name="EmployeeIds" class="employee-select">' + optionsHtml(employeeOptions, 'Select employee') + '</select></td><td><input name="EmployeeNames" class="employee-text salary-form__readonly" placeholder="Employee Name" readonly></td><td><select name="EmployeeDepartments" class="employee-department">' + optionsHtml(departmentOptions, 'Select department') + '</select></td><td><select name="EmployeeDesignations" class="employee-designation">' + optionsHtml(designationOptions, 'Select designation') + '</select></td><td class="text-center"><input type="checkbox" name="IsSalaryWithheld"></td><td><button type="button" class="employee-remove" title="Remove row">Remove</button></td></tr>');
             setupSearchableDropdowns(employeeRows.lastElementChild);
@@ -120,6 +167,7 @@
             row.querySelector('[name="EmployeeDepartments"]').value = employee ? employee.Department : '';
             row.querySelector('[name="EmployeeDesignations"]').value = employee ? employee.Designation : '';
         });
+        }
 
         attendance.addEventListener('change', function () { attendanceNote.style.display = attendance.checked ? 'block' : 'none'; });
 
@@ -128,14 +176,14 @@
                 if (select.dataset.searchReady || select.options.length <= 11) return;
                 select.dataset.searchReady = 'true';
                 const shell = document.createElement('div'); shell.className = 'smart-select';
-                const input = document.createElement('input'); input.type = 'text'; input.className = 'smart-select__input'; input.placeholder = select.options[0].text;
+                const input = document.createElement('input'); input.type = 'text'; input.className = 'smart-select__input'; input.placeholder = select.options[0].text; input.value = select.selectedOptions[0]?.value ? select.selectedOptions[0].text : '';
                 const menu = document.createElement('div'); menu.className = 'smart-select__menu';
                 select.parentNode.insertBefore(shell, select); shell.appendChild(input); shell.appendChild(menu); shell.appendChild(select); select.style.display = 'none';
                 const values = Array.from(select.options).slice(1).map(option => ({ value: option.value, text: option.text }));
                 function placeMenu() { const rect = input.getBoundingClientRect(); menu.style.left = rect.left + 'px'; menu.style.top = (rect.bottom + 4) + 'px'; menu.style.width = rect.width + 'px'; }
-                function render(filter) { const needle = filter.toLowerCase(); const visible = values.filter(item => item.text.toLowerCase().startsWith(needle)).slice(0, 10); menu.innerHTML = visible.map(item => '<button type="button" data-value="' + item.value.replace(/"/g, '&quot;') + '">' + item.text + '</button>').join('') || '<span>No matching option</span>'; placeMenu(); menu.style.display = 'block'; }
+                function render(filter) { const needle = filter.trim().toLowerCase(); const visible = values.filter(item => item.text.toLowerCase().includes(needle)).sort((a, b) => { if (!needle) return 0; const aText = a.text.toLowerCase(), bText = b.text.toLowerCase(); const aRank = aText === needle || aText.split(' - ').some(part => part.trim() === needle) ? 0 : aText.startsWith(needle) ? 1 : 2; const bRank = bText === needle || bText.split(' - ').some(part => part.trim() === needle) ? 0 : bText.startsWith(needle) ? 1 : 2; return aRank - bRank || aText.localeCompare(bText); }).slice(0, 10); menu.innerHTML = visible.map(item => '<button type="button" data-value="' + item.value.replace(/"/g, '&quot;') + '">' + item.text + '</button>').join('') || '<span>No matching option</span>'; placeMenu(); menu.style.display = 'block'; }
                 input.addEventListener('focus', () => render(input.value)); input.addEventListener('input', () => render(input.value));
-                menu.addEventListener('click', event => { const value = event.target.dataset.value; if (!value) return; select.value = value; input.value = event.target.textContent; menu.style.display = 'none'; select.dispatchEvent(new Event('change')); });
+                menu.addEventListener('click', event => { const value = event.target.dataset.value; if (!value) return; select.value = value; input.value = event.target.textContent; menu.style.display = 'none'; select.dispatchEvent(new Event('change', { bubbles: true })); });
                 document.addEventListener('click', event => { if (!shell.contains(event.target)) menu.style.display = 'none'; });
             });
         }
@@ -157,5 +205,35 @@
                 if (event.target !== getEmployeesButton) switchToSave();
             });
         }
+
+        const selectAllPayrollEmployees = document.getElementById('selectAllPayrollEmployees');
+        const createSalarySlipsButton = document.getElementById('createSalarySlipsButton');
+        const deletePayrollEmployeesButton = document.getElementById('deletePayrollEmployeesButton');
+        const payrollEmployeeCheckboxes = Array.from(document.querySelectorAll('.payroll-employee-select'));
+        const updateCreateSalarySlipsState = function () {
+            const selectedCount = payrollEmployeeCheckboxes.filter(checkbox => checkbox.checked).length;
+            if (createSalarySlipsButton) {
+                createSalarySlipsButton.disabled = selectedCount === 0;
+                createSalarySlipsButton.textContent = selectedCount ? 'Create Salary Slip (' + selectedCount + ')' : 'Create Salary Slip';
+            }
+            if (deletePayrollEmployeesButton) {
+                deletePayrollEmployeesButton.disabled = selectedCount === 0;
+                deletePayrollEmployeesButton.textContent = selectedCount ? 'Delete Selected Employees (' + selectedCount + ')' : 'Delete Selected Employees';
+            }
+        };
+        if (selectAllPayrollEmployees) {
+            selectAllPayrollEmployees.addEventListener('change', function () {
+                payrollEmployeeCheckboxes.forEach(checkbox => checkbox.checked = selectAllPayrollEmployees.checked);
+                updateCreateSalarySlipsState();
+            });
+        }
+        payrollEmployeeCheckboxes.forEach(checkbox => checkbox.addEventListener('change', function () {
+            if (selectAllPayrollEmployees) {
+                selectAllPayrollEmployees.checked = payrollEmployeeCheckboxes.length > 0 && payrollEmployeeCheckboxes.every(item => item.checked);
+                selectAllPayrollEmployees.indeterminate = payrollEmployeeCheckboxes.some(item => item.checked) && !selectAllPayrollEmployees.checked;
+            }
+            updateCreateSalarySlipsState();
+        }));
+        updateCreateSalarySlipsState();
     })();
 </script>

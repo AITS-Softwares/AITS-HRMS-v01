@@ -23,7 +23,7 @@ namespace Erp_Aits.Services
             {
                 conn.Open();
                 EnsureErpNextIdColumn(conn);
-                string query = "SELECT Id, RoundName, ExpectedAverageRating FROM InterviewRounds WHERE IsDeleted = 0";
+                string query = "SELECT Id, RoundName, Description, ExpectedAverageRating FROM InterviewRounds WHERE IsDeleted = 0";
 
                 if (!string.IsNullOrEmpty(idFilter))
                     query += " AND CAST(Id AS VARCHAR) LIKE @IdFilter";
@@ -75,6 +75,7 @@ namespace Erp_Aits.Services
                                 Id = Convert.ToInt32(reader["Id"]),
                                 ErpNextId = reader["ErpNextId"]?.ToString(),
                                 RoundName = reader["RoundName"]?.ToString() ?? string.Empty,
+                                Description = reader["Description"]?.ToString(),
                                 ExpectedAverageRating = Convert.ToInt32(reader["ExpectedAverageRating"]),
                                 InterviewType = reader["InterviewType"]?.ToString() ?? string.Empty,
                                 Interviewers = reader["Interviewers"]?.ToString() ?? string.Empty,

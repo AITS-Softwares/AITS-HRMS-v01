@@ -6,9 +6,15 @@
 }
 @functions { string FormatTime(string value) => TimeSpan.TryParse(value, out var time) ? time.ToString(@"hh\:mm\:ss") : value ?? ""; }
 
+<style>
+    .top-navbar { display: none; }
+    .main-content { padding-top: 20px; }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div><h4 class="mb-0">Shift Type - @Model.Name</h4><small class="text-muted">@Model.ShiftTypeCode</small></div>
     <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Shift Type", ["AttachmentRecordId"] = Model.Id })
         <a href="@Url.Action("ShiftType", "HR")" class="btn btn-outline-light btn-sm">Back to List</a>
         <div class="dropdown"><button class="btn btn-light btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">Shift Tool</button><ul class="dropdown-menu"><li><a class="dropdown-item" href="@Url.Action("ShiftAssignmentTool", "HR")">Shift Assignment Tool</a></li><li><a class="dropdown-item" href="@Url.Action("Roster", "HR")">Roster</a></li></ul></div>
         <button type="submit" form="shiftTypeForm" formaction="@Url.Action("MarkShiftTypeAttendance", "HR", new { id = Model.Id })" formmethod="post" class="btn btn-warning btn-sm">Mark Attendance</button>

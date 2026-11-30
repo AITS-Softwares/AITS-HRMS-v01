@@ -12,6 +12,8 @@
     .payment-list-page .table td { padding: .85rem .75rem; }
     .payment-list-page .table tbody tr:hover { background: #f0fdfa; }
     .payment-list-page .erp-ref { background: #d1fae5; color: #047857; font-weight: 700; text-decoration: none; padding: .32rem .55rem; border-radius: 6px; }
+    .payment-sort { width: 40px; min-height: 40px; border: 1px solid #b9d2df; border-radius: 6px; background: #edf8f7; color: #087c78; font-size: 19px; font-weight: 800; }
+    .payment-sort.active { background: #087c78; color: #fff; }
 </style>
 
 <div class="payment-list-page">
@@ -24,23 +26,23 @@
     </div>
 
     <div class="payment-list-panel mb-3">
-        <form method="get" class="row g-2 align-items-end">
-            <div class="col-md-3"><label class="form-label">ID or ERPNext Ref</label><input name="id" class="form-control" value="@ViewBag.IdFilter" /></div>
-            <div class="col-md-2"><label class="form-label">Payment Type</label><select name="paymentType" class="form-select"><option value="">All Types</option><option value="Pay" selected="@(ViewBag.PaymentTypeFilter == "Pay")">Pay</option><option value="Receive" selected="@(ViewBag.PaymentTypeFilter == "Receive")">Receive</option><option value="Internal Transfer" selected="@(ViewBag.PaymentTypeFilter == "Internal Transfer")">Internal Transfer</option></select></div>
-            <div class="col-md-2"><label class="form-label">Party Type</label><input name="partyType" class="form-control" value="@ViewBag.PartyTypeFilter" /></div>
-            <div class="col-md-2"><label class="form-label">Party</label><input name="party" class="form-control" value="@ViewBag.PartyFilter" /></div>
-            <div class="col-md-2"><label class="form-label">Party Name</label><input name="title" class="form-control" value="@ViewBag.TitleFilter" /></div>
-            <div class="col-md-1 d-grid"><button class="btn btn-outline-primary">Search</button></div>
-        </form>
+        <div class="row g-2 align-items-end">
+            <div class="col-md-3"><label class="form-label">ID or ERPNext Ref</label><input id="paymentIdFilter" name="id" class="form-control" value="@ViewBag.IdFilter" autocomplete="off" /></div>
+            <div class="col-md-2"><label class="form-label">Payment Type</label><select id="paymentTypeFilter" name="paymentType" class="form-select"><option value="">All Types</option><option value="Pay">Pay</option><option value="Receive">Receive</option><option value="Internal Transfer">Internal Transfer</option></select></div>
+            <div class="col-md-2"><label class="form-label">Party Type</label><input id="paymentPartyTypeFilter" name="partyType" class="form-control" value="@ViewBag.PartyTypeFilter" autocomplete="off" /></div>
+            <div class="col-md-2"><label class="form-label">Party</label><input id="paymentPartyFilter" name="party" class="form-control" value="@ViewBag.PartyFilter" autocomplete="off" /></div>
+            <div class="col-md-2"><label class="form-label">Party Name</label><input id="paymentPartyNameFilter" name="title" class="form-control" value="@ViewBag.TitleFilter" autocomplete="off" /></div>
+            <div class="col-md-1 d-flex gap-1"><button id="paymentAsc" class="payment-sort" type="button" title="Sort by ID ascending">↑</button><button id="paymentDesc" class="payment-sort active" type="button" title="Sort by ID descending">↓</button></div>
+        </div>
     </div>
 
     <div class="payment-list-panel">
         <div class="table-responsive"><table class="table table-hover align-middle mb-0">
             <thead><tr><th>ERPNext Ref</th><th>Payment Type</th><th>Party Type</th><th>Party</th><th>Party Name</th><th>Status</th></tr></thead>
-            <tbody>
+            <tbody id="paymentEntryRows">
                 @foreach (var p in Model)
                 {
-                    <tr>
+                    <tr data-payment-id="@p.Id" data-payment-erp-id="@p.ErpNextId" data-payment-type="@p.PaymentType" data-payment-party-type="@p.PartyType" data-payment-party="@p.Party" data-payment-party-name="@p.PartyName">
                         <td>@if (!string.IsNullOrWhiteSpace(p.ErpNextId)) { <a class="erp-ref" href="@Url.Action("OpenErpPaymentEntry", "HR", new { name = p.ErpNextId })">@p.ErpNextId</a> } else { <a href="@Url.Action("PaymentEntryDetails", "HR", new { id = p.Id })">Local entry</a> }</td>
                         <td>@p.PaymentType</td><td>@p.PartyType</td><td>@p.Party</td><td>@p.PartyName</td>
                         <td><span class="badge @(p.DocStatus == 1 ? "bg-success" : p.DocStatus == 2 ? "bg-danger" : "bg-warning text-dark")">@(string.IsNullOrWhiteSpace(p.Status) ? (p.DocStatus == 1 ? "Submitted" : p.DocStatus == 2 ? "Cancelled" : "Draft") : p.Status)</span></td>
@@ -60,3 +62,15 @@
         </div>
     }
 </div>
+<script>
+(() => {
+    const body=document.getElementById('paymentEntryRows');if(!body)return;
+    const rows=[...body.querySelectorAll('tr[data-payment-id]')];
+    const id=document.getElementById('paymentIdFilter'),type=document.getElementById('paymentTypeFilter'),partyType=document.getElementById('paymentPartyTypeFilter'),party=document.getElementById('paymentPartyFilter'),partyName=document.getElementById('paymentPartyNameFilter'),up=document.getElementById('paymentAsc'),down=document.getElementById('paymentDesc');
+    let direction=-1,empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="6" class="text-center text-muted py-4">No payment entries match this search.</td>';body.appendChild(empty);}
+    const includes=(value,query)=>(value||'').toLowerCase().includes(query.trim().toLowerCase());
+    const paint=()=>{const visible=rows.filter(row=>includes((row.dataset.paymentId||'')+' '+(row.dataset.paymentErpId||''),id.value)&&(!type.value||row.dataset.paymentType===type.value)&&includes(row.dataset.paymentPartyType,partyType.value)&&includes(row.dataset.paymentParty,party.value)&&includes(row.dataset.paymentPartyName,partyName.value)).sort((a,b)=>direction*(Number(a.dataset.paymentId)-Number(b.dataset.paymentId)));visible.forEach(row=>{body.appendChild(row);row.hidden=false;});rows.filter(row=>!visible.includes(row)).forEach(row=>row.hidden=true);if(empty)empty.hidden=visible.length!==0;up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1);};
+    [id,partyType,party,partyName].forEach(input=>input.addEventListener('input',paint));type.addEventListener('change',paint);up.onclick=()=>{direction=1;paint();};down.onclick=()=>{direction=-1;paint();};paint();
+})();
+</script>

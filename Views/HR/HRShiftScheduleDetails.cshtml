@@ -10,6 +10,8 @@
 }
 <partial name="_ShiftModuleUi" />
 <style>
+    .top-navbar { display: none; }
+    .main-content { padding-top: 20px; }
     .schedule-back-button{background:#eef7ff;border-color:#a9cde9;color:#164b75}.schedule-back-button:hover{background:#d7edff;color:#103a5c}
     .schedule-submit-button{background:#167a63;border-color:#167a63;color:#fff}.schedule-submit-button:hover{background:#0f624f;border-color:#0f624f;color:#fff}
     .schedule-delete-button{background:#fff0f1;border-color:#f0a9b0;color:#ae2635}.schedule-delete-button:hover{background:#dc3545;border-color:#dc3545;color:#fff}
@@ -19,6 +21,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">@Model.Name</h4>
     <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Shift Schedule", ["AttachmentRecordId"] = Model.Id })
         <a href="@Url.Action("HRShiftScheduleList", "HR")" class="btn schedule-back-button btn-sm">Back</a>
         <div class="dropdown">
             <button class="btn schedule-tool-button btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">Shift Tool</button>

@@ -3,6 +3,7 @@
     ViewBag.Title = "Salary Structure Details";
     var doc = ViewBag.Document as JObject;
     string V(string key) => doc?[key]?.ToString() ?? "";
+    bool IsChecked(JToken? value) => value?.ToString() is "1" or "true" or "True" or "yes" or "Yes";
     var draft = doc?["docstatus"]?.Value<int>() == 0;
     var submitted = doc?["docstatus"]?.Value<int>() == 1;
     var earnings = doc?["earnings"] as JArray ?? new JArray();
@@ -24,6 +25,7 @@
 <header class="salary-head">
     <h1 style="margin:0;font-size:22px">@V("name") — @(submitted ? "Submitted" : V("docstatus") == "2" ? "Cancelled" : "Draft")</h1>
     <div class="actions">
+        @if (!string.IsNullOrWhiteSpace(V("name"))) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Salary Structure", ["AttachmentRecordId"] = V("name") }) }
         <a class="btn light" asp-action="SalaryStructure">Back</a>
         @if (draft) {
             <button class="btn save" type="submit">Save</button>
@@ -59,10 +61,10 @@
 </section>
 <section id="components" class="pane">
 <h3>Earnings</h3><div class="table-wrap"><table class="table"><thead><tr><th>No.</th><th>Component</th><th>Abbr</th><th>Amount (INR)</th><th>Depends on Payment Days</th><th>Is Tax Applicable</th></tr></thead><tbody>
-@{ var e = 0; } @foreach (var row in earnings) { e++; <tr><td>@e</td><td><select class="select" name="EarningsComponents" disabled="@(!draft)">@foreach (var x in earningOptions) { <option value="@x" selected="@(x == row["salary_component"]?.ToString())">@x</option> }</select></td><td>@row["abbr"]</td><td><input class="input" name="EarningsAmounts" value="@row["amount"]" readonly="@(!draft)" /></td><td>@row["depends_on_payment_days"]</td><td>@row["is_tax_applicable"]</td></tr> }
+@{ var e = 0; } @foreach (var row in earnings) { e++; <tr><td>@e</td><td><select class="select" name="EarningsComponents" disabled="@(!draft)">@foreach (var x in earningOptions) { <option value="@x" selected="@(x == row["salary_component"]?.ToString())">@x</option> }</select></td><td>@row["abbr"]</td><td><input class="input" name="EarningsAmounts" value="@row["amount"]" readonly="@(!draft)" /></td><td><input type="checkbox" disabled="disabled" @(IsChecked(row["depends_on_payment_days"]) ? "checked" : null) /></td><td><input type="checkbox" disabled="disabled" @(IsChecked(row["is_tax_applicable"]) ? "checked" : null) /></td></tr> }
 </tbody></table></div>
 <h3 style="margin-top:24px">Deductions</h3><div class="table-wrap"><table class="table"><thead><tr><th>No.</th><th>Component</th><th>Abbr</th><th>Amount (INR)</th><th>Depends on Payment Days</th><th>Is Tax Applicable</th></tr></thead><tbody>
-@{ var d = 0; } @foreach (var row in deductions) { d++; <tr><td>@d</td><td><select class="select" name="DeductionsComponents" disabled="@(!draft)">@foreach (var x in deductionOptions) { <option value="@x" selected="@(x == row["salary_component"]?.ToString())">@x</option> }</select></td><td>@row["abbr"]</td><td><input class="input" name="DeductionsAmounts" value="@row["amount"]" readonly="@(!draft)" /></td><td>@row["depends_on_payment_days"]</td><td>@row["is_tax_applicable"]</td></tr> }
+@{ var d = 0; } @foreach (var row in deductions) { d++; <tr><td>@d</td><td><select class="select" name="DeductionsComponents" disabled="@(!draft)">@foreach (var x in deductionOptions) { <option value="@x" selected="@(x == row["salary_component"]?.ToString())">@x</option> }</select></td><td>@row["abbr"]</td><td><input class="input" name="DeductionsAmounts" value="@row["amount"]" readonly="@(!draft)" /></td><td><input type="checkbox" disabled="disabled" @(IsChecked(row["depends_on_payment_days"]) ? "checked" : null) /></td><td><input type="checkbox" disabled="disabled" @(IsChecked(row["is_tax_applicable"]) ? "checked" : null) /></td></tr> }
 </tbody></table></div>
 </section>
 </main></form>}</div>

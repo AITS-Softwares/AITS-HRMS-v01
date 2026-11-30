@@ -34,6 +34,10 @@ build_metadata.AdditionalFiles.CssScope =
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQWNjb3VudFxSZWdpc3Rlci5jc2h0bWw=
 build_metadata.AdditionalFiles.CssScope = 
 
+[C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/ApiConfiguration/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQXBpQ29uZmlndXJhdGlvblxJbmRleC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
 [C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/Calls/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ2FsbHNcSW5kZXguY3NodG1s
 build_metadata.AdditionalFiles.CssScope = 
@@ -72,6 +76,26 @@ build_metadata.AdditionalFiles.CssScope =
 
 [C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/Customers/Index.cshtml]
 build_metadata.AdditionalFiles.TargetPath = Vmlld3NcQ3VzdG9tZXJzXEluZGV4LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/EmployeeHealthInsurance/Create.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRW1wbG95ZWVIZWFsdGhJbnN1cmFuY2VcQ3JlYXRlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/EmployeeHealthInsurance/Details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRW1wbG95ZWVIZWFsdGhJbnN1cmFuY2VcRGV0YWlscy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/EmployeeHealthInsurance/Edit.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRW1wbG95ZWVIZWFsdGhJbnN1cmFuY2VcRWRpdC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/EmployeeHealthInsurance/Index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRW1wbG95ZWVIZWFsdGhJbnN1cmFuY2VcSW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/EmploymentType/Create.cshtml]
+build_metadata.AdditionalFiles.TargetPath = Vmlld3NcRW1wbG95bWVudFR5cGVcQ3JlYXRlLmNzaHRtbA==
 build_metadata.AdditionalFiles.CssScope = 
 
 [C:/Users/komal himmat patil/Desktop/hrms/Erp_Aits/Erp_Aits/Views/Home/Index.cshtml]

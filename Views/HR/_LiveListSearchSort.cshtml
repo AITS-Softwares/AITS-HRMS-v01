@@ -1,0 +1,37 @@
+<style>
+    .hr-live-list-controls{display:flex;gap:8px;align-items:center;margin:0 0 12px}.hr-live-list-controls input{min-width:250px;height:38px;border:1px solid #cbd8e5;border-radius:7px;padding:7px 10px}.hr-live-list-controls button{width:40px;height:38px;border:1px solid #cbd8e5;border-radius:7px;background:#edf8f7;color:#087c78;font-size:19px;font-weight:800}.hr-live-list-controls button.active{background:#087c78;color:#fff}
+</style>
+<script>
+(() => {
+    document.querySelectorAll('.hr-live-list').forEach(list => {
+        const body = list.querySelector('.hr-live-list-rows');
+        const search = list.querySelector('.hr-live-list-search');
+        const ascending = list.querySelector('.hr-live-list-ascending');
+        const descending = list.querySelector('.hr-live-list-descending');
+        if (!body || !search || !ascending || !descending) return;
+        const rows = [...body.querySelectorAll('[data-hr-live-row]')];
+        let direction = -1;
+        let emptyRow;
+        if (rows.length) {
+            emptyRow = document.createElement('tr');
+            emptyRow.hidden = true;
+            emptyRow.innerHTML = '<td colspan="20" class="text-center text-muted py-4">No records match this search.</td>';
+            body.appendChild(emptyRow);
+        }
+        const paint = () => {
+            const query = search.value.trim().toLocaleLowerCase();
+            const matched = rows.filter(row => (row.dataset.hrLiveSearch || '').toLocaleLowerCase().includes(query))
+                .sort((a, b) => direction * (Number(a.dataset.hrLiveId) - Number(b.dataset.hrLiveId)));
+            matched.forEach(row => { body.appendChild(row); row.hidden = false; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
+            if (emptyRow) emptyRow.hidden = matched.length !== 0;
+            ascending.classList.toggle('active', direction === 1);
+            descending.classList.toggle('active', direction === -1);
+        };
+        search.addEventListener('input', paint);
+        ascending.addEventListener('click', () => { direction = 1; paint(); });
+        descending.addEventListener('click', () => { direction = -1; paint(); });
+        paint();
+    });
+})();
+</script>

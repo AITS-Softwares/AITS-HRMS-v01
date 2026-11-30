@@ -27,6 +27,8 @@
 
         <div class="d-flex gap-2 align-items-center">
 
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Employee Group", ["AttachmentRecordId"] = Model.Id })
+
             <a href="@Url.Action("EmployeeGroup", "HR")"
                class="btn btn-outline-secondary btn-sm">
                 Back

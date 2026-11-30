@@ -46,32 +46,18 @@
 }
 
 <!-- Search -->
-<form method="get"
-      asp-controller="HR"
-      asp-action="KRA"
-      class="row g-2 mb-3 performance-ui performance-filter-panel">
+<div class="row g-2 mb-3 performance-ui performance-filter-panel">
 
     <div class="col-md-3">
-        <input type="text"
+        <input id="kraTitleFilter"
+               type="text"
                name="id"
                class="form-control form-control-sm"
-               placeholder="KRA ID / ERPNext ID"
-               value="@ViewBag.IdFilter" />
+               placeholder="Search KRA title"
+               value="@ViewBag.IdFilter"
+               autocomplete="off" />
     </div>
-
-    <div class="col-md-2">
-        <button type="submit"
-                class="btn btn-sm btn-outline-dark">
-            Filter
-        </button>
-
-        <a href="@Url.Action("KRA", "HR")"
-           class="btn btn-sm btn-outline-secondary">
-            Clear
-        </a>
-    </div>
-
-</form>
+</div>
 
 <!-- KRA List -->
 <div class="card p-0">
@@ -90,11 +76,11 @@
                     </tr>
                 </thead>
 
-                <tbody>
+                <tbody id="kraRows">
 
                     @foreach (var k in Model)
                     {
-                        <tr style="cursor:pointer;"
+                        <tr data-kra-title="@k.Title" style="cursor:pointer;"
                             onclick="location.href='@Url.Action("KRADetails", "HR", new { id = k.Id })'">
 
                             <td>@k.KRACode</td>
@@ -233,4 +219,15 @@
         }
 
     });
+</script>
+<script>
+(() => {
+    const body=document.getElementById('kraRows');if(!body)return;
+    const rows=[...body.querySelectorAll('tr[data-kra-title]')];
+    const search=document.getElementById('kraTitleFilter');
+    let empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="3" class="text-center text-muted py-4">No KRA records match this search.</td>';body.appendChild(empty);}
+    const paint=()=>{const query=search.value.trim().toLowerCase(),visible=rows.filter(row=>(row.dataset.kraTitle||'').toLowerCase().includes(query));rows.forEach(row=>row.hidden=!visible.includes(row));if(empty)empty.hidden=visible.length!==0;};
+    search.addEventListener('input',paint);paint();
+})();
 </script>

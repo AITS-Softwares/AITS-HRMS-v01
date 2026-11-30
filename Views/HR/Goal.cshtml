@@ -108,38 +108,26 @@
     </div>
 </div>
 
-<form method="get" class="row g-2 mb-3 performance-ui performance-filter-panel">
+<div class="row g-2 mb-3 performance-ui performance-filter-panel">
     <div class="col-auto">
-        <input type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" />
+        <input id="goalIdFilter" type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" autocomplete="off" />
     </div>
     <div class="col-auto">
-        <input type="text" name="goalName" class="form-control form-control-sm" placeholder="Goal" value="@ViewBag.GoalNameFilter" />
+        <input id="goalNameFilter" type="text" name="goalName" class="form-control form-control-sm" placeholder="Goal" value="@ViewBag.GoalNameFilter" autocomplete="off" />
     </div>
     <div class="col-auto">
-        <select name="status" class="form-select form-select-sm">
+        <select id="goalStatusFilter" name="status" class="form-select form-select-sm">
             <option value="">Status</option>
-            <option value="Pending" selected="@(ViewBag.StatusFilter == "Pending")">Pending</option>
-            <option value="In Progress" selected="@(ViewBag.StatusFilter == "In Progress")">In Progress</option>
-            <option value="Completed" selected="@(ViewBag.StatusFilter == "Completed")">Completed</option>
-            <option value="Archived" selected="@(ViewBag.StatusFilter == "Archived")">Archived</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Completed">Completed</option>
+            <option value="Archived">Archived</option>
         </select>
     </div>
     <div class="col-auto">
-        <input type="text" name="employee" class="form-control form-control-sm" placeholder="Employee" value="@ViewBag.EmployeeFilter" />
+        <input id="goalEmployeeFilter" type="text" name="employee" class="form-control form-control-sm" placeholder="Employee" value="@ViewBag.EmployeeFilter" autocomplete="off" />
     </div>
-    <div class="col-auto">
-        <input type="date" name="startDate" class="form-control form-control-sm" value="@(ViewBag.StartDateFilter as DateTime?)?.ToString(" yyyy-MM-dd")" />
-    </div>
-    <div class="col-auto">
-        <input type="date" name="endDate" class="form-control form-control-sm" value="@(ViewBag.EndDateFilter as DateTime?)?.ToString(" yyyy-MM-dd")" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="appraisalCycle" class="form-control form-control-sm" placeholder="Appraisal Cycle" value="@ViewBag.AppraisalCycleFilter" />
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
-    </div>
-</form>
+</div>
 
 <table class="table table-hover align-middle performance-ui performance-data-table">
     <thead>
@@ -152,10 +140,10 @@
             <th>Progress (%)</th>
         </tr>
     </thead>
-    <tbody>
+    <tbody id="goalRows">
         @foreach (var g in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("GoalDetails", "HR", new { id = g.Id })'">
+            <tr data-goal-id="@g.Id" data-goal-name="@g.GoalName" data-goal-status="@g.Status" data-goal-employee="@g.Employee" style="cursor:pointer" onclick="window.location='@Url.Action("GoalDetails", "HR", new { id = g.Id })'">
                 <td><strong>@g.Id</strong></td>
                 <td>
                     @if (!string.IsNullOrEmpty(g.ErpNextId))
@@ -182,3 +170,15 @@
 }
 
 @await Html.PartialAsync("_PerformanceModuleUi")
+<script>
+(() => {
+    const body=document.getElementById('goalRows');if(!body)return;
+    const rows=[...body.querySelectorAll('tr[data-goal-id]')];
+    const id=document.getElementById('goalIdFilter'),name=document.getElementById('goalNameFilter'),status=document.getElementById('goalStatusFilter'),employee=document.getElementById('goalEmployeeFilter');
+    let empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="6" class="text-center text-muted py-4">No goals match this search.</td>';body.appendChild(empty);}
+    const includes=(value,query)=>(value||'').toLowerCase().includes(query.trim().toLowerCase());
+    const paint=()=>{const visible=rows.filter(row=>includes(row.dataset.goalId,id.value)&&includes(row.dataset.goalName,name.value)&&(!status.value||row.dataset.goalStatus===status.value)&&includes(row.dataset.goalEmployee,employee.value));rows.forEach(row=>row.hidden=!visible.includes(row));if(empty)empty.hidden=visible.length!==0;};
+    [id,name,employee].forEach(input=>input.addEventListener('input',paint));status.addEventListener('change',paint);paint();
+})();
+</script>

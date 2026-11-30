@@ -362,7 +362,7 @@
         </div>
     </div>
 
-    <style>.leave-list-wrapper{max-width:1500px}.leave-list-wrapper .list-header{background:linear-gradient(110deg,#17486c,#008d88)!important}.leave-pagination{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:16px}.leave-pagination button{border:1px solid #cbe5ed;background:#fff;color:#075d66;border-radius:7px;padding:5px 11px;font-weight:700}.leave-pagination button.active{background:#008d88;color:#fff}.leave-page-summary{margin-right:auto;color:#54717a;font-size:.85rem}</style>
+    <style>.leave-list-wrapper{max-width:1500px}.leave-list-wrapper .list-header{background:linear-gradient(110deg,#17486c,#008d88)!important}.leave-filters{display:grid;grid-template-columns:1.1fr 1.1fr 1.25fr 1fr 1fr auto auto;gap:10px;align-items:end;margin-bottom:18px}.leave-filters label{display:block;margin:0 0 5px;color:#31516f;font-size:12px;font-weight:750}.leave-filters input{width:100%;height:38px;border:1px solid #b9d8df;border-radius:7px;padding:7px 10px;color:#173555}.leave-filters input:focus{outline:0;border-color:#008d88;box-shadow:0 0 0 3px rgba(0,141,136,.12)}.leave-sort-button{width:42px;height:38px;border:1px solid #b9d8df;border-radius:7px;background:#edf8f7;color:#007c78;font-size:20px;font-weight:800;line-height:1}.leave-sort-button.active{background:#008d88;color:#fff}.leave-pagination{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:16px}.leave-pagination button{border:1px solid #cbe5ed;background:#fff;color:#075d66;border-radius:7px;padding:5px 11px;font-weight:700}.leave-pagination button.active{background:#008d88;color:#fff}.leave-page-summary{margin-right:auto;color:#54717a;font-size:.85rem}@@media(max-width:900px){.leave-filters{grid-template-columns:1fr 1fr}.leave-sort-button{width:100%}}</style>
     <div class="list-body bg-white p-4 border rounded-bottom shadow-sm">
         @if (TempData["ErpNextError"] != null)
         {
@@ -372,6 +372,16 @@
         {
             <div class="alert alert-success">@TempData["Success"]</div>
         }
+
+        <div class="leave-filters" aria-label="Filter leave applications">
+            <div><label for="leaveIdFilter">ID Code</label><input id="leaveIdFilter" type="search" placeholder="Search ID" autocomplete="off" /></div>
+            <div><label for="leaveEmployeeFilter">Employee ID</label><input id="leaveEmployeeFilter" type="search" placeholder="Search employee" autocomplete="off" /></div>
+            <div><label for="leaveNameFilter">Employee Name</label><input id="leaveNameFilter" type="search" placeholder="Search name" autocomplete="off" /></div>
+            <div><label for="leaveTypeFilter">Leave Type</label><input id="leaveTypeFilter" type="search" placeholder="Search type" autocomplete="off" /></div>
+            <div><label for="leaveStatusFilter">Status</label><input id="leaveStatusFilter" type="search" placeholder="Search status" autocomplete="off" /></div>
+            <button id="leaveSortAscending" class="leave-sort-button" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+            <button id="leaveSortDescending" class="leave-sort-button active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
+        </div>
 
         <table class="table table-hover align-middle">
             <thead>
@@ -389,7 +399,13 @@
                 {
                     foreach (var lv in Model)
                     {
-                        <tr data-leave-id="@lv.Id" onclick="window.location='@Url.Action("LeaveApplicationDetails", "HR", new { id = lv.Id })'" style="cursor:pointer">
+                        <tr data-leave-id="@lv.Id"
+                            data-leave-code="@lv.LeaveApplicationCode"
+                            data-employee="@lv.Employee"
+                            data-employee-name="@lv.EmployeeName"
+                            data-leave-type="@lv.LeaveType"
+                            data-status="@lv.Status"
+                            onclick="window.location='@Url.Action("LeaveApplicationDetails", "HR", new { id = lv.Id })'" style="cursor:pointer">
                             <td><strong>@lv.LeaveApplicationCode</strong></td>
                             <td>@lv.Employee</td>
                             <td>@lv.EmployeeName</td>
@@ -417,4 +433,5 @@
 </div>
 <script>
 (()=>{const body=document.getElementById('leaveApplicationRows');if(!body)return;const rows=[...body.querySelectorAll('tr[data-leave-id]')].sort((a,b)=>+b.dataset.leaveId-+a.dataset.leaveId);rows.forEach(r=>body.appendChild(r));const buttons=[...document.querySelectorAll('[data-leave-size]')],summary=document.getElementById('leavePageSummary');let size=+(sessionStorage.getItem('leaveApplicationPageSize')||20);const paint=()=>{rows.forEach((r,i)=>r.hidden=i>=size);buttons.forEach(b=>b.classList.toggle('active',+b.dataset.leaveSize===size));summary.textContent=`Showing ${Math.min(size,rows.length)} of ${rows.length}`};buttons.forEach(b=>b.onclick=()=>{size=+b.dataset.leaveSize;sessionStorage.setItem('leaveApplicationPageSize',size);paint()});paint()})();
+(()=>{const body=document.getElementById('leaveApplicationRows');if(!body)return;const rows=[...body.querySelectorAll('tr[data-leave-id]')],buttons=[...document.querySelectorAll('[data-leave-size]')],summary=document.getElementById('leavePageSummary'),ascending=document.getElementById('leaveSortAscending'),descending=document.getElementById('leaveSortDescending'),filters={code:document.getElementById('leaveIdFilter'),employee:document.getElementById('leaveEmployeeFilter'),name:document.getElementById('leaveNameFilter'),type:document.getElementById('leaveTypeFilter'),status:document.getElementById('leaveStatusFilter')};let size=+(sessionStorage.getItem('leaveApplicationPageSize')||20),direction=-1;const includes=(value,query)=>(value||'').toLocaleLowerCase().includes(query);const paint=()=>{const q=Object.fromEntries(Object.entries(filters).map(([key,input])=>[key,input.value.trim().toLocaleLowerCase()]));const matched=rows.filter(row=>includes(row.dataset.leaveCode,q.code)&&includes(row.dataset.employee,q.employee)&&includes(row.dataset.employeeName,q.name)&&includes(row.dataset.leaveType,q.type)&&includes(row.dataset.status,q.status)).sort((a,b)=>direction*(+a.dataset.leaveId-+b.dataset.leaveId));matched.forEach((row,index)=>{body.appendChild(row);row.hidden=index>=size});rows.filter(row=>!matched.includes(row)).forEach(row=>row.hidden=true);buttons.forEach(button=>button.classList.toggle('active',+button.dataset.leaveSize===size));if(summary)summary.textContent=matched.length?'Showing '+Math.min(size,matched.length)+' of '+matched.length:'No matching leave applications';ascending.classList.toggle('active',direction===1);descending.classList.toggle('active',direction===-1)};Object.values(filters).forEach(input=>input.addEventListener('input',paint));ascending.onclick=()=>{direction=1;paint()};descending.onclick=()=>{direction=-1;paint()};buttons.forEach(button=>button.onclick=()=>{size=+button.dataset.leaveSize;sessionStorage.setItem('leaveApplicationPageSize',size);paint()});paint()})();
 </script>

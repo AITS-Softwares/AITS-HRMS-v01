@@ -235,6 +235,7 @@
         </div>
 
         <div class="d-flex gap-2 align-items-center">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Attendance Request", ["AttachmentRecordId"] = Model.Id })
             <a href="@Url.Action("AttendanceRequest", "HR")" class="btn-ar-back">← Back to List</a>
 
             <form action="@Url.Action("DeleteAttendanceRequest", "HR", new { id = Model.Id })"

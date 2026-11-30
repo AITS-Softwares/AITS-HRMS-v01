@@ -80,6 +80,12 @@
     var rows = Model.Days.Any() ? Model.Days : new List<Erp_Aits.Models.HRShiftScheduleDay> { new Erp_Aits.Models.HRShiftScheduleDay { Day = "Monday" } };
 }
 
+<style>
+    .top-navbar { display: none; }
+    .main-content { padding-top: 20px; }
+    .main-content > form > .d-flex.justify-content-between { margin: 0 0 20px !important; }
+</style>
+
 <form method="post" action="/HR/CreateShiftSchedule">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">New Shift Schedule</h4>

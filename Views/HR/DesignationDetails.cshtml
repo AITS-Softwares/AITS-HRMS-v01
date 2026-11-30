@@ -15,7 +15,7 @@
 <section class="designation-detail">
     <header class="des-hero d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div><div class="small text-uppercase opacity-75">HRMS / Organization</div><h3 class="mb-1">@Model.DesignationName</h3><p class="mb-0 opacity-75">Designation details</p></div>
-        <div class="d-flex gap-2"><a asp-action="Designation" class="btn btn-outline-light">Back to Designations</a><a asp-action="CreateDesignation" asp-route-id="@Model.Id" class="btn btn-light fw-semibold">Edit</a></div>
+        <div class="d-flex gap-2"><a asp-action="Designation" class="btn btn-outline-light">Back to Designations</a>@await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Designation", ["AttachmentRecordId"] = Model.Id, ["AttachmentLabel"] = "designation" })<a asp-action="CreateDesignation" asp-route-id="@Model.Id" class="btn btn-light fw-semibold">Edit</a></div>
     </header>
 
     <div class="des-section">

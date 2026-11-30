@@ -11,7 +11,14 @@
             <div class="promotion-detail-page__eyebrow">Employee Lifecycle / Promotion</div>
             <h4 class="mb-0">Employee Promotion Details</h4>
         </div>
-        <a asp-action="EmployeePromotion" class="btn btn-outline-secondary btn-sm">Back</a>
+        <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+            {
+                ["AttachmentMasterType"] = "Employee Promotion",
+                ["AttachmentRecordId"] = Model.Id
+            })
+            <a asp-action="EmployeePromotion" class="btn btn-outline-secondary btn-sm">Back</a>
+        </div>
     </div>
 
 @if (TempData["Success"] != null)

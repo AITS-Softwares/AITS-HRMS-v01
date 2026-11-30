@@ -10,20 +10,21 @@
 
 <style>
     body {
-        background: linear-gradient(160deg, #f4f6fb 0%, #eef1f8 100%);
+        background: linear-gradient(135deg, #edf7fb 0%, #f6fbfc 64%, #ecf3f9 100%);
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         min-height: 100vh;
     }
 
     .clr-form-wrapper {
-        max-width: 800px;
+        max-width: 1180px;
         margin: 0 auto;
-        padding: 32px 16px 40px;
+        padding: 24px 16px 40px;
     }
 
+    .clr-page-header { background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%); border-radius:8px; box-shadow:0 12px 26px rgba(21,59,91,.16); color:#fff; padding:20px 24px; }
     .clr-page-header h4 {
         font-family: 'Manrope', sans-serif;
-        color: #0f2544;
+        color: #ffffff;
         font-weight: 800;
         font-size: 21px;
         margin: 0;
@@ -31,55 +32,63 @@
 
     .form-card {
         background: #ffffff;
-        border: 1px solid #e2e6f0;
-        border-radius: 14px;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
-        padding: 24px;
+        border: 1px solid #c9dce8;
+        border-radius: 8px;
+        box-shadow: 0 10px 22px rgba(21,59,91,.07);
+        padding: 26px;
         margin-top: 20px;
     }
+
+    .clr-field-grid { display:grid; gap:18px 22px; grid-template-columns:repeat(2, minmax(0, 1fr)); }
+    .clr-field-grid .mb-3 { margin-bottom:0 !important; }
+    .clr-form-wrapper .row { margin-top:2px; }
+    .clr-form-wrapper textarea.form-control { min-height:118px; }
 
     .form-label {
         font-weight: 700;
         font-size: 13px;
-        color: #0f2544;
+        color: #153b5b;
         margin-bottom: 6px;
     }
 
     .form-control, .form-select {
         border-radius: 8px;
-        border: 1px solid #cbd5e1;
+        border: 1px solid #b7d1e3;
         padding: 10px 14px;
         font-size: 14px;
-        color: #334155;
+        color: #19354c;
     }
+    .form-control:disabled, .form-select:disabled { background:#f3f8fb; color:#315369; opacity:1; }
 
         .form-control:focus, .form-select:focus {
-            border-color: #2dd4bf;
-            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.25);
+            border-color: #087f7b;
+            box-shadow: 0 0 0 3px rgba(8,127,123,.14);
         }
 
     .btn-save {
-        background: #0f2544;
+        background: #087f7b;
         color: #ffffff;
         border: none;
         font-weight: 700;
         font-size: 13px;
         padding: 10px 24px;
-        border-radius: 999px;
+        border-radius: 6px;
         transition: all 0.2s ease-in-out;
-        box-shadow: 0 4px 12px rgba(15, 37, 68, 0.25);
+        box-shadow: none;
         cursor: pointer;
     }
 
         .btn-save:hover {
-            background: #2dd4bf;
-            color: #0a2540;
+            background: #245e82;
+            color: #fff;
             transform: translateY(-2px);
         }
 
     .btn-back {
-        color: #64748b;
-        font-weight: 600;
+        border:1px solid rgba(255,255,255,.6);
+        border-radius:6px;
+        color: #fff;
+        font-weight: 700;
         font-size: 13px;
         text-decoration: none;
         padding: 10px 16px;
@@ -87,14 +96,22 @@
     }
 
         .btn-back:hover {
-            color: #0f2544;
+            background:rgba(255,255,255,.12);
+            color: #fff;
         }
+
+    .clr-page-header .btn-dark { background:#fff; border-color:#fff; color:#153b5b; font-weight:700; }
+    .clr-page-header .btn-success { background:#087f7b; border-color:#087f7b; font-weight:700; }
+    .clr-page-header .btn-outline-danger { border-color:#fff; color:#fff; font-weight:700; }
+    .clr-form-wrapper .btn-light { border-color:#b7d1e3 !important; border-radius:6px !important; color:#153b5b !important; }
+    @@media (max-width:768px) { .clr-form-wrapper { padding:14px; }.clr-page-header { align-items:flex-start !important; flex-direction:column; gap:14px; }.clr-page-header > div { flex-wrap:wrap; }.clr-field-grid { grid-template-columns:1fr; }.form-card { padding:18px; } }
 </style>
 
 <div class="clr-form-wrapper">
     <div class="d-flex justify-content-between align-items-center mb-3 clr-page-header">
         <h4 class="mb-0">Compensatory Leave Request</h4>
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Compensatory Leave Request", ["AttachmentRecordId"] = Model.Id })
             <a href="/HR/CompensatoryLeaveRequest" class="btn-back">Back to List</a>
             @if (isEdit)
             {
@@ -140,24 +157,26 @@
 
         <div class="form-card">
             <fieldset disabled="@(!isEdit)">
-            <div class="mb-3">
-                <label class="form-label">ERP Reference ID</label>
-                <input type="text" class="form-control" value="@Model.ErpNextId" disabled />
-            </div>
+            <div class="clr-field-grid">
+                <div class="mb-3">
+                    <label class="form-label">ERP Reference ID</label>
+                    <input type="text" class="form-control" value="@Model.ErpNextId" disabled />
+                </div>
 
-            <div class="mb-3">
-                <label class="form-label">Status</label>
-                <input type="text" class="form-control" value="@Model.Status" disabled />
-            </div>
+                <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <input type="text" class="form-control" value="@Model.Status" disabled />
+                </div>
 
-            <div class="mb-3">
-                <label class="form-label">Employee</label>
-                @Html.TextBoxFor(m => m.Employee, new { @class = "form-control" })
-            </div>
+                <div class="mb-3">
+                    <label class="form-label">Employee</label>
+                    @Html.TextBoxFor(m => m.Employee, new { @class = "form-control" })
+                </div>
 
-            <div class="mb-3">
-                <label class="form-label">Leave Type</label>
-                @Html.TextBoxFor(m => m.LeaveType, new { @class = "form-control" })
+                <div class="mb-3">
+                    <label class="form-label">Leave Type</label>
+                    @Html.TextBoxFor(m => m.LeaveType, new { @class = "form-control" })
+                </div>
             </div>
 
             <div class="row">

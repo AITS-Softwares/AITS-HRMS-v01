@@ -39,7 +39,7 @@
     <input type="hidden" name="id" value="@Model.Id" />
     <input type="hidden" asp-for="ErpNextId" />
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex justify-content-between align-items-center mb-3 expense-claim-type__header">
         <div>
             <h4 class="mb-0 d-inline">@Model.Name</h4>
             @if (!string.IsNullOrWhiteSpace(Model.ErpNextId))
@@ -49,6 +49,7 @@
         </div>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Expense Claim Type", ["AttachmentRecordId"] = Model.Id })
             <a href="/HR/ExpenseClaimType" class="btn btn-outline-secondary btn-sm">Back</a>
             <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
             <button type="submit"
@@ -60,7 +61,7 @@
         </div>
     </div>
 
-    <div class="card border rounded-3 p-4 mb-3">
+    <div class="card border rounded-3 p-4 mb-3 expense-claim-type__card">
         <div class="row g-3">
             <div class="col-md-6">
                 <label class="form-label">
@@ -85,7 +86,7 @@
         </div>
     </div>
 
-    <div class="card border rounded-3 p-4 mb-3">
+    <div class="card border rounded-3 p-4 mb-3 expense-claim-type__card">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h6 class="mb-0">Accounts</h6>
             <button type="button"
@@ -147,11 +148,17 @@
         </div>
     </div>
 
-    <div class="card border rounded-3 p-4">
+    <div class="card border rounded-3 p-4 expense-claim-type__card">
         <label class="form-label">Description</label>
         <textarea asp-for="Description" class="form-control" rows="5"></textarea>
     </div>
 </form>
+
+<style>
+    #expenseClaimTypeForm { background:linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); border:1px solid #d3e3ed; border-radius:8px; color:#19354c; margin:20px auto; max-width:1180px; padding:24px; }
+    .expense-claim-type__header { background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%); border-radius:8px; box-shadow:0 12px 26px rgba(21,59,91,.16); color:#fff; padding:19px 21px; }.expense-claim-type__header h4 { color:#fff; font-weight:750; }.expense-claim-type__header .badge { background:#e8f2f6 !important; color:#315369 !important; }.expense-claim-type__header .btn-dark { background:#fff; border-color:#fff; color:#153b5b; font-weight:700; }.expense-claim-type__header .btn-outline-secondary { border-color:rgba(255,255,255,.65); color:#fff; font-weight:700; }.expense-claim-type__header .btn-outline-danger { border-color:#fff; color:#fff; font-weight:700; }
+    .expense-claim-type__card { background:#fff; border-color:#c9dce8 !important; border-radius:8px !important; box-shadow:none !important; }.expense-claim-type__card h6 { color:#153b5b; font-weight:750; }.expense-claim-type__card .form-label { color:#315369; font-size:13px; font-weight:700; }.expense-claim-type__card .form-control,.expense-claim-type__card .form-select { border-color:#b7d1e3; border-radius:6px; }.expense-claim-type__card .form-control:focus,.expense-claim-type__card .form-select:focus { border-color:#087f7b; box-shadow:0 0 0 .2rem rgba(8,127,123,.12); }.expense-claim-type__card .table thead th { background:#e8f3f8; color:#153b5b; }.expense-claim-type__card .btn-outline-secondary { border-color:#acc7d7; color:#153b5b; font-weight:700; }
+</style>
 
 <form id="deleteExpenseClaimTypeForm"
       asp-action="DeleteExpenseClaimType"

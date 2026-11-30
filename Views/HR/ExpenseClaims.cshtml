@@ -36,21 +36,13 @@
     </div>
 
     <div class="ec-filter-bar">
-        <input id="claimSearch"
-               class="form-control form-control-sm"
-               placeholder="Search employee, claim id, company, status..."
-               oninput="filterExpenseClaims()" />
-
-        <select id="statusFilter"
-                class="form-select form-select-sm"
-                onchange="filterExpenseClaims()">
-            <option value="">All Status</option>
-            <option value="Draft">Draft</option>
-            <option value="Approved">Approved</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Submitted">Submitted</option>
-            <option value="Cancelled">Cancelled</option>
-        </select>
+        <input id="claimIdFilter" class="form-control form-control-sm" placeholder="Search ID" autocomplete="off" />
+        <input id="claimEmployeeFilter" class="form-control form-control-sm" placeholder="Search from employee" autocomplete="off" />
+        <input id="claimEmployeeNameFilter" class="form-control form-control-sm" placeholder="Search employee name" autocomplete="off" />
+        <input id="claimCompanyFilter" class="form-control form-control-sm" placeholder="Search company" autocomplete="off" />
+        <input id="claimPostingDateFilter" type="date" class="form-control form-control-sm" />
+        <button id="expenseClaimSortAscending" class="ec-sort-button" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+        <button id="expenseClaimSortDescending" class="ec-sort-button active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
     </div>
 
     <div class="ec-card">
@@ -80,8 +72,12 @@
                             var searchText =
                             $"{ec.ExpenseClaimCode} {ec.ErpNextId} {ec.Employee} {ec.EmployeeName} {ec.Department} {ec.Company} {ec.ApprovalStatus} {ec.Status} {ec.Project} {ec.CostCenter}";
 
-                            <tr data-search="@searchText.ToLower()"
-                                data-status="@((ec.ApprovalStatus ?? ec.Status ?? "").ToLower())">
+                            <tr data-claim-id="@ec.Id"
+                                data-claim-code="@ec.ExpenseClaimCode"
+                                data-claim-employee="@ec.Employee"
+                                data-claim-employee-name="@ec.EmployeeName"
+                                data-claim-company="@ec.Company"
+                                data-claim-posting-date="@ec.PostingDate?.ToString("yyyy-MM-dd")">
                                 <td>
                                     <a href="@Url.Action("ExpenseClaimDetails", "HR", new { id = ec.Id })"
                                        class="fw-bold text-decoration-none">
@@ -184,8 +180,9 @@
     .ec-actions form { margin: 0; }
 
     .ec-filter-bar {
-        display: grid;
-        grid-template-columns: minmax(240px, 1fr) 180px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
         gap: 10px;
         margin-bottom: 12px;
     }
@@ -245,11 +242,14 @@
         border-radius: 6px;
         min-height: 38px;
     }
+    .ec-filter-bar .form-control { width: 190px; }
+    .ec-filter-bar input[type="date"] { width: 170px; }
 
     .ec-btn-create, .ec-btn-sync {
         border: 0;
         font-weight: 700;
     }
+    .ec-sort-button{width:40px;min-height:38px;border:1px solid #bcd4e2;border-radius:6px;background:#edf8f7;color:#0f877d;font-size:19px;font-weight:800}.ec-sort-button.active{background:#0f877d;color:#fff}
     .ec-btn-create { background: var(--ec-teal); color: #fff; }
     .ec-btn-sync { background: #e4f3f7; color: var(--ec-navy); }
     .ec-actions .btn i { margin-right: 5px; }
@@ -299,33 +299,61 @@
 </style>
 
 <script>
+    let expenseClaimSortDirection = -1;
+
     function filterExpenseClaims() {
-        const searchInput = document.getElementById('claimSearch');
-        const statusInput = document.getElementById('statusFilter');
-        const rows = document.querySelectorAll('#expenseClaimTable tbody tr[data-search]');
+        const idInput = document.getElementById('claimIdFilter');
+        const employeeInput = document.getElementById('claimEmployeeFilter');
+        const employeeNameInput = document.getElementById('claimEmployeeNameFilter');
+        const companyInput = document.getElementById('claimCompanyFilter');
+        const postingDateInput = document.getElementById('claimPostingDateFilter');
+        const body = document.querySelector('#expenseClaimTable tbody');
+        const rows = [...document.querySelectorAll('#expenseClaimTable tbody tr[data-claim-id]')];
         const emptyMessage = document.getElementById('emptyFilterMessage');
 
-        const search = (searchInput?.value || '').toLowerCase().trim();
-        const status = (statusInput?.value || '').toLowerCase().trim();
+        const id = (idInput?.value || '').toLowerCase().trim();
+        const employee = (employeeInput?.value || '').toLowerCase().trim();
+        const employeeName = (employeeNameInput?.value || '').toLowerCase().trim();
+        const company = (companyInput?.value || '').toLowerCase().trim();
+        const postingDate = postingDateInput?.value || '';
 
         let visibleCount = 0;
 
         rows.forEach(row => {
-            const text = row.getAttribute('data-search') || '';
-            const rowStatus = row.getAttribute('data-status') || '';
-
-            const matchesSearch = !search || text.includes(search);
-            const matchesStatus = !status || rowStatus.includes(status);
-
-            const show = matchesSearch && matchesStatus;
+            const matchesId = !id || ((row.dataset.claimId || '') + ' ' + (row.dataset.claimCode || '')).toLowerCase().includes(id);
+            const matchesEmployee = !employee || (row.dataset.claimEmployee || '').toLowerCase().includes(employee);
+            const matchesEmployeeName = !employeeName || (row.dataset.claimEmployeeName || '').toLowerCase().includes(employeeName);
+            const matchesCompany = !company || (row.dataset.claimCompany || '').toLowerCase().includes(company);
+            const matchesPostingDate = !postingDate || row.dataset.claimPostingDate === postingDate;
+            const show = matchesId && matchesEmployee && matchesEmployeeName && matchesCompany && matchesPostingDate;
 
             row.classList.toggle('d-none', !show);
 
             if (show) visibleCount++;
         });
 
+        rows.filter(row => !row.classList.contains('d-none'))
+            .sort((a, b) => expenseClaimSortDirection * (+a.dataset.claimId.split(' ')[0] - +b.dataset.claimId.split(' ')[0]))
+            .forEach(row => body.appendChild(row));
+
         if (emptyMessage) {
             emptyMessage.classList.toggle('d-none', visibleCount !== 0 || rows.length === 0);
         }
     }
+
+    document.getElementById('expenseClaimSortAscending').addEventListener('click', () => {
+        expenseClaimSortDirection = 1;
+        document.getElementById('expenseClaimSortAscending').classList.add('active');
+        document.getElementById('expenseClaimSortDescending').classList.remove('active');
+        filterExpenseClaims();
+    });
+    document.getElementById('expenseClaimSortDescending').addEventListener('click', () => {
+        expenseClaimSortDirection = -1;
+        document.getElementById('expenseClaimSortDescending').classList.add('active');
+        document.getElementById('expenseClaimSortAscending').classList.remove('active');
+        filterExpenseClaims();
+    });
+    [document.getElementById('claimIdFilter'), document.getElementById('claimEmployeeFilter'), document.getElementById('claimEmployeeNameFilter'), document.getElementById('claimCompanyFilter')].forEach(input => input.addEventListener('input', filterExpenseClaims));
+    document.getElementById('claimPostingDateFilter').addEventListener('change', filterExpenseClaims);
+    filterExpenseClaims();
 </script>

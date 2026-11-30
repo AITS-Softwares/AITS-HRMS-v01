@@ -1,0 +1,32 @@
+@using Newtonsoft.Json.Linq
+@{
+    ViewBag.Title = "Salary Slip Details";
+    var doc = ViewBag.Document as JObject;
+    string Value(string key) => doc?[key]?.ToString() ?? "";
+    var earnings = doc?["earnings"] as JArray ?? new JArray();
+    var deductions = doc?["deductions"] as JArray ?? new JArray();
+}
+<style>
+    .salary-slip-detail{max-width:1180px;margin:0 auto;padding:26px;background:#eaf0f6;border:1px solid #d4e0eb;border-radius:8px}
+    .salary-slip-detail__head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 24px;background:#14253d;border-radius:7px;color:#fff}
+    .salary-slip-detail__head h1{margin:0;font-size:23px}.salary-slip-detail__status{display:inline-block;margin-top:8px;padding:4px 9px;border-radius:999px;background:#e8f3f3;color:#0f766e;font-size:12px;font-weight:700}
+    .salary-slip-detail__back{padding:9px 14px;border:1px solid #9bb4c8;border-radius:6px;color:#fff;text-decoration:none;font-weight:650}
+    .salary-slip-detail__card{margin-top:18px;background:#fff;border:1px solid #cbd8e5;border-radius:8px;overflow:hidden}.salary-slip-detail__section{padding:20px;border-bottom:1px solid #dbe3ec}.salary-slip-detail__section:last-child{border:0}.salary-slip-detail__section h2{font-size:17px;margin:0 0 16px}
+    .salary-slip-detail__grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 28px}.salary-slip-detail__field label{display:block;font-size:13px;color:#374151;margin-bottom:7px}.salary-slip-detail__value{min-height:38px;box-sizing:border-box;border:1px solid #b8c7d7;border-radius:6px;padding:8px 10px;background:#f4f8fb;color:#172033}
+    .salary-slip-detail__table-wrap{overflow:auto}.salary-slip-detail__table{width:100%;border-collapse:collapse;min-width:600px}.salary-slip-detail__table th,.salary-slip-detail__table td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:left;font-size:13px}.salary-slip-detail__table th{background:#f4f8fc;color:#526375}.salary-slip-detail__empty{text-align:center;color:#64748b}
+    @@media(max-width:800px){.salary-slip-detail{padding:12px}.salary-slip-detail__head{align-items:flex-start;flex-direction:column}.salary-slip-detail__grid{grid-template-columns:1fr}}
+</style>
+<div class="salary-slip-detail">
+    <header class="salary-slip-detail__head"><div><h1>@Value("name")</h1><span class="salary-slip-detail__status">@Value("status")</span></div><a asp-action="SalarySlip" class="salary-slip-detail__back">Back to Salary Slips</a></header>
+    <main class="salary-slip-detail__card">
+        <section class="salary-slip-detail__section"><h2>Employee and payroll details</h2><div class="salary-slip-detail__grid">
+            <div class="salary-slip-detail__field"><label>Employee</label><div class="salary-slip-detail__value">@Value("employee")</div></div><div class="salary-slip-detail__field"><label>Employee Name</label><div class="salary-slip-detail__value">@Value("employee_name")</div></div>
+            <div class="salary-slip-detail__field"><label>Company</label><div class="salary-slip-detail__value">@Value("company")</div></div><div class="salary-slip-detail__field"><label>Department</label><div class="salary-slip-detail__value">@Value("department")</div></div>
+            <div class="salary-slip-detail__field"><label>Salary Structure</label><div class="salary-slip-detail__value">@Value("salary_structure")</div></div><div class="salary-slip-detail__field"><label>Posting Date</label><div class="salary-slip-detail__value">@Value("posting_date")</div></div>
+            <div class="salary-slip-detail__field"><label>Start Date</label><div class="salary-slip-detail__value">@Value("start_date")</div></div><div class="salary-slip-detail__field"><label>End Date</label><div class="salary-slip-detail__value">@Value("end_date")</div></div>
+        </div></section>
+        <section class="salary-slip-detail__section"><h2>Earnings</h2><div class="salary-slip-detail__table-wrap"><table class="salary-slip-detail__table"><thead><tr><th>Salary Component</th><th>Amount</th></tr></thead><tbody>@if(earnings.Any()){foreach(var row in earnings){<tr><td>@row["salary_component"]</td><td>@row["amount"]</td></tr>}}else{<tr><td colspan="2" class="salary-slip-detail__empty">No earnings found.</td></tr>}</tbody></table></div></section>
+        <section class="salary-slip-detail__section"><h2>Deductions</h2><div class="salary-slip-detail__table-wrap"><table class="salary-slip-detail__table"><thead><tr><th>Salary Component</th><th>Amount</th></tr></thead><tbody>@if(deductions.Any()){foreach(var row in deductions){<tr><td>@row["salary_component"]</td><td>@row["amount"]</td></tr>}}else{<tr><td colspan="2" class="salary-slip-detail__empty">No deductions found.</td></tr>}</tbody></table></div></section>
+        <section class="salary-slip-detail__section"><h2>Totals</h2><div class="salary-slip-detail__grid"><div class="salary-slip-detail__field"><label>Gross Pay</label><div class="salary-slip-detail__value">@Value("gross_pay")</div></div><div class="salary-slip-detail__field"><label>Total Deduction</label><div class="salary-slip-detail__value">@Value("total_deduction")</div></div><div class="salary-slip-detail__field"><label>Net Pay</label><div class="salary-slip-detail__value">@Value("net_pay")</div></div><div class="salary-slip-detail__field"><label>Currency</label><div class="salary-slip-detail__value">@Value("currency")</div></div></div></section>
+    </main>
+</div>

@@ -73,6 +73,12 @@
     var shiftLocations = ViewBag.ShiftLocations as List<string> ?? new List<string>();
 }
 
+<style>
+    .top-navbar { display: none; }
+    .main-content { padding-top: 20px; }
+    .main-content > form > .d-flex.justify-content-between { margin: 0 0 20px !important; }
+</style>
+
 <form method="post" action="/HR/CreateShiftAssignment">
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">New Shift Assignment</h4>

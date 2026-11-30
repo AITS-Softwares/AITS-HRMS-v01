@@ -6,12 +6,18 @@
     bool canEdit = !isSubmitted && !isCancelled;
 }
 
+<style>
+    .top-navbar { display: none; }
+    .main-content { padding-top: 20px; }
+</style>
+
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h4 class="mb-0">@Model.EmployeeName</h4>
         <small class="text-muted">@Model.ShiftRequestCode</small>
     </div>
     <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Shift Request", ["AttachmentRecordId"] = Model.Id })
         <a href="@Url.Action("ShiftRequest", "HR")" class="btn btn-outline-secondary btn-sm">Back</a>
         @if (canEdit)
         {

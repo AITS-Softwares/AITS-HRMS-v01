@@ -14,7 +14,17 @@
 
     <div class="jo-form-header">
         <h4><i class="fas fa-bars"></i> @(ViewBag.IsEdit == true ? "Job Opening Details" : "New Job Opening") @if (ViewBag.IsEdit != true) { <span class="jo-not-saved">Not Saved</span> }</h4>
-        <button type="submit" form="jobOpeningForm" class="jo-btn jo-btn-primary">Save</button>
+        <div class="d-flex align-items-center gap-2">
+            @if (ViewBag.IsEdit == true && Model.Id > 0)
+            {
+                @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+                {
+                    ["AttachmentMasterType"] = "Job Opening",
+                    ["AttachmentRecordId"] = Model.Id
+                })
+            }
+            <button type="submit" form="jobOpeningForm" class="jo-btn jo-btn-primary">Save</button>
+        </div>
     </div>
 
     <form id="jobOpeningForm" method="post" asp-action="@(ViewBag.IsEdit == true ? "UpdateJobOpening" : "CreateJobOpening")" class="jo-form">

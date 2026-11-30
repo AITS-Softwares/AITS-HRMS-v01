@@ -13,7 +13,7 @@
         <div><h4 class="mb-0">@(isEdit ? "Employee Referral Details" : "New Employee Referral")</h4>@if (isEdit) { <span class="badge @(Model.Status == "Rejected" ? "bg-danger" : "bg-secondary") mt-1">@Model.Status</span> }</div>
         <div class="d-flex gap-2">
             @if (!isEdit) { <button type="submit" class="btn btn-dark btn-sm">Save</button> }
-            else { <a href="@Url.Action("EmployeeReferral", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
+            else { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Employee Referral", ["AttachmentRecordId"] = Model.Id }) <a href="@Url.Action("EmployeeReferral", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
                 @if (isDraft) { <button type="submit" formaction="@Url.Action("SubmitEmployeeReferral", "HR", new { id = Model.Id })" class="btn btn-success btn-sm">Submit</button> }
                 else if (Model.DocStatus == 1) { <button type="submit" formaction="@Url.Action("RejectEmployeeReferral", "HR", new { id = Model.Id })" class="btn btn-danger btn-sm">Reject Employee Referral</button><button type="submit" formaction="@Url.Action("CreateJobApplicantFromReferral", "HR", new { id = Model.Id })" class="btn btn-dark btn-sm">Create Job Applicant</button> }
             }

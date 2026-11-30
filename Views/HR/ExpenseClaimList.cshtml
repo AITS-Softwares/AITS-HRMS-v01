@@ -16,13 +16,14 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     </div>
 }
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="expense-claim-list">
+<div class="d-flex justify-content-between align-items-center mb-3 expense-claim-list__header">
     <h4 class="mb-0">Expense Claim</h4>
     <div class="d-flex gap-2">
         <a href="@Url.Action("CreateExpenseClaim", "HR")" class="btn btn-dark btn-sm">+ Add Expense Claim</a>
     </div>
 </div>
-<table class="table table-hover align-middle">
+<div class="expense-claim-list__table"><table class="table table-hover align-middle mb-0">
     <thead>
         <tr>
             <th>ID</th>
@@ -46,8 +47,14 @@
             </tr>
         }
     </tbody>
-</table>
+</table></div>
 @if (!Model.Any())
 {
     <p class="text-muted">No expense claims found.</p>
 }
+</div>
+<style>
+    .expense-claim-list { background:linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); border:1px solid #d3e3ed; border-radius:8px; color:#19354c; margin:20px auto; max-width:1480px; padding:24px; }
+    .expense-claim-list__header { background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%); border-radius:8px; box-shadow:0 12px 26px rgba(21,59,91,.16); color:#fff; padding:19px 21px; }.expense-claim-list__header h4 { color:#fff; font-weight:750; }.expense-claim-list__header .btn-dark { background:#fff; border-color:#fff; color:#153b5b; font-weight:700; }
+    .expense-claim-list__table { background:#fff; border:1px solid #c9dce8; border-radius:8px; overflow:hidden; }.expense-claim-list__table thead th { background:#e8f3f8; border-bottom-color:#c9dce8; color:#153b5b; font-size:13px; }.expense-claim-list__table td { border-color:#e7f0f4; color:#315369; }.expense-claim-list__table tbody tr:hover { background:#edf8f7; }.expense-claim-list__table .badge { background:#e8f2f6 !important; color:#315369 !important; }
+</style>

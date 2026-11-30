@@ -8,17 +8,26 @@ namespace Erp_Aits.Services
     public class InterviewService
     {
         private readonly string _connectionString;
+        private static readonly object InterviewSchemaLock = new();
+        private static bool _interviewSchemaEnsured;
 
         public InterviewService(string connectionString)
         {
             _connectionString = connectionString;
-            EnsureInterviewColumns();
         }
 
         // Existing installations can have the original Interviews table. Keep the
         // schema compatible before any list/detail query reads the new ERP fields.
         private void EnsureInterviewColumns()
         {
+            if (_interviewSchemaEnsured)
+                return;
+
+            lock (InterviewSchemaLock)
+            {
+                if (_interviewSchemaEnsured)
+                    return;
+
             const string sql = @"
 IF COL_LENGTH('dbo.Interviews', 'JobOpening') IS NULL ALTER TABLE dbo.Interviews ADD JobOpening NVARCHAR(255) NULL;
 IF COL_LENGTH('dbo.Interviews', 'ExpectedAverageRating') IS NULL ALTER TABLE dbo.Interviews ADD ExpectedAverageRating DECIMAL(18,2) NULL;
@@ -26,14 +35,17 @@ IF COL_LENGTH('dbo.Interviews', 'AverageRating') IS NULL ALTER TABLE dbo.Intervi
 IF COL_LENGTH('dbo.Interviews', 'Reminded') IS NULL ALTER TABLE dbo.Interviews ADD Reminded BIT NULL;
 IF COL_LENGTH('dbo.Interviews', 'DocStatus') IS NULL ALTER TABLE dbo.Interviews ADD DocStatus INT NULL;";
 
-            using var conn = new SqlConnection(_connectionString);
-            using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 30 };
-            conn.Open();
-            cmd.ExecuteNonQuery();
+                using var conn = new SqlConnection(_connectionString);
+                using var cmd = new SqlCommand(sql, conn) { CommandTimeout = 30 };
+                conn.Open();
+                cmd.ExecuteNonQuery();
+                _interviewSchemaEnsured = true;
+            }
         }
 
         public List<Interview> GetAllInterviews(string idFilter, string round, string applicant, string designation, string status, DateTime? scheduledOn)
         {
+            EnsureInterviewColumns();
             var list = new List<Interview>();
 
             using (var conn = new SqlConnection(_connectionString))
@@ -80,6 +92,7 @@ IF COL_LENGTH('dbo.Interviews', 'DocStatus') IS NULL ALTER TABLE dbo.Interviews 
 
         public Interview GetById(int id)
         {
+            EnsureInterviewColumns();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = "SELECT * FROM Interviews WHERE Id = @Id AND IsDeleted = 0";
@@ -144,6 +157,7 @@ IF COL_LENGTH('dbo.Interviews', 'DocStatus') IS NULL ALTER TABLE dbo.Interviews 
 
         public int InsertInterview(Interview i)
         {
+            EnsureInterviewColumns();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = @"
@@ -182,6 +196,7 @@ IF COL_LENGTH('dbo.Interviews', 'DocStatus') IS NULL ALTER TABLE dbo.Interviews 
 
         public void UpdateInterview(Interview i)
         {
+            EnsureInterviewColumns();
             using var conn = new SqlConnection(_connectionString);
             using var cmd = new SqlCommand(@"UPDATE Interviews SET ErpNextId=@ErpNextId, InterviewRound=@InterviewRound, JobApplicant=@JobApplicant, JobOpening=@JobOpening, Designation=@Designation, Status=@Status, ScheduledOn=@ScheduledOn, ResumeLink=@ResumeLink, FromTime=@FromTime, ToTime=@ToTime, InterviewSummary=@InterviewSummary, Feedback=@Feedback, Interviewers=@Interviewers, ExpectedAverageRating=@ExpectedAverageRating, AverageRating=@AverageRating, Reminded=@Reminded, DocStatus=@DocStatus WHERE Id=@Id", conn);
             cmd.Parameters.AddWithValue("@Id", i.Id); cmd.Parameters.AddWithValue("@ErpNextId", i.ErpNextId ?? (object)DBNull.Value);

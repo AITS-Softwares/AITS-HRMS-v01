@@ -6,6 +6,7 @@
 <div class="recruitment-theme workflow-page interview-ui">
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Interview - @Model.Id</h4>
+    @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Interview", ["AttachmentRecordId"] = Model.Id })
 </div>
 
 </div>

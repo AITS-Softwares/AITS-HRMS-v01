@@ -18,6 +18,7 @@
     <div class="jo-body">
         @if (Model != null && Model.Any())
         {
+            <div class="recruitment-live-filter"><input id="jobOpeningSearch" type="search" placeholder="Search job opening" autocomplete="off" /><button id="jobOpeningAsc" type="button" title="Sort by ID ascending">↑</button><button id="jobOpeningDesc" type="button" class="active" title="Sort by ID descending">↓</button></div>
             <table class="table table-hover align-middle">
                 <thead>
                     <tr>
@@ -30,10 +31,10 @@
                         <th>Status</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="jobOpeningRows">
                     @foreach (var jo in Model)
                     {
-                        <tr style="cursor:pointer" onclick="location.href='@Url.Action("JobOpeningDetails", "HR", new { id = jo.Id })'">
+                        <tr data-live-list-row data-live-id="@jo.Id" data-live-search="@jo.Id @jo.JobTitle @jo.Designation @jo.Company @jo.Department @jo.Status" style="cursor:pointer" onclick="location.href='@Url.Action("JobOpeningDetails", "HR", new { id = jo.Id })'">
                             <td>@jo.Id</td>
                             <td>@jo.JobTitle</td>
                             <td>@jo.Designation</td>
@@ -139,6 +140,10 @@
         font-size: 14px;
         max-width: 400px;
     }
+    .recruitment-live-filter{display:flex;gap:8px;align-items:center;margin:0 0 12px}.recruitment-live-filter input{min-width:250px;height:38px;border:1px solid #cbd8e5;border-radius:7px;padding:7px 10px}.recruitment-live-filter button{width:40px;height:38px;border:1px solid #cbd8e5;border-radius:7px;background:#edf8f7;color:#087c78;font-size:19px;font-weight:800}.recruitment-live-filter button.active{background:#087c78;color:#fff}
 </style>
 
 @await Html.PartialAsync("_RecruitmentTheme")
+<script>
+(() => { const body=document.getElementById('jobOpeningRows'); if(!body)return; const rows=[...body.querySelectorAll('[data-live-list-row]')], search=document.getElementById('jobOpeningSearch'), up=document.getElementById('jobOpeningAsc'), down=document.getElementById('jobOpeningDesc'); let direction=-1, empty; if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="7" class="text-center text-muted py-4">No job openings match this search.</td>';body.appendChild(empty);} const paint=()=>{const q=search.value.trim().toLowerCase(),matches=rows.filter(r=>(r.dataset.liveSearch||'').toLowerCase().includes(q)).sort((a,b)=>direction*(+a.dataset.liveId-+b.dataset.liveId));matches.forEach(r=>{body.appendChild(r);r.hidden=false});rows.filter(r=>!matches.includes(r)).forEach(r=>r.hidden=true);if(empty)empty.hidden=matches.length!==0;up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1)};search.addEventListener('input',paint);up.onclick=()=>{direction=1;paint()};down.onclick=()=>{direction=-1;paint()};paint();})();
+</script>

@@ -67,6 +67,11 @@
     <h4 class="mb-0">Employee Skill Map</h4>
 
     <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+        {
+            ["AttachmentMasterType"] = "Employee Skill Map",
+            ["AttachmentRecordId"] = Model.Id
+        })
         <a href="@Url.Action("EmployeeSkillMap", "HR")"
            class="btn btn-outline-secondary btn-sm">
             ← Back to List

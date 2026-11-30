@@ -1,85 +1,115 @@
-﻿@model List<Erp_Aits.Models.EmployeeCheckin>
+@model List<Erp_Aits.Models.EmployeeCheckin>
+@using System.Text.Json
 
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
 <span class="leave-ui operations-ui" aria-hidden="true"></span>
 @{
     ViewBag.Title = "Employee Checkin";
+    var employeeOptions = ViewBag.CheckinEmployees ?? new List<object>();
+    var currentPage = (int)(ViewBag.CheckinPage ?? 1);
+    var pageSize = (int)(ViewBag.CheckinPageSize ?? 20);
+    var totalPages = (int)(ViewBag.CheckinTotalPages ?? 1);
 }
 
 <div class="workforce-ui checkin-list">
+    @if (TempData["Success"] != null) { <div class="alert alert-success alert-dismissible fade show" role="alert">@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
+    @if (TempData["ErpNextError"] != null) { <div class="alert alert-danger alert-dismissible fade show" role="alert">@TempData["ErpNextError"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
 
-@if (TempData["Success"] != null)
-{
-    <div class="alert alert-success alert-dismissible fade show" role="alert">
-        @TempData["Success"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-}
+    <div class="checkin-header"><h4>Employee Checkin</h4><a href="@Url.Action("CreateEmployeeCheckin", "HR")" class="btn btn-dark btn-sm">+ Add Employee Checkin</a></div>
 
-@if (TempData["ErpNextError"] != null)
-{
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        @TempData["ErpNextError"]
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    </div>
-}
+    <form class="checkin-filters" method="get">
+        <input class="form-control" id="checkinIdFilter" name="id" value="@ViewBag.CheckinIdFilter" placeholder="Search employee ID" autocomplete="off" />
+        <div class="checkin-employee-picker">
+            <input class="form-control" name="employee" id="checkinEmployeeInput" value="@ViewBag.CheckinEmployeeFilter" placeholder="Search employee" autocomplete="off" />
+            <div class="checkin-employee-menu" id="checkinEmployeeMenu" hidden></div>
+        </div>
+        <input class="form-control" id="checkinEmployeeNameFilter" name="employeeName" value="@ViewBag.CheckinEmployeeNameFilter" placeholder="Search employee name" autocomplete="off" />
+        <input type="hidden" name="page" value="1" /><input type="hidden" name="pageSize" value="@pageSize" />
+        <button id="checkinAsc" class="checkin-sort" type="button" title="Sort employee ID ascending">↑</button>
+        <button id="checkinDesc" class="checkin-sort active" type="button" title="Sort employee ID descending">↓</button>
+    </form>
 
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="mb-0">Employee Checkin</h4>
-
-    <a href="@Url.Action("CreateEmployeeCheckin", "HR")"
-       class="btn btn-dark btn-sm">
-        + Add Employee Checkin
-    </a>
-</div>
-
-<table class="table table-hover align-middle">
-    <thead>
-        <tr>
-            <th>Employee Name</th>
-            <th>Status</th>
-            <th>Log Type</th>
-            <th>Time</th>
-            <th>ID</th>
-        </tr>
-    </thead>
-    <tbody>
-        @if (Model != null && Model.Any())
-        {
-            foreach (var ec in Model)
+    <div class="checkin-table-wrap"><table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Employee</th><th>Employee Name</th><th>Status</th><th>Log Type</th><th>Time</th><th>ID</th></tr></thead>
+        <tbody id="employeeCheckinRows">
+            @if (Model.Any())
             {
-                <tr style="cursor:pointer;"
-                    onclick="location.href='@Url.Action("EmployeeCheckinDetails", "HR", new { id = ec.Id })'">
-                    <td>@ec.EmployeeName</td>
-                    <td>
-                        @if (ec.LogType == "IN")
-                        {
-                            <span class="badge bg-success-subtle text-success">● IN</span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-secondary-subtle text-secondary">● OUT</span>
-                        }
-                    </td>
-                    <td>@ec.LogType</td>
-                    <td>@(ec.Time?.ToString("dd-MM-yyyy HH:mm:ss"))</td>
-                    <td>@ec.EmployeeCheckinCode</td>
-                </tr>
+                foreach (var ec in Model)
+                {
+                    <tr data-checkin-id="@ec.Id @ec.EmployeeCheckinCode" data-checkin-employee="@ec.Employee" data-checkin-employee-name="@ec.EmployeeName" style="cursor:pointer;" onclick="location.href='@Url.Action("EmployeeCheckinDetails", "HR", new { id = ec.Id })'"><td>@ec.Employee</td><td>@ec.EmployeeName</td><td>@if (ec.LogType == "IN") { <span class="badge bg-success-subtle text-success">● IN</span> } else { <span class="badge bg-secondary-subtle text-secondary">● OUT</span> }</td><td>@ec.LogType</td><td>@(ec.Time?.ToString("dd-MM-yyyy HH:mm:ss"))</td><td>@ec.EmployeeCheckinCode</td></tr>
+                }
             }
-        }
-        else
-        {
-            <tr>
-                <td colspan="5" class="text-center text-muted py-4">
-                    No employee checkins found.
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+            else { <tr><td colspan="6" class="text-center text-muted py-4">No employee checkins found.</td></tr> }
+        </tbody>
+    </table></div>
 
+    <div class="checkin-pagination"><span>Page @currentPage of @totalPages</span><div class="checkin-pagination-actions">
+        <a class="checkin-page-button @(currentPage <= 1 ? "disabled" : "")" href="@Url.Action("EmployeeCheckin", new { id = ViewBag.CheckinIdFilter, employee = ViewBag.CheckinEmployeeFilter, employeeName = ViewBag.CheckinEmployeeNameFilter, page = currentPage - 1, pageSize })">Previous</a>
+        @foreach (var size in new[] { 20, 50, 100 }) { <a class="checkin-page-button @(pageSize == size ? "active" : "")" href="@Url.Action("EmployeeCheckin", new { id = ViewBag.CheckinIdFilter, employee = ViewBag.CheckinEmployeeFilter, employeeName = ViewBag.CheckinEmployeeNameFilter, page = 1, pageSize = size })">@size</a> }
+        <a class="checkin-page-button @(currentPage >= totalPages ? "disabled" : "")" href="@Url.Action("EmployeeCheckin", new { id = ViewBag.CheckinIdFilter, employee = ViewBag.CheckinEmployeeFilter, employeeName = ViewBag.CheckinEmployeeNameFilter, page = currentPage + 1, pageSize })">Next</a>
+    </div></div>
 </div>
 
 <style>
-    .workforce-ui.checkin-list { max-width: 1480px; margin: 8px auto 40px; padding: 26px; border: 1px solid #c7daea; border-radius: 8px; background: #edf5fb; box-shadow: 0 16px 34px rgba(19,55,91,.10); }.workforce-ui.checkin-list > .d-flex { margin: -26px -26px 22px; padding: 20px 26px; background: #14365d; border-radius: 8px 8px 0 0; }.workforce-ui.checkin-list h4 { color: #fff; font-size: 27px; font-weight: 760; }.workforce-ui.checkin-list .btn-dark { border-color: #16a085; background: #108c77; border-radius: 6px; font-weight: 700; }.workforce-ui.checkin-list .table { overflow: hidden; margin: 0; border: 1px solid #c8ddec; border-radius: 8px; background: #fff; box-shadow: 0 8px 20px rgba(16,49,82,.07); }.workforce-ui.checkin-list .table thead th { padding: 14px 18px; border-color: #2a5a89; background: #1d4b7d; color: #fff; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }.workforce-ui.checkin-list .table tbody td { padding: 15px 18px; border-color: #e1ebf4; color: #31516f; }.workforce-ui.checkin-list .table tbody tr:nth-child(even) { background: #f4f9fd; }.workforce-ui.checkin-list .table tbody tr:hover { background: #e1f3ef; }.workforce-ui.checkin-list .badge { border-radius: 6px; }
+    .top-navbar{display:none}.main-content{padding-top:20px}.workforce-ui.checkin-list{max-width:1480px;margin:8px auto 40px;padding:26px;border:1px solid #c7daea;border-radius:8px;background:#edf5fb;box-shadow:0 16px 34px rgba(19,55,91,.10)}.checkin-header{display:flex;justify-content:space-between;align-items:center;margin:-26px -26px 22px;padding:20px 26px;background:linear-gradient(110deg,#17486c,#008d88);border-radius:8px 8px 0 0}.checkin-header h4{margin:0;color:#fff;font-size:27px;font-weight:760}.checkin-header .btn-dark{border-color:#fff;background:#fff;color:#075d66;border-radius:6px;font-weight:700}.checkin-filters{display:grid;grid-template-columns:1fr 1.25fr 1fr auto auto;gap:12px;margin-bottom:16px;position:relative}.checkin-filters .form-control{min-width:0;border-color:#b9dce1}.checkin-sort{width:40px;border:1px solid #b9dce1;border-radius:6px;background:#edf8f7;color:#087c78;font-size:19px;font-weight:800}.checkin-sort.active{background:#087c78;color:#fff}.checkin-employee-picker{position:relative}.checkin-employee-menu{position:absolute;z-index:30;top:calc(100% + 4px);left:0;right:0;max-height:264px;overflow-y:auto;padding:5px;border:1px solid #c5dfe4;border-radius:7px;background:#fff;box-shadow:0 12px 24px rgba(19,55,91,.18)}.checkin-employee-option{display:block;width:100%;padding:9px 10px;border:0;border-radius:5px;background:transparent;color:#17486c;text-align:left}.checkin-employee-option:hover{background:#e7f5f8}.checkin-employee-option strong,.checkin-employee-option small{display:block}.checkin-employee-option small{color:#587788}.checkin-table-wrap{overflow-x:auto;border:1px solid #c8ddec;border-radius:8px;background:#fff;box-shadow:0 8px 20px rgba(16,49,82,.07)}.workforce-ui.checkin-list .table{margin:0}.workforce-ui.checkin-list .table thead th{padding:14px 18px;border-color:#2a5a89;background:#1d4b7d;color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.04em}.workforce-ui.checkin-list .table tbody td{padding:15px 18px;border-color:#e1ebf4;color:#31516f}.workforce-ui.checkin-list .table tbody tr:nth-child(even){background:#f4f9fd}.workforce-ui.checkin-list .table tbody tr:hover{background:#e1f3ef}.workforce-ui.checkin-list .badge{border-radius:6px}.checkin-pagination{display:flex;align-items:center;justify-content:flex-end;gap:16px;margin-top:16px;color:#587788;font-size:13px}.checkin-pagination-actions{display:flex;gap:4px}.checkin-page-button{padding:7px 11px;border:1px solid #b9dce1;border-radius:5px;background:#fff;color:#17486c;text-decoration:none}.checkin-page-button.active{background:#17486c;border-color:#17486c;color:#fff}.checkin-page-button.disabled{pointer-events:none;opacity:.45}@@media(max-width:760px){.checkin-header{align-items:flex-start;flex-direction:column}.checkin-filters{grid-template-columns:1fr}.checkin-pagination{align-items:flex-end;flex-direction:column}}
 </style>
+
+<script>
+    (() => {
+        const employees = @Html.Raw(JsonSerializer.Serialize(employeeOptions));
+        const input = document.getElementById('checkinEmployeeInput');
+        const menu = document.getElementById('checkinEmployeeMenu');
+        const render = () => {
+            const query = input.value.trim().toLowerCase();
+            const matches = employees.filter(employee => !query || `${employee.Code} ${employee.Name}`.toLowerCase().includes(query)).slice(0, 5);
+            menu.replaceChildren();
+            matches.forEach(employee => { const button=document.createElement('button');button.type='button';button.className='checkin-employee-option';button.innerHTML=`<strong>${employee.Code}</strong><small>${employee.Name || ''}</small>`;button.onclick=()=>{input.value=employee.Code;menu.hidden=true};menu.appendChild(button); });
+            menu.hidden = matches.length === 0;
+        };
+        input.addEventListener('focus', render); input.addEventListener('input', render);
+        document.addEventListener('click', event => { if (!event.target.closest('.checkin-employee-picker')) menu.hidden = true; });
+
+        const rowsBody = document.getElementById('employeeCheckinRows');
+        const idFilter = document.getElementById('checkinIdFilter');
+        const nameFilter = document.getElementById('checkinEmployeeNameFilter');
+        const rows = rowsBody ? [...rowsBody.querySelectorAll('tr[data-checkin-id]')] : [];
+        const ascending=document.getElementById('checkinAsc'),descending=document.getElementById('checkinDesc');
+        let direction=-1;
+        let noResultsRow;
+
+        if (rows.length) {
+            noResultsRow = document.createElement('tr');
+            noResultsRow.hidden = true;
+            noResultsRow.innerHTML = '<td colspan="6" class="text-center text-muted py-4">No employee checkins match this search.</td>';
+            rowsBody.appendChild(noResultsRow);
+        }
+
+        const hasText = (value, search) => (value || '').toLocaleLowerCase().includes(search);
+        const filterRows = () => {
+            const id = idFilter.value.trim().toLocaleLowerCase();
+            const employee = input.value.trim().toLocaleLowerCase();
+            const employeeName = nameFilter.value.trim().toLocaleLowerCase();
+            let matches = 0;
+
+            rows.forEach(row => {
+                const visible = hasText(row.dataset.checkinEmployee, id)
+                    && hasText(row.dataset.checkinEmployee, employee)
+                    && hasText(row.dataset.checkinEmployeeName, employeeName);
+                row.hidden = !visible;
+                if (visible) matches++;
+            });
+
+            if (noResultsRow) noResultsRow.hidden = matches !== 0;
+        };
+
+        idFilter.addEventListener('input', filterRows);
+        input.addEventListener('input', filterRows);
+        nameFilter.addEventListener('input', filterRows);
+        menu.addEventListener('click', () => window.setTimeout(filterRows, 0));
+        const sortRows=()=>{const visible=rows.filter(row=>!row.hidden).sort((a,b)=>direction*(a.dataset.checkinEmployee||'').localeCompare(b.dataset.checkinEmployee||'',undefined,{numeric:true,sensitivity:'base'}));visible.forEach(row=>rowsBody.appendChild(row));ascending.classList.toggle('active',direction===1);descending.classList.toggle('active',direction===-1);};
+        ascending.onclick=()=>{direction=1;sortRows();};
+        descending.onclick=()=>{direction=-1;sortRows();};
+        filterRows();
+        sortRows();
+    })();
+</script>

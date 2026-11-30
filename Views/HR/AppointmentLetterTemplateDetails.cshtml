@@ -8,7 +8,7 @@
         <h4 class="mb-0">@Model.TemplateName</h4>
         <small class="text-muted">@Model.TemplateCode</small>
     </div>
-    <a href="@Url.Action("AppointmentLetterTemplate", "HR")" class="btn btn-outline-dark btn-sm">Back to List</a>
+    <div class="d-flex gap-2">@await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Appointment Letter Template", ["AttachmentRecordId"] = Model.Id })<a href="@Url.Action("AppointmentLetterTemplate", "HR")" class="btn btn-outline-dark btn-sm">Back to List</a></div>
 </div>
 
 <div class="card p-4">

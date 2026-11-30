@@ -749,7 +749,7 @@
         <!-- Brand -->
         <div class="sidebar-brand">
             <div class="brand-icon"><i class="fas fa-people-roof"></i></div>
-            <div class="brand-text">HRMS<span>System</span></div>
+            <div class="brand-text">HRMS</div>
         </div>
 
         <!-- Dynamic Menu -->
@@ -952,6 +952,12 @@
 
                 <!-- Logout always visible -->
                 <li class="menu-label">Settings</li>
+                <li class="@(currentController == "ApiConfiguration" ? "active" : "")">
+                    <a asp-controller="ApiConfiguration" asp-action="Index">
+                        <i class="fas fa-plug"></i>
+                        <span>API Config</span>
+                    </a>
+                </li>
                 <li>
                     <a asp-controller="Account" asp-action="Logout">
                         <i class="fas fa-right-from-bracket"></i>
@@ -984,31 +990,6 @@
 
     <!-- MAIN CONTENT -->
     <div class="main-content">
-        <!-- Top Navbar -->
-        <div class="top-navbar">
-            <div class="page-title">
-                <i class="fas fa-@(ViewData["Icon"]?.ToString() ?? "house")"></i>
-                <div class="title-text">
-                    @ViewData["Title"]
-                    <small>@ViewData["Module"]</small>
-                </div>
-            </div>
-            <div class="user-info">
-                <button class="notification-btn" title="Notifications">
-                    <i class="fas fa-bell"></i>
-                    <span class="badge-dot"></span>
-                </button>
-                <div class="user-profile">
-                    <div class="avatar">@initial</div>
-                    <div class="user-details">
-                        <div class="name">@displayName</div>
-                        <div class="role">@displayRole</div>
-                    </div>
-                    <i class="fas fa-chevron-down chevron"></i>
-                </div>
-            </div>
-        </div>
-
         <!-- Page Content -->
         @RenderBody()
     </div>
@@ -1830,7 +1811,7 @@
         <!-- Brand -->
         <div class="sidebar-brand">
             <div class="brand-icon"><i class="fas fa-people-roof"></i></div>
-            <div class="brand-text">HRMS<span>System</span></div>
+            <div class="brand-text">HRMS</div>
         </div>
 
         <!-- Dynamic Menu -->
@@ -2037,7 +2018,7 @@
                         <div>
                             <a asp-controller="HR" asp-action="Index" class="flex-grow-1 @(isHrActive && string.IsNullOrEmpty(currentAction) ? "active" : "")" style="flex:1;">
                                 <i class="fas fa-users"></i>
-                                <span>HRMS</span>
+                                <span>HR</span>
                             </a>
                             <a href="#hrSubmenu" data-bs-toggle="collapse" role="button"
                                aria-expanded="@(isHrActive ? "true" : "false")" aria-controls="hrSubmenu"
@@ -2143,6 +2124,12 @@
                 }
                 <!-- Logout always visible -->
                 <li class="menu-label">Settings</li>
+                <li class="@(currentController == "ApiConfiguration" ? "active" : "")">
+                    <a asp-controller="ApiConfiguration" asp-action="Index">
+                        <i class="fas fa-plug"></i>
+                        <span>API Config</span>
+                    </a>
+                </li>
                 <li>
                     <a asp-controller="Account" asp-action="Logout">
                         <i class="fas fa-right-from-bracket"></i>
@@ -2175,31 +2162,6 @@
 
     <!-- MAIN CONTENT -->
     <div class="main-content">
-        <!-- Top Navbar -->
-        <div class="top-navbar">
-            <div class="page-title">
-                <i class="fas fa-@(ViewData["Icon"]?.ToString() ?? "house")"></i>
-                <div class="title-text">
-                    @ViewData["Title"]
-                    <small>@ViewData["Module"]</small>
-                </div>
-            </div>
-            <div class="user-info">
-                <button class="notification-btn" title="Notifications">
-                    <i class="fas fa-bell"></i>
-                    <span class="badge-dot"></span>
-                </button>
-                <div class="user-profile">
-                    <div class="avatar">@initial</div>
-                    <div class="user-details">
-                        <div class="name">@displayName</div>
-                        <div class="role">@displayRole</div>
-                    </div>
-                    <i class="fas fa-chevron-down chevron"></i>
-                </div>
-            </div>
-        </div>
-
         <!-- Page Content -->
         @RenderBody()
     </div>

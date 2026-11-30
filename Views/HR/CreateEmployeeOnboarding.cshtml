@@ -325,14 +325,14 @@
 </div>
 @await Html.PartialAsync("_LifecycleUi")
 <style>
-    .onboarding-create-page { padding: 24px !important; }
-    .onboarding-create-page__header { margin-bottom: 18px !important; }
+    .onboarding-create-page { --life-navy:#153b5b; --life-teal:#087f7b; --life-sky:#e8f3f8; --life-line:#c9dce8; padding: 24px !important; }
+    .onboarding-create-page__header { background: linear-gradient(115deg, #153b5b 0%, #245e82 58%, #087f7b 100%) !important; box-shadow:0 12px 26px rgba(21,59,91,.16) !important; margin-bottom: 18px !important; }
     .onboarding-create-page__eyebrow { color: #a8d6e5; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
-    .onboarding-create-page__save-btn { border: 0; background: #0f877d; color: #fff; font-weight: 700; }
+    .onboarding-create-page__save-btn { border: 0; background: #087f7b; color: #fff; font-weight: 700; }
     .onboarding-create-page__save-btn i { margin-right: 5px; }
-    .onboarding-create-page .card { border-color: #cfe0eb !important; }
-    .onboarding-create-page .card:first-of-type { border-top: 3px solid #1d6fa5 !important; }
-    .onboarding-create-page .form-control:focus, .onboarding-create-page .form-select:focus { border-color: #0f877d; box-shadow: 0 0 0 .2rem rgba(15, 135, 125, .12); }
+    .onboarding-create-page .card { border-color: #c9dce8 !important; }
+    .onboarding-create-page .card:first-of-type { border-top: 3px solid #245e82 !important; }
+    .onboarding-create-page .form-control:focus, .onboarding-create-page .form-select:focus { border-color: #087f7b; box-shadow: 0 0 0 .2rem rgba(8, 127, 123, .12); }
 </style>
 
 @section Scripts {

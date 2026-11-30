@@ -270,6 +270,13 @@
             <div class="dept-actions">
                 <a href="@Url.Action("Department", "HR")" class="btn-back">Back</a>
 
+                @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+                {
+                    ["AttachmentMasterType"] = "Department",
+                    ["AttachmentRecordId"] = Model.Id,
+                    ["AttachmentLabel"] = "department"
+                })
+
                 <button type="submit" form="departmentUpdateForm" class="btn-save">Save Department</button>
 
                 <form asp-action="DeleteDepartment"

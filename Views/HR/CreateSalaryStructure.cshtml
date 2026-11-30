@@ -7,6 +7,10 @@
     var accounts = ViewBag.StructureAccounts as List<string> ?? new List<string>();
     var earnings = ViewBag.StructureEarnings as List<string> ?? new List<string>();
     var deductions = ViewBag.StructureDeductions as List<string> ?? new List<string>();
+    const string defaultCompany = "Vinod Cookware India Private Limited";
+    const string defaultCurrency = "INR";
+    var companyOptions = companies.Contains(defaultCompany, StringComparer.OrdinalIgnoreCase) ? companies : companies.Concat(new[] { defaultCompany }).OrderBy(x => x).ToList();
+    var currencyOptions = currencies.Contains(defaultCurrency, StringComparer.OrdinalIgnoreCase) ? currencies : currencies.Concat(new[] { defaultCurrency }).OrderBy(x => x).ToList();
 }
 
 <style>
@@ -133,6 +137,7 @@
         font-size: 14px;
         margin-top: 4px;
     }
+    .check-row input[type="checkbox"],.child-table input[type="checkbox"]{width:16px;height:16px;min-width:16px;padding:0;accent-color:#008d88}
 
     .child-label {
         font-size: 13px;
@@ -241,7 +246,7 @@
             background: transparent;
             font-size: 13px;
         }
-    .erp-form-page{padding:28px;background:#f1fbfd;border-color:#cbe5ed;border-radius:10px}.erp-header{margin-bottom:20px;padding:23px 27px;background:linear-gradient(110deg,#17486c,#008d88);border-radius:9px;box-shadow:0 14px 26px rgba(13,83,104,.16)}.erp-title{font-size:24px;font-weight:750}.save-btn{background:#fff;color:#0b5065;padding:10px 18px;border-radius:7px;font-weight:700}.erp-card{border-color:#c9e1e9;border-radius:9px;box-shadow:0 8px 22px rgba(26,85,107,.06)}.tab-row{background:#e7f5f8;border-color:#d8ebf0}.tab-btn.active{color:#17486c;border-bottom-color:#008d88}.tab-pane{padding:21px 22px}.field-label{color:#24546a;font-weight:650}.erp-input,.erp-select{height:38px;border-color:#b8d6df;background:#fbfeff}.erp-input:focus,.erp-select:focus,.child-table input:focus{outline:0;border-color:#008d88;box-shadow:0 0 0 3px rgba(0,141,136,.12)}.child-table{border-color:#cfe4ea;border-collapse:separate;border-spacing:0}.child-table th{background:#e7f5f8;color:#17486c;font-weight:700}.child-table th,.child-table td{border-color:#e2eff2}.child-table input{border-color:#b8d6df}.add-row-btn{background:#dff3f2;color:#075d66;font-weight:650}
+    .erp-form-page{padding:28px;background:#f1fbfd;border-color:#cbe5ed;border-radius:10px}.erp-header{margin-bottom:20px;padding:23px 27px;background:linear-gradient(110deg,#17486c,#008d88);border-radius:9px;box-shadow:0 14px 26px rgba(13,83,104,.16)}.erp-title{font-size:24px;font-weight:750}.save-btn{background:#fff;color:#0b5065;padding:10px 18px;border-radius:7px;font-weight:700}.erp-card{border-color:#c9e1e9;border-radius:9px;box-shadow:0 8px 22px rgba(26,85,107,.06)}.tab-row{background:#e7f5f8;border-color:#d8ebf0}.tab-btn.active{color:#17486c;border-bottom-color:#008d88}.tab-pane{padding:21px 22px}.field-label{color:#24546a;font-weight:650}.erp-input,.erp-select{height:38px;border-color:#b8d6df;background:#fbfeff}.erp-input:focus,.erp-select:focus,.child-table input:focus{outline:0;border-color:#008d88;box-shadow:0 0 0 3px rgba(0,141,136,.12)}.child-table{border-color:#cfe4ea;border-collapse:separate;border-spacing:0}.child-table th{background:#e7f5f8;color:#17486c;font-weight:700}.child-table th,.child-table td{border-color:#e2eff2}.child-table input{border-color:#b8d6df}.add-row-btn{background:#dff3f2;color:#075d66;font-weight:650}.search-select-menu{background:#fff!important;border:1px solid #b8dce0!important;border-radius:8px!important;box-shadow:0 10px 22px rgba(23,72,108,.12)!important;padding:5px}.search-select-menu button{display:block;width:100%;border:0;background:#fff;color:#1c5872;text-align:left;padding:10px 12px;border-radius:4px;font-size:14px}.search-select-menu button:hover,.search-select-menu button:focus{background:#e6f6f5;color:#087a76;outline:0}.search-select-create{display:block;padding:10px 12px;margin-top:4px;border-top:1px solid #d8ebf0;color:#00847e;text-decoration:none;font-size:14px;font-weight:700}.search-select-create:hover{background:#e6f6f5;color:#006d69}
 </style>
 
 <div class="erp-form-page">
@@ -271,7 +276,7 @@
                         <input type="text" name="Name" class="erp-input" />
 
                         <label class="field-label mt-3">Company <span class="required">*</span></label>
-                        <select id="structureCompany" name="Company" class="erp-select"><option value="">Select company</option>@foreach(var option in companies) { <option value="@option">@option</option> }</select>
+                        <select id="structureCompany" name="Company" class="erp-select" data-searchable-five="true"><option value="">Select company</option>@foreach(var option in companyOptions) { <option value="@option" selected="@(string.Equals(option, defaultCompany, StringComparison.OrdinalIgnoreCase))">@option</option> }</select>
 
                         <label class="field-label mt-3">Letter Head</label>
                         <select name="LetterHead" class="erp-select"><option value="">Select letter head</option>@foreach(var option in letterHeads) { <option value="@option">@option</option> }</select>
@@ -285,7 +290,7 @@
                         </select>
 
                         <label class="field-label mt-3">Currency <span class="required">*</span></label>
-                        <select name="Currency" class="erp-select"><option value="">Select currency</option>@foreach(var option in currencies) { <option value="@option">@option</option> }</select>
+                        <select name="Currency" class="erp-select" data-searchable-five="true"><option value="">Select currency</option>@foreach(var option in currencyOptions) { <option value="@option" selected="@(string.Equals(option, defaultCurrency, StringComparison.OrdinalIgnoreCase))">@option</option> }</select>
 
                         <label class="field-label mt-3">Is Default</label>
                         <select name="IsDefault" class="erp-select"><option>No</option><option>Yes</option></select>
@@ -314,7 +319,7 @@
                             <option>Daily</option>
                         </select>
 
-                        <label class="field-label mt-3">Salary Component</label><select name="SalaryComponent" class="erp-select"><option value="">Select salary component</option>@foreach(var option in earnings) { <option value="@option">@option</option> }</select>
+                        <label class="field-label mt-3">Salary Component</label><select name="SalaryComponent" class="erp-select" data-searchable-five="true" data-create-salary-component="true"><option value="">Select salary component</option>@foreach(var option in earnings) { <option value="@option">@option</option> }</select>
                         <label class="field-label mt-3">Hour Rate</label><input type="number" step="0.01" name="HourRate" class="erp-input" />
                     </div>
                 </div>
@@ -332,11 +337,10 @@
                             <th>Amount</th>
                             <th>Depends on Payment Days</th>
                             <th>Is Tax Applicable</th>
-                            <th style="width:55px;">Gear</th>
                         </tr>
                     </thead>
                     <tbody id="earningsBody">
-                        <tr id="earningsEmpty"><td colspan="8" class="empty-cell">No Data</td></tr>
+                        <tr id="earningsEmpty"><td colspan="7" class="empty-cell">No Data</td></tr>
                     </tbody>
                 </table>
                 <button type="button" class="add-row-btn" onclick="addStructureRow('earningsBody','earningsEmpty')">Add Row</button>
@@ -352,11 +356,10 @@
                             <th>Amount</th>
                             <th>Depends on Payment Days</th>
                             <th>Is Tax Applicable</th>
-                            <th style="width:55px;">Gear</th>
                         </tr>
                     </thead>
                     <tbody id="deductionsBody">
-                        <tr id="deductionsEmpty"><td colspan="8" class="empty-cell">No Data</td></tr>
+                        <tr id="deductionsEmpty"><td colspan="7" class="empty-cell">No Data</td></tr>
                     </tbody>
                 </table>
                 <button type="button" class="add-row-btn" onclick="addStructureRow('deductionsBody','deductionsEmpty')">Add Row</button>
@@ -369,7 +372,7 @@
                 <div class="form-grid">
                     <div>
                         <label class="field-label">Mode of Payment</label>
-                        <select id="structureModeOfPayment" name="ModeOfPayment" class="erp-select"><option value="">Select mode of payment</option>@foreach(var option in modesOfPayment) { <option value="@option">@option</option> }</select>
+                        <select id="structureModeOfPayment" name="ModeOfPayment" class="erp-select" data-searchable-five="true"><option value="">Select mode of payment</option>@foreach(var option in modesOfPayment) { <option value="@option">@option</option> }</select>
                     </div>
 
                     <div>
@@ -436,16 +439,39 @@
         row.innerHTML = `
             <td><input type="checkbox" /></td>
             <td>${rowNo}</td>
-            <td><select name="${bodyId === 'earningsBody' ? 'EarningsComponents' : 'DeductionsComponents'}">${['<option value="">Select component</option>'].concat((bodyId === 'earningsBody' ? structureEarnings : structureDeductions).map(value => '<option value="' + value.replace(/"/g, '&quot;') + '">' + value + '</option>')).join('')}</select></td>
-            <td><input type="text" name="${bodyId}Abbrs" /></td>
+            <td><select data-searchable-five="true" data-create-salary-component="true" data-component-row="true" name="${bodyId === 'earningsBody' ? 'EarningsComponents' : 'DeductionsComponents'}">${['<option value="">Select component</option>'].concat((bodyId === 'earningsBody' ? structureEarnings : structureDeductions).map(value => '<option value="' + value.replace(/"/g, '&quot;') + '">' + value + '</option>')).join('')}</select></td>
+            <td><input type="text" data-component-abbr name="${bodyId === 'earningsBody' ? 'EarningsAbbrs' : 'DeductionsAbbrs'}" /></td>
             <td><input type="number" step="0.01" name="${bodyId === 'earningsBody' ? 'EarningsAmounts' : 'DeductionsAmounts'}" /></td>
-            <td><input type="checkbox" name="${bodyId}DependsOnPaymentDays" /></td>
-            <td><input type="checkbox" name="${bodyId}IsTaxApplicable" /></td>
-            <td>⚙</td>
+            <td><input type="checkbox" data-component-payment-days name="${bodyId === 'earningsBody' ? 'EarningsDependsOnPaymentDays' : 'DeductionsDependsOnPaymentDays'}_${rowNo}" /></td>
+            <td><input type="checkbox" data-component-tax-applicable name="${bodyId === 'earningsBody' ? 'EarningsIsTaxApplicable' : 'DeductionsIsTaxApplicable'}_${rowNo}" /></td>
         `;
 
         body.appendChild(row);
         enhanceLargeSelects(row);
+        row.querySelector('[data-component-row]').addEventListener('change', function () { applySalaryComponentDefaults(this); });
+    }
+
+    async function applySalaryComponentDefaults(componentSelect) {
+        const row = componentSelect.closest('tr');
+        const abbreviation = row.querySelector('[data-component-abbr]');
+        const amount = row.querySelector('input[type="number"]');
+        const paymentDays = row.querySelector('[data-component-payment-days]');
+        const taxApplicable = row.querySelector('[data-component-tax-applicable]');
+        if (!componentSelect.value) {
+            abbreviation.value = ''; amount.value = ''; paymentDays.checked = false; taxApplicable.checked = false;
+            return;
+        }
+        try {
+            const response = await fetch('@Url.Action("GetSalaryStructureComponentDefaults", "HR")?component=' + encodeURIComponent(componentSelect.value));
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || 'Could not load Salary Component defaults.');
+            abbreviation.value = data.abbreviation || '';
+            amount.value = data.amount || '';
+            paymentDays.checked = !!data.dependsOnPaymentDays;
+            taxApplicable.checked = !!data.isTaxApplicable;
+        } catch (error) {
+            console.error('Could not load Salary Component defaults.', error);
+        }
     }
     function openFormulaHelp() {
         document.getElementById('formulaHelpModal').style.display = 'flex';
@@ -490,14 +516,16 @@
 
     function enhanceLargeSelects(scope) {
         scope.querySelectorAll('select').forEach(function (select) {
-            if (select.dataset.searchSelectReady || select.options.length <= 11) return;
+            const useFiveResults = select.dataset.searchableFive === 'true';
+            const canCreateSalaryComponent = select.dataset.createSalaryComponent === 'true';
+            if (select.dataset.searchSelectReady || (!useFiveResults && select.options.length <= 11)) return;
             select.dataset.searchSelectReady = 'true';
             const wrapper = document.createElement('div'); wrapper.style.position = 'relative';
-            const input = document.createElement('input'); input.type = 'text'; input.className = 'erp-input'; input.placeholder = select.options[0].text;
+            const input = document.createElement('input'); input.type = 'text'; input.className = 'erp-input'; input.placeholder = select.options[0].text; if (select.value) input.value = select.options[select.selectedIndex].text;
             const menu = document.createElement('div'); menu.className = 'search-select-menu'; menu.style.cssText = 'display:none;position:fixed;z-index:3000;max-height:260px;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:6px;box-shadow:0 10px 20px rgba(15,23,42,.18)';
             select.parentNode.insertBefore(wrapper, select); wrapper.appendChild(input); wrapper.appendChild(menu); wrapper.appendChild(select); select.style.display = 'none';
             const values = Array.from(select.options).slice(1).map(option => ({ value: option.value, text: option.text }));
-            function render(term) { const matches = values.filter(value => value.text.toLowerCase().startsWith(term.toLowerCase())).slice(0,10); menu.innerHTML = matches.map(value => '<button type="button" data-value="' + value.value.replace(/"/g,'&quot;') + '" style="display:block;width:100%;padding:8px 10px;border:0;background:#fff;text-align:left">' + value.text + '</button>').join('') || '<span style="display:block;padding:9px 10px">No matching option</span>'; const box=input.getBoundingClientRect(); menu.style.left=box.left+'px'; menu.style.top=(box.bottom+4)+'px'; menu.style.width=box.width+'px'; menu.style.display='block'; }
+            function render(term) { const filtered = values.filter(value => value.text.toLowerCase().includes(term.toLowerCase())); const matches = canCreateSalaryComponent ? filtered : filtered.slice(0,useFiveResults ? 5 : 10); const optionsHtml = matches.map(value => '<button type="button" data-value="' + value.value.replace(/"/g,'&quot;') + '">' + value.text + '</button>').join('') || '<span style="display:block;padding:9px 10px">No matching option</span>'; const createHtml = canCreateSalaryComponent ? '<a class="search-select-create" href="@Url.Action("CreateSalaryComponent", "HR")">+ Create a new Salary Component</a>' : ''; menu.innerHTML = optionsHtml + createHtml; const box=input.getBoundingClientRect(); const top = box.bottom + 4; menu.style.left=box.left+'px'; menu.style.top=top+'px'; menu.style.width=box.width+'px'; menu.style.maxHeight=Math.max(96, Math.min(274, window.innerHeight-top-10))+'px'; menu.style.display='block'; }
             input.addEventListener('focus', () => render(input.value)); input.addEventListener('input', () => render(input.value)); menu.addEventListener('click', event => { const value=event.target.dataset.value; if(!value)return; select.value=value; input.value=event.target.textContent; menu.style.display='none'; select.dispatchEvent(new Event('change')); }); document.addEventListener('click', event => {if(!wrapper.contains(event.target)) menu.style.display='none';});
         });
     }

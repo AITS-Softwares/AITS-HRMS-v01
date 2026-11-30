@@ -7,7 +7,14 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Grievance Type</h4>
-    <a href="@Url.Action("GrievanceType", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
+    <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+        {
+            ["AttachmentMasterType"] = "Grievance Type",
+            ["AttachmentRecordId"] = Model.Id
+        })
+        <a href="@Url.Action("GrievanceType", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
+    </div>
 </div>
 
 <div class="card p-4">

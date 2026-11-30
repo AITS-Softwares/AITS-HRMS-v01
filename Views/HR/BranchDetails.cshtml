@@ -86,6 +86,13 @@
 
         <div class="d-flex gap-2 align-items-center">
 
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+            {
+                ["AttachmentMasterType"] = "Branch",
+                ["AttachmentRecordId"] = Model.Id,
+                ["AttachmentLabel"] = "branch"
+            })
+
             <!-- Back -->
             <a href="@Url.Action("Branches", "HR")"
                class="btn btn-sm branch-back">

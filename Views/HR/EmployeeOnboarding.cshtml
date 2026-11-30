@@ -141,21 +141,21 @@
 </div>
 @await Html.PartialAsync("_LifecycleUi")
 <style>
-    .onboarding-list-page { padding: 24px !important; }
+    .onboarding-list-page { --life-navy:#153b5b; --life-teal:#087f7b; --life-sky:#e8f3f8; --life-line:#c9dce8; padding: 24px !important; }
     .onboarding-list-page__header {
-        background: #15324b !important;
+        background: linear-gradient(115deg, #153b5b 0%, #245e82 58%, #087f7b 100%) !important;
         border-radius: 8px;
         color: #fff;
         padding: 19px 21px;
-        box-shadow: 0 12px 26px rgba(21, 50, 75, .16);
+        box-shadow: 0 12px 26px rgba(21, 59, 91, .16);
     }
     .onboarding-list-page__eyebrow { color: #a8d6e5; font-size: 12px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; }
-    .onboarding-list-page__add-btn { border: 0; background: #0f877d; color: #fff; font-weight: 700; }
+    .onboarding-list-page__add-btn { border: 0; background: #087f7b; color: #fff; font-weight: 700; }
     .onboarding-list-page__add-btn i, .onboarding-list-page__filter-btn i { margin-right: 5px; }
-    .onboarding-list-page__filters { margin: 0 0 16px !important; padding: 14px; background: #dfeff6; border: 1px solid #c4dce8; border-radius: 8px; }
-    .onboarding-list-page__filters .form-control { border-color: #a9cadb; background: #fff; }
-    .onboarding-list-page__filter-btn { border: 1px solid #1d6fa5; background: #fff; color: #15324b; font-weight: 700; }
-    .onboarding-list-page__table { border: 1px solid #cfe0eb; border-radius: 8px; background: #fff; }
-    .onboarding-list-page__table thead th { background: #e7f4f9; color: #15324b; font-weight: 700; }
-    .onboarding-list-page__table tbody tr:hover { background: #edf9f7; }
+    .onboarding-list-page__filters { margin: 0 0 16px !important; padding: 14px; background: #edf7fb; border: 1px solid #c9dce8; border-radius: 8px; }
+    .onboarding-list-page__filters .form-control { border-color: #b7d1e3; background: #fff; }
+    .onboarding-list-page__filter-btn { border: 1px solid #245e82; background: #fff; color: #153b5b; font-weight: 700; }
+    .onboarding-list-page__table { border: 1px solid #c9dce8; border-radius: 8px; background: #fff; }
+    .onboarding-list-page__table thead th { background: #e8f3f8; color: #153b5b; font-weight: 700; }
+    .onboarding-list-page__table tbody tr:hover { background: #edf8f7; }
 </style>

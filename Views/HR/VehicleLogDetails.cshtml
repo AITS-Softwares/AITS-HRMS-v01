@@ -4,7 +4,13 @@
 @{
     ViewBag.Title = "Vehicle Log " + Model.Id;
 }
-<h4 class="mb-3">Vehicle Log #@Model.Id</h4>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0">Vehicle Log #@Model.Id</h4>
+    <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Vehicle Log", ["AttachmentRecordId"] = Model.Id })
+        <a href="@Url.Action("VehicleLog", "HR")" class="btn btn-outline-secondary btn-sm">Back to List</a>
+    </div>
+</div>
 
 <div class="card p-4 mb-3">
     <label class="form-label">Series</label>

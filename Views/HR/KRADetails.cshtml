@@ -47,6 +47,11 @@
         </div>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+            {
+                ["AttachmentMasterType"] = "KRA",
+                ["AttachmentRecordId"] = Model.Id
+            })
             <a href="@Url.Action("KRA", "HR")"
                class="btn btn-outline-dark btn-sm">
                 Back to List

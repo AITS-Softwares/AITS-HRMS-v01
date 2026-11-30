@@ -120,9 +120,13 @@
     {
         <div class="alert alert-success">@TempData["Success"]</div>
     }
+    @if (ViewBag.PaymentEntryLiveWarning != null)
+    {
+        <div class="alert alert-warning">@ViewBag.PaymentEntryLiveWarning</div>
+    }
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
-            <h4 class="mb-1">Payment Entry - @Model.Id</h4>
+            <h4 class="mb-1">Payment Entry - @(Model.Id > 0 ? Model.Id.ToString() : Model.ErpNextId)</h4>
 
             @if (!string.IsNullOrWhiteSpace(Model.ErpNextId))
             {
@@ -138,11 +142,15 @@
         <a href="@Url.Action("PaymentEntry", "HR")" class="btn btn-outline-secondary">
             Back
         </a>
-        @if (ViewBag.PaymentEntryRefreshError == null && Model.DocStatus == 0)
+        @if (Model.Id > 0)
+        {
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Payment Entry", ["AttachmentRecordId"] = Model.Id })
+        }
+        @if (ViewBag.PaymentEntryRefreshError == null && ViewBag.PaymentEntryReadOnly != true && Model.DocStatus == 0)
         {
             <a href="@Url.Action("CreatePaymentEntry", "HR", new { id = Model.Id })" class="btn btn-light">Edit</a>
         }
-        @if (ViewBag.PaymentEntryRefreshError == null && !string.IsNullOrWhiteSpace(Model.ErpNextId) && Model.DocStatus != 2)
+        @if (ViewBag.PaymentEntryRefreshError == null && ViewBag.PaymentEntryReadOnly != true && !string.IsNullOrWhiteSpace(Model.ErpNextId) && Model.DocStatus != 2)
         {
             <form action="@Url.Action("ChangePaymentEntryStatus", "HR")" method="post" onsubmit="return confirm('Confirm this payment entry status change?');">
                 @Html.AntiForgeryToken()

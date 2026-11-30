@@ -27,7 +27,7 @@
 @if (doc != null) {
 <form method="post" action="@saveAction" id="incentiveForm">
     @Html.AntiForgeryToken()
-    <header class="head"><h1>@id</h1><div class="actions"><a asp-action="EmployeeIncentive">Back to Employee Incentive</a>
+    <header class="head"><h1>@id</h1><div class="actions">@if (!string.IsNullOrWhiteSpace(id)) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Employee Incentive", ["AttachmentRecordId"] = id }) }<a asp-action="EmployeeIncentive">Back to Employee Incentive</a>
     @if (draft && ready) { <button class="action" id="submitIncentive" type="submit" formaction="@submitAction" onclick="return confirm('Submit this incentive? It will become read-only.');">Submit</button> }
     else if (draft) { <button class="action" type="submit">Save</button> }
     else if (status == 1) { <button class="action cancel" type="submit" formnovalidate formaction="@cancelAction" onclick="return confirm('Cancel this submitted incentive?');">Cancel</button> }

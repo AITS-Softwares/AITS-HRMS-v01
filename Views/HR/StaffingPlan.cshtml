@@ -9,14 +9,7 @@
     <a href="@Url.Action("CreateStaffingPlan", "HR")" class="btn btn-dark btn-sm">+ Add Staffing Plan</a>
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-auto">
-        <input type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" />
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
-    </div>
-</form>
+<div class="recruitment-live-filter"><input id="staffingPlanNameSearch" type="search" placeholder="Search staffing plan name" autocomplete="off" /><input id="staffingPlanSearch" type="search" placeholder="Search department" autocomplete="off" /><button id="staffingPlanAsc" type="button" title="Sort by ID ascending">↑</button><button id="staffingPlanDesc" type="button" class="active" title="Sort by ID descending">↓</button></div>
 
 <table class="table table-hover align-middle">
     <thead>
@@ -27,10 +20,10 @@
             <th>Total Estimated Budget</th>
         </tr>
     </thead>
-    <tbody>
+    <tbody id="staffingPlanRows">
         @foreach (var p in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("StaffingPlanDetails", "HR", new { id = p.Id })'">
+            <tr data-live-list-row data-live-id="@p.Id" data-staffing-name="@p.Name" data-staffing-department="@p.Department" style="cursor:pointer" onclick="window.location='@Url.Action("StaffingPlanDetails", "HR", new { id = p.Id })'">
                 <td>@p.Id</td>
                 <td>@p.Name</td>
                 <td>@p.Department</td>
@@ -46,3 +39,7 @@
 }
 </div>
 @await Html.PartialAsync("_RecruitmentTheme")
+<style>.recruitment-live-filter{display:flex;gap:8px;align-items:center;margin:0 0 12px}.recruitment-live-filter input{min-width:250px;height:38px;border:1px solid #cbd8e5;border-radius:7px;padding:7px 10px}.recruitment-live-filter button{width:40px;height:38px;border:1px solid #cbd8e5;border-radius:7px;background:#edf8f7;color:#087c78;font-size:19px;font-weight:800}.recruitment-live-filter button.active{background:#087c78;color:#fff}</style>
+<script>
+(() => { const body=document.getElementById('staffingPlanRows');if(!body)return;const rows=[...body.querySelectorAll('[data-live-list-row]')],nameSearch=document.getElementById('staffingPlanNameSearch'),departmentSearch=document.getElementById('staffingPlanSearch'),up=document.getElementById('staffingPlanAsc'),down=document.getElementById('staffingPlanDesc');let direction=-1,empty;if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="4" class="text-center text-muted py-4">No staffing plans match this search.</td>';body.appendChild(empty)}const paint=()=>{const nameQuery=nameSearch.value.trim().toLowerCase(),departmentQuery=departmentSearch.value.trim().toLowerCase(),m=rows.filter(r=>(r.dataset.staffingName||'').toLowerCase().includes(nameQuery)&&(r.dataset.staffingDepartment||'').toLowerCase().includes(departmentQuery)).sort((a,b)=>direction*(+a.dataset.liveId-+b.dataset.liveId));m.forEach(r=>{body.appendChild(r);r.hidden=false});rows.filter(r=>!m.includes(r)).forEach(r=>r.hidden=true);if(empty)empty.hidden=m.length!==0;up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1)};nameSearch.oninput=paint;departmentSearch.oninput=paint;up.onclick=()=>{direction=1;paint()};down.onclick=()=>{direction=-1;paint()};paint()})();
+</script>

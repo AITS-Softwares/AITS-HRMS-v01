@@ -87,7 +87,6 @@ namespace Erp_Aits.Services
         public CompensatoryLeaveRequestService(string connectionString)
         {
             _connectionString = connectionString;
-            EnsureStatusColumn();
         }
 
         private void EnsureStatusColumn()
@@ -149,6 +148,7 @@ namespace Erp_Aits.Services
 
         public List<CompensatoryLeaveRequest> GetAllRequests()
         {
+            EnsureStatusColumn();
             var requests = new List<CompensatoryLeaveRequest>();
 
             using (var conn = new SqlConnection(_connectionString))
@@ -173,6 +173,7 @@ namespace Erp_Aits.Services
 
         public CompensatoryLeaveRequest GetById(int id)
         {
+            EnsureStatusColumn();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = "SELECT * FROM CompensatoryLeaveRequests WHERE Id = @Id AND IsDeleted = 0";
@@ -192,6 +193,7 @@ namespace Erp_Aits.Services
 
         public int InsertRequest(CompensatoryLeaveRequest r)
         {
+            EnsureStatusColumn();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = @"
@@ -262,6 +264,7 @@ namespace Erp_Aits.Services
 
         public void UpdateFromErpNext(CompensatoryLeaveRequest model)
         {
+            EnsureStatusColumn();
             using (var conn = new SqlConnection(_connectionString))
             {
                 string query = @"UPDATE CompensatoryLeaveRequests

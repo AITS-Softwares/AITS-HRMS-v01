@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<key id="e31a2576-b066-4422-bc52-9e37cfbba2c7" version="1">
+  <creationDate>2026-10-09T07:07:12.1021959Z</creationDate>
+  <activationDate>2026-10-09T07:07:12.0864353Z</activationDate>
+  <expirationDate>2027-01-07T07:07:12.0864353Z</expirationDate>
+  <descriptor deserializerType="Microsoft.AspNetCore.DataProtection.AuthenticatedEncryption.ConfigurationModel.AuthenticatedEncryptorDescriptorDeserializer, Microsoft.AspNetCore.DataProtection, Version=8.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60">
+    <descriptor>
+      <encryption algorithm="AES_256_CBC" />
+      <validation algorithm="HMACSHA256" />
+      <encryptedSecret decryptorType="Microsoft.AspNetCore.DataProtection.XmlEncryption.DpapiXmlDecryptor, Microsoft.AspNetCore.DataProtection, Version=8.0.0.0, Culture=neutral, PublicKeyToken=adb9793829ddae60" xmlns="http://schemas.asp.net/2015/03/dataProtection">
+        <encryptedKey xmlns="">
+          <!-- This key is encrypted with Windows DPAPI. -->
+          <value>AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA56gMYOdtqEyfipYxHpktogAAAAACAAAAAAAQZgAAAAEAACAAAABNKn3k2Y+ea0anfSprpxr/AOVd2Qri7TnDpYpFDS/smgAAAAAOgAAAAAIAACAAAABo9EdJoQh3xHkcKFgoV0LTlYe4FStqQazpfkOiRSYJmVABAAAcWFG9AsYucSOt0Vbi+AeM0R0V11HUzGLH1qOs/YgzPf+m/TAe2ll9BjmskfobRPh84+ORhQpfldGvhosnZKkBEqW2M6VL3awmeOjkChKuh1wRU1oNKD2KXsuJkqdHrGeCcLboe4m0bZUftCg7NsZgkqVEkeOvvwUUOl0sraI8DHVjLvma2OiNJ5VVfp6xdvI/37ePwH4E/h2FWZj4Z8b+KbBrcgt4tY5OufbowzXklM0XSMV3vrOqILnXu35XJiuV+dptzRJnTOQ8YmU3yVhH6ec+IR/KQfxrZY0Rh+ambNsy8/7r/Dw4DRXlFmzZ0zaVPS1LdnonVgmQhQSlavZKCKfRkwghnqXR/WxjL8DlR/l/+8x5yAEvgwda1rrRa5e1+sxnHH16xb0cphz9b68hiEIwjVix3VOg/c0mWTWb/icyr9vUNo28flpHAoVrnpFAAAAAPdzmDE0P39qSiiVotOgOKLDpBmMW1eGCfeymZIGbWAwwyMo3pQPjlbeGIFGA6oE1dTGfY6zx7WV6mt9qjt63mQ==</value>
+        </encryptedKey>
+      </encryptedSecret>
+    </descriptor>
+  </descriptor>
+</key>

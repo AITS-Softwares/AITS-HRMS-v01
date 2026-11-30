@@ -16,7 +16,7 @@
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
 @if (doc != null) {
 <form method="post" action="@saveAction">@Html.AntiForgeryToken()
-<header class="h"><h1>@V("name")</h1><div class="actions"><a asp-action="CostCenter">Back to Cost Centers</a><button class="btn-action delete" type="submit" formaction="@deleteAction" formnovalidate onclick="return confirm('Delete this Cost Center from ERPNext?');">Delete</button><button class="btn-action" type="submit">Save</button></div></header>
+<header class="h"><h1>@V("name")</h1><div class="actions">@if (!string.IsNullOrWhiteSpace(V("name"))) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Cost Center", ["AttachmentRecordId"] = V("name") }) }<a asp-action="CostCenter">Back to Cost Centers</a><button class="btn-action delete" type="submit" formaction="@deleteAction" formnovalidate onclick="return confirm('Delete this Cost Center from ERPNext?');">Delete</button><button class="btn-action" type="submit">Save</button></div></header>
 <main class="card"><section class="s"><h2>Cost Center</h2><div class="g">
 <div class="f"><label>Cost Center Name *</label><input class="i" name="CostCenterName" value="@V("cost_center_name")" required /></div>
 <div class="f"><label>Cost Center Number</label><input class="i" name="CostCenterNumber" value="@V("cost_center_number")" /></div>

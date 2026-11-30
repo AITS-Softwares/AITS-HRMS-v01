@@ -7,7 +7,7 @@
 
 <style>
     body {
-        background: linear-gradient(160deg, #f4f6fb 0%, #eef1f8 100%);
+        background: linear-gradient(135deg, #edf7fb 0%, #f6fbfc 64%, #ecf3f9 100%);
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
         min-height: 100vh;
     }
@@ -18,45 +18,43 @@
         padding: 32px 16px 40px;
     }
 
-    .clr-page-header {
-        margin-bottom: 22px;
-    }
+    .clr-page-header { background: linear-gradient(115deg, #153b5b 0%, #245e82 58%, #087f7b 100%); border-radius: 8px; box-shadow: 0 12px 26px rgba(21,59,91,.16); color:#fff; margin-bottom: 22px; padding: 19px 21px; }
 
         .clr-page-header h4 {
             font-family: 'Manrope', sans-serif;
-            color: #0f2544;
+            color: #ffffff;
             font-weight: 800;
             font-size: 21px;
             margin: 0;
         }
 
     .btn-add {
-        background: #0f2544;
-        color: #ffffff;
+        background: #ffffff;
+        color: #153b5b;
         border: none;
         font-weight: 700;
         font-size: 13px;
         padding: 10px 22px;
-        border-radius: 999px;
+        border-radius: 6px;
         letter-spacing: 0.2px;
         transition: all 0.2s ease-in-out;
         text-decoration: none;
         display: inline-block;
-        box-shadow: 0 4px 12px rgba(15, 37, 68, 0.25);
+        box-shadow: none;
     }
 
         .btn-add:hover {
-            background: #2dd4bf;
-            color: #0a2540;
+            background: #e8f3f8;
+            color: #153b5b;
             transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(45, 212, 191, 0.4);
+            box-shadow: none;
         }
 
     .table-card {
-        background: linear-gradient(180deg, #f7f9fd 0%, #f1f4fa 100%);
-        border: 1px solid #e2e6f0;
-        border-radius: 14px;
-        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+        background: #ffffff;
+        border: 1px solid #c9dce8;
+        border-radius: 8px;
+        box-shadow: 0 10px 22px rgba(21,59,91,.07);
         padding: 6px;
         overflow: hidden;
     }
@@ -68,13 +66,13 @@
         .table thead th {
             background: #ffffff;
             border: none;
-            color: #0f2544;
+            color: #153b5b;
             font-weight: 700;
             font-size: 12px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: 14px 20px;
-            border-bottom: 2px solid #2dd4bf;
+            border-bottom: 2px solid #087f7b;
         }
 
         .table tbody tr {
@@ -83,21 +81,21 @@
         }
 
             .table tbody tr:hover {
-                background: #f0fbfa;
+                background: #edf8f7;
             }
 
         .table td {
             vertical-align: middle;
             padding: 14px 20px;
             font-size: 14px;
-            color: #475569;
-            border-bottom: 1px solid #eef1f7;
+            color: #315369;
+            border-bottom: 1px solid #e7f0f4;
         }
 
     .clr-id-badge {
         display: inline-block;
-        background: rgba(45, 212, 191, 0.14);
-        color: #0f766e;
+        background: #e0f1fa;
+        color: #245e82;
         font-weight: 700;
         font-size: 12.5px;
         padding: 5px 14px;
@@ -112,6 +110,8 @@
         color: #94a3b8;
         font-size: 14px;
     }
+
+    .clr-live-filters{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 1.1fr auto auto;gap:10px;align-items:end;padding:14px 14px 18px}.clr-live-filters label{display:block;margin:0 0 5px;color:#315369;font-size:12px;font-weight:700}.clr-live-filters input{width:100%;height:38px;border:1px solid #bdd4e2;border-radius:6px;padding:7px 10px;color:#173b59}.clr-live-filters input:focus{outline:0;border-color:#087f7b;box-shadow:0 0 0 3px rgba(8,127,123,.12)}.clr-sort-button{width:42px;height:38px;border:1px solid #bdd4e2;border-radius:6px;background:#edf8f7;color:#087f7b;font-size:20px;font-weight:800}.clr-sort-button.active{background:#087f7b;color:#fff}@@media(max-width:900px){.clr-live-filters{grid-template-columns:1fr 1fr}.clr-sort-button{width:100%}}
 </style>
 
 <div class="clr-list-wrapper">
@@ -163,6 +163,15 @@
                 }
             </tbody>
         </table> *@ 
+        <div class="clr-live-filters" aria-label="Filter compensatory leave requests">
+            <div><label for="clrIdFilter">ID / ERP ID</label><input id="clrIdFilter" type="search" placeholder="Search ID" autocomplete="off" /></div>
+            <div><label for="clrEmployeeFilter">Employee Name</label><input id="clrEmployeeFilter" type="search" placeholder="Search employee" autocomplete="off" /></div>
+            <div><label for="clrLeaveTypeFilter">Leave Type</label><input id="clrLeaveTypeFilter" type="search" placeholder="Search leave type" autocomplete="off" /></div>
+            <div><label for="clrDateFilter">Work Date</label><input id="clrDateFilter" type="search" placeholder="Search date" autocomplete="off" /></div>
+            <button id="clrSortAscending" class="clr-sort-button" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
+            <button id="clrSortDescending" class="clr-sort-button active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
+        </div>
+
         <table class="table table-hover align-middle">
             <thead>
                 <tr>
@@ -173,22 +182,26 @@
                     <th style="width: 160px;">Action</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody id="compensatoryLeaveRows">
                 @foreach (var r in Model)
                 {
                     var displayId = string.IsNullOrWhiteSpace(r.ErpNextId) ? "HR-CLR-" + r.Id.ToString("D5") : r.ErpNextId;
                     var detailId = string.IsNullOrWhiteSpace(r.ErpNextId) ? r.Id.ToString() : r.ErpNextId;
+                    var employeeName = string.IsNullOrWhiteSpace(r.EmployeeName) ? r.Employee : r.EmployeeName;
+                    var workDate = $"{r.WorkFromDate?.ToString("dd-MM-yyyy")} - {r.WorkEndDate?.ToString("dd-MM-yyyy")}";
 
-                    <tr>
+                    <tr data-comp-id="@r.Id"
+                        data-comp-code="@displayId"
+                        data-comp-employee="@employeeName"
+                        data-comp-leave-type="@r.LeaveType"
+                        data-comp-work-date="@workDate">
                         <td>
                             <span class="clr-id-badge">@displayId</span>
                         </td>
-                        <td>@(string.IsNullOrWhiteSpace(r.EmployeeName) ? r.Employee : r.EmployeeName)</td>
+                        <td>@employeeName</td>
                         <td>@r.LeaveType</td>
                         <td>
-                            @(r.WorkFromDate?.ToString("dd-MM-yyyy"))
-                            -
-                            @(r.WorkEndDate?.ToString("dd-MM-yyyy"))
+                            @workDate
                         </td>
                         <td>
                             <a href="@Url.Action("CompensatoryLeaveRequestDetails", "HR", new { id = detailId })"
@@ -207,3 +220,51 @@
         <p class="empty-state">No compensatory leave requests found.</p>
     }
 </div>
+
+<script>
+    (() => {
+        const body = document.getElementById('compensatoryLeaveRows');
+        if (!body) return;
+
+        const rows = [...body.querySelectorAll('tr[data-comp-id]')];
+        const filters = {
+            code: document.getElementById('clrIdFilter'),
+            employee: document.getElementById('clrEmployeeFilter'),
+            leaveType: document.getElementById('clrLeaveTypeFilter'),
+            workDate: document.getElementById('clrDateFilter')
+        };
+        const ascending = document.getElementById('clrSortAscending');
+        const descending = document.getElementById('clrSortDescending');
+        let direction = -1;
+        let emptyRow;
+
+        if (rows.length) {
+            emptyRow = document.createElement('tr');
+            emptyRow.hidden = true;
+            emptyRow.innerHTML = '<td colspan="5" class="empty-state">No compensatory leave requests match this search.</td>';
+            body.appendChild(emptyRow);
+        }
+
+        const includes = (value, query) => (value || '').toLocaleLowerCase().includes(query);
+        const paint = () => {
+            const query = Object.fromEntries(Object.entries(filters).map(([key, input]) => [key, input.value.trim().toLocaleLowerCase()]));
+            const matched = rows.filter(row =>
+                includes(row.dataset.compCode, query.code) &&
+                includes(row.dataset.compEmployee, query.employee) &&
+                includes(row.dataset.compLeaveType, query.leaveType) &&
+                includes(row.dataset.compWorkDate, query.workDate))
+                .sort((a, b) => direction * (+a.dataset.compId - +b.dataset.compId));
+
+            matched.forEach(row => { body.appendChild(row); row.hidden = false; });
+            rows.filter(row => !matched.includes(row)).forEach(row => row.hidden = true);
+            if (emptyRow) emptyRow.hidden = matched.length !== 0;
+            ascending.classList.toggle('active', direction === 1);
+            descending.classList.toggle('active', direction === -1);
+        };
+
+        Object.values(filters).forEach(input => input.addEventListener('input', paint));
+        ascending.onclick = () => { direction = 1; paint(); };
+        descending.onclick = () => { direction = -1; paint(); };
+        paint();
+    })();
+</script>

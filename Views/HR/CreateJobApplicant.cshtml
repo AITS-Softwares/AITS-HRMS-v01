@@ -14,6 +14,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">@(ViewBag.IsEdit == true ? "Job Applicant Details" : "New Job Applicant")</h4>
         <div class="d-flex gap-2">
+            @if (ViewBag.IsEdit == true) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Job Applicant", ["AttachmentRecordId"] = Model.Id }) }
             @if (ViewBag.IsEdit == true)
             {
                 <a class="btn btn-outline-primary btn-sm" href="@Url.Action("CreateInterview", "HR", new { selectedJobApplicant = Model.ErpNextId })">Create Interview</a>

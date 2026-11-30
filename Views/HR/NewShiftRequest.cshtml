@@ -3,6 +3,12 @@
 @{
     ViewBag.Title = "New Shift Request";
 }
+
+<style>
+    .top-navbar { display: none; }
+    .main-content { padding-top: 20px; }
+    #shiftRequestForm > .d-flex.justify-content-between { margin: 0 0 20px !important; }
+</style>
 <partial name="_ShiftModuleUi" />
 
 @if (TempData["ErpNextError"] != null)

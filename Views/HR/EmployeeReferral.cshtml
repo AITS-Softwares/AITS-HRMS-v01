@@ -9,37 +9,20 @@
     <a href="@Url.Action("CreateEmployeeReferral", "HR")" class="btn btn-dark btn-sm">+ Add Employee Referral</a>
 </div>
 
-<form method="get" class="row g-2 mb-3">
-    <div class="col-auto">
-        <input type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="fullName" class="form-control form-control-sm" placeholder="Full Name" value="@ViewBag.FullNameFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="date" name="date" class="form-control form-control-sm" value="@(ViewBag.DateFilter as DateTime?)?.ToString(" yyyy-MM-dd")" />
-    </div>
-    <div class="col-auto">
-        <select name="status" class="form-select form-select-sm">
-            <option value="">Status</option>
-            <option value="Pending" selected="@(ViewBag.StatusFilter == "Pending")">Pending</option>
-            <option value="Accepted" selected="@(ViewBag.StatusFilter == "Accepted")">Accepted</option>
-            <option value="Rejected" selected="@(ViewBag.StatusFilter == "Rejected")">Rejected</option>
-        </select>
-    </div>
-    <div class="col-auto">
-        <input type="text" name="forDesignation" class="form-control form-control-sm" placeholder="For Designation" value="@ViewBag.ForDesignationFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="contactNo" class="form-control form-control-sm" placeholder="Contact No" value="@ViewBag.ContactNoFilter" />
-    </div>
-    <div class="col-auto">
-        <input type="text" name="referrer" class="form-control form-control-sm" placeholder="Referrer" value="@ViewBag.ReferrerFilter" />
-    </div>
-    <div class="col-auto">
-        <button type="submit" class="btn btn-sm btn-outline-secondary">Search</button>
-    </div>
-</form>
+<div class="employee-referral-filters">
+    <input id="employeeReferralFullNameFilter" type="search" placeholder="Search full name" autocomplete="off" />
+    <input id="employeeReferralDesignationFilter" type="search" placeholder="Search designation" autocomplete="off" />
+    <select id="employeeReferralStatusFilter">
+        <option value="">All statuses</option>
+        <option value="Pending">Pending</option>
+        <option value="Accepted">Accepted</option>
+        <option value="Rejected">Rejected</option>
+    </select>
+    <input id="employeeReferralContactFilter" type="search" placeholder="Search contact no." autocomplete="off" />
+    <input id="employeeReferralReferrerFilter" type="search" placeholder="Search referrer" autocomplete="off" />
+    <button id="employeeReferralAsc" type="button" title="Sort by ID ascending">↑</button>
+    <button id="employeeReferralDesc" type="button" class="active" title="Sort by ID descending">↓</button>
+</div>
 
 <table class="table table-hover align-middle">
     <thead>
@@ -52,10 +35,16 @@
             <th>Referrer</th>
         </tr>
     </thead>
-    <tbody>
+    <tbody id="employeeReferralRows">
         @foreach (var r in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("EmployeeReferralDetails", "HR", new { id = r.Id })'">
+            <tr data-referral-id="@r.Id"
+                data-referral-full-name="@r.FirstName @r.LastName"
+                data-referral-designation="@r.ForDesignation"
+                data-referral-status="@r.Status"
+                data-referral-contact="@r.ContactNo"
+                data-referral-referrer="@r.Referrer"
+                style="cursor:pointer" onclick="window.location='@Url.Action("EmployeeReferralDetails", "HR", new { id = r.Id })'">
                 <td>@r.Id</td>
                 <td>@r.FirstName @r.LastName</td>
                 <td>@r.ReferralDate.ToString("dd-MM-yyyy")</td>
@@ -73,3 +62,40 @@
 }
 </div>
 @await Html.PartialAsync("_RecruitmentTheme")
+<style>
+    .employee-referral-filters{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin:0 0 12px;overflow-x:auto;padding-bottom:2px}
+    .employee-referral-filters input,.employee-referral-filters select{height:38px;min-width:170px;border:1px solid #cbd8e5;border-radius:7px;padding:7px 10px;background:#fff}
+    .employee-referral-filters select{min-width:140px}
+    .employee-referral-filters button{flex:0 0 auto;width:40px;height:38px;border:1px solid #cbd8e5;border-radius:7px;background:#edf8f7;color:#087c78;font-size:19px;font-weight:800}
+    .employee-referral-filters button.active{background:#087c78;color:#fff}
+</style>
+<script>
+(() => {
+    const body=document.getElementById('employeeReferralRows'); if(!body)return;
+    const rows=[...body.querySelectorAll('tr[data-referral-id]')];
+    const fullName=document.getElementById('employeeReferralFullNameFilter');
+    const designation=document.getElementById('employeeReferralDesignationFilter');
+    const status=document.getElementById('employeeReferralStatusFilter');
+    const contact=document.getElementById('employeeReferralContactFilter');
+    const referrer=document.getElementById('employeeReferralReferrerFilter');
+    const up=document.getElementById('employeeReferralAsc'), down=document.getElementById('employeeReferralDesc');
+    let direction=-1, empty;
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="6" class="text-center text-muted py-4">No employee referrals match these filters.</td>';body.appendChild(empty);}
+    const includes=(value,query)=>(value||'').toLowerCase().includes(query.trim().toLowerCase());
+    const paint=()=>{
+        const visible=rows.filter(row =>
+            includes(row.dataset.referralFullName,fullName.value) &&
+            includes(row.dataset.referralDesignation,designation.value) &&
+            (!status.value || (row.dataset.referralStatus||'')===status.value) &&
+            includes(row.dataset.referralContact,contact.value) &&
+            includes(row.dataset.referralReferrer,referrer.value))
+            .sort((a,b)=>direction*(Number(a.dataset.referralId)-Number(b.dataset.referralId)));
+        visible.forEach(row=>{body.appendChild(row);row.hidden=false;});
+        rows.filter(row=>!visible.includes(row)).forEach(row=>row.hidden=true);
+        if(empty)empty.hidden=visible.length!==0;
+        up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1);
+    };
+    [fullName,designation,status,contact,referrer].forEach(input=>input.addEventListener(input.tagName==='SELECT'?'change':'input',paint));
+    up.onclick=()=>{direction=1;paint();}; down.onclick=()=>{direction=-1;paint();}; paint();
+})();
+</script>

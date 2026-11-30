@@ -25,6 +25,11 @@
     <div class="d-flex justify-content-between align-items-center mb-3 performance-page-header">
         <h4 class="mb-0">@Model.GoalName</h4>
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
+            {
+                ["AttachmentMasterType"] = "Goal",
+                ["AttachmentRecordId"] = Model.Id
+            })
             <a href="@Url.Action("Goal", "HR")" class="btn btn-outline-secondary btn-sm">Back</a>
             <button type="submit" class="btn btn-dark btn-sm">Save</button>
             <button type="button" class="btn btn-outline-danger btn-sm" onclick="confirmGoalDelete()">Delete</button>

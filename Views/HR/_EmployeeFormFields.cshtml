@@ -154,7 +154,7 @@
         background: #fdfefe;
         border: 1px solid #c9e1e9;
         border-radius: 7px;
-        overflow: hidden;
+        overflow: visible;
     }
 
     .employee-tabs {
@@ -244,6 +244,8 @@
         font-weight: 500;
     }
 
+    .employee-field { position: relative; }
+
     .employee-field input,
     .employee-field select,
     .employee-field textarea {
@@ -266,6 +268,20 @@
         color: #6b7280;
         margin-top: 6px;
     }
+
+    .employee-link-picker { position: relative; }
+    .employee-link-picker-menu {
+        display: none; position: absolute; z-index: 30; top: calc(100% + 3px); left: 0; right: 0;
+        max-height: 182px; overflow-y: auto; overflow-x: hidden; padding: 4px; background: #fff; border: 1px solid #b8d6df;
+        border-radius: 6px; box-shadow: 0 8px 22px rgba(23,72,108,.18);
+    }
+    .employee-link-picker-menu.show { display: block; }
+    .employee-link-picker-option, .employee-link-picker-create {
+        display: block; width: 100%; border: 0; padding: 8px 10px; background: transparent; color: #17486c;
+        text-align: left; text-decoration: none; font-size: 13px;
+    }
+    .employee-link-picker-option:hover, .employee-link-picker-create:hover { background: #eaf8f7; }
+    .employee-link-picker-create { border-top: 1px solid #d5e7eb; color: #008b83; font-weight: 600; }
 
     .employee-table {
         width: 100%;
@@ -384,6 +400,16 @@
                 </div>
 
                 <div class="employee-field">
+                    <label asp-for="MiddleName">Middle Name</label>
+                    <input asp-for="MiddleName" />
+                </div>
+
+                <div class="employee-field">
+                    <label asp-for="LastName">Last Name</label>
+                    <input asp-for="LastName" />
+                </div>
+
+                <div class="employee-field">
                     <label asp-for="DateOfBirth">Date of Birth *</label>
                     <input asp-for="DateOfBirth" id="DateOfBirth" type="date" />
                 </div>
@@ -404,11 +430,6 @@
                 </div>
 
                 <div class="employee-field">
-                    <label asp-for="MiddleName">Middle Name</label>
-                    <input asp-for="MiddleName" />
-                </div>
-
-                <div class="employee-field">
                     <label asp-for="Salutation">Salutation</label>
                     <select asp-for="Salutation">
                         <option value="">Select Salutation</option>
@@ -420,11 +441,6 @@
                             }
                         }
                     </select>
-                </div>
-
-                <div class="employee-field">
-                    <label asp-for="LastName">Last Name</label>
-                    <input asp-for="LastName" />
                 </div>
             </div>
         </div>
@@ -446,7 +462,7 @@
             <div class="employee-grid">
                 <div class="employee-field">
                     <label asp-for="Company">Company *</label>
-                    <select asp-for="Company" asp-items="companyOptions" required></select>
+                    <select asp-for="Company" asp-items="companyOptions" required data-link-picker data-create-url="/HR/CreateCompany" data-create-label="Create a new Company"></select>
                 </div>
 
                 @* <div class="employee-field">
@@ -464,7 +480,7 @@
                 </div> *@
                 <div class="employee-field">
                     <label asp-for="Designation">Designation</label>
-                    <select asp-for="Designation" asp-items="designationOptions"></select>
+                    <select asp-for="Designation" asp-items="designationOptions" data-link-picker data-create-url="/HR/CreateDesignation" data-create-label="Create a new Designation"></select>
                 </div>
 
                 @* <div class="employee-field">
@@ -482,17 +498,17 @@
                 </div> *@
                 <div class="employee-field">
                     <label asp-for="Branch">Branch</label>
-                    <select asp-for="Branch" asp-items="branchOptions"></select>
+                    <select asp-for="Branch" asp-items="branchOptions" data-link-picker data-create-url="/HR/Branches" data-create-label="Create a new Branch"></select>
                 </div>
 
                 <div class="employee-field">
                     <label asp-for="Department">Department</label>
-                    <select asp-for="Department" asp-items="departmentOptions"></select>
+                    <select asp-for="Department" asp-items="departmentOptions" data-link-picker data-create-url="/HR/CreateDepartment" data-create-label="Create a new Department"></select>
                 </div>
 
                 <div class="employee-field">
                     <label asp-for="ReportsTo">Reports to</label>
-                    <select asp-for="ReportsTo" asp-items="reportsToOptions"></select>
+                    <select asp-for="ReportsTo" asp-items="reportsToOptions" data-link-picker data-create-url="/HR/CreateEmployee" data-create-label="Create a new Employee"></select>
                 </div>
 
               @*   <div class="employee-field">
@@ -511,12 +527,12 @@
 
                 <div class="employee-field">
                     <label asp-for="Grade">Grade</label>
-                    <select asp-for="Grade" asp-items="gradeOptions"></select>
+                    <select asp-for="Grade" asp-items="gradeOptions" data-link-picker data-create-url="/HR/CreateEmployeeGrade" data-create-label="Create a new Employee Grade"></select>
                 </div>
 
                 <div class="employee-field">
                     <label asp-for="EmploymentType">Employment Type</label>
-                    <select asp-for="EmploymentType" asp-items="employmentTypeOptions"></select>
+                    <select asp-for="EmploymentType" asp-items="employmentTypeOptions" data-link-picker data-create-url="/HR/EmploymentType/Create" data-create-label="Create a new Employment Type"></select>
                 </div>
             </div>
         </div>
@@ -667,13 +683,13 @@
 
                 <div class="employee-field">
                     <label asp-for="HolidayList">Holiday List</label>
-                    <select asp-for="HolidayList" asp-items="holidayListOptions"></select>
+                    <select asp-for="HolidayList" asp-items="holidayListOptions" data-link-picker data-create-url="/HR/CreateHolidayList" data-create-label="Create a new Holiday List"></select>
                     <div class="employee-help">Applicable Holiday List</div>
                 </div>
 
                 <div class="employee-field">
                     <label asp-for="DefaultShift">Default Shift</label>
-                    <select asp-for="DefaultShift" asp-items="defaultShiftOptions"></select>
+                    <select asp-for="DefaultShift" asp-items="defaultShiftOptions" data-link-picker data-create-url="/HR/CreateShiftType" data-create-label="Create a new Shift Type"></select>
                 </div>
             </div>
         </div>
@@ -835,7 +851,7 @@
             <div class="employee-grid two">
                 <div class="employee-field">
                     <label asp-for="HealthInsuranceProvider">Health Insurance Provider</label>
-                    <select asp-for="HealthInsuranceProvider" asp-items="healthInsuranceProviderOptions"></select>
+                    <select asp-for="HealthInsuranceProvider" asp-items="healthInsuranceProviderOptions" data-link-picker data-create-url="/HR/EmployeeHealthInsurance/Create" data-create-label="Create a new Employee Health Insurance"></select>
                 </div>
 
                 <div class="employee-field">
@@ -1255,4 +1271,62 @@
         tbody.appendChild(tr);
         renumberRows('internalWorkBody');
     }
+</script>
+<script>
+    (function () {
+        document.querySelectorAll('select[data-link-picker]').forEach(function (select) {
+            const options = Array.from(select.options).map(function (option) {
+                return { value: option.value, text: option.text };
+            }).filter(function (option) { return option.value; });
+            const shell = document.createElement('div');
+            shell.className = 'employee-link-picker';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.autocomplete = 'off';
+            input.placeholder = select.options[0] ? select.options[0].text : 'Search';
+            input.value = select.selectedOptions[0] && select.selectedOptions[0].value ? select.selectedOptions[0].text : '';
+            const menu = document.createElement('div');
+            menu.className = 'employee-link-picker-menu';
+            shell.append(input, menu);
+            select.hidden = true;
+            select.parentNode.insertBefore(shell, select);
+
+            function draw() {
+                const query = input.value.trim().toLowerCase();
+                const matches = options.filter(function (option) {
+                    return option.text.toLowerCase().includes(query);
+                }).slice(0, 5);
+                menu.innerHTML = '';
+                matches.forEach(function (option) {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'employee-link-picker-option';
+                    item.textContent = option.text;
+                    item.onclick = function () {
+                        select.value = option.value;
+                        input.value = option.text;
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                        menu.classList.remove('show');
+                    };
+                    menu.appendChild(item);
+                });
+                const createUrl = select.dataset.createUrl;
+                if (createUrl) {
+                    const create = document.createElement('a');
+                    create.className = 'employee-link-picker-create';
+                    create.href = createUrl;
+                    create.textContent = '+ ' + select.dataset.createLabel;
+                    menu.appendChild(create);
+                }
+                if (!matches.length && !createUrl) {
+                    menu.textContent = 'No matching options found.';
+                }
+            }
+            input.addEventListener('focus', function () { draw(); menu.classList.add('show'); });
+            input.addEventListener('input', function () { draw(); menu.classList.add('show'); });
+            document.addEventListener('click', function (event) {
+                if (!shell.contains(event.target)) menu.classList.remove('show');
+            });
+        });
+    }());
 </script>

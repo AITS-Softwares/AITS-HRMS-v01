@@ -1,0 +1,35 @@
+@using Newtonsoft.Json.Linq
+@{
+    ViewBag.Title = "Salary Register";
+    var columns = ViewBag.ReportColumns as JArray ?? new JArray();
+    var rows = ViewBag.ReportRows as JArray ?? new JArray();
+    var companies = ViewBag.Companies as List<string> ?? new List<string>();
+    var currencies = ViewBag.Currencies as List<string> ?? new List<string>();
+    string Label(JToken column) => column.Type == JTokenType.String ? column.ToString() : (column["label"]?.ToString() ?? column["fieldname"]?.ToString() ?? "Value");
+    string Field(JToken column) => column.Type == JTokenType.String ? column.ToString().Split(':')[0].Trim().ToLowerInvariant().Replace(" ", "_") : (column["fieldname"]?.ToString() ?? "");
+}
+
+<div class="salary-report">
+    <header class="salary-report-head"><div><div class="salary-report-eyebrow">Payroll / Reports</div><h2>Salary Register</h2><p>Review payroll results, salary slips, and employee earnings.</p></div><a class="salary-report-back" href="@Url.Action("Payroll", "HR")">Back to Payroll</a></header>
+    @if (TempData["ErpNextError"] != null) { <div class="alert alert-warning">@TempData["ErpNextError"]</div> }
+    <form class="salary-report-filters" method="get">
+        <input type="date" name="fromDate" value="@ViewBag.FromDate" aria-label="From date" />
+        <input type="date" name="toDate" value="@ViewBag.ToDate" aria-label="To date" />
+        <select name="currency"><option value="">Currency</option>@foreach (var item in currencies) { <option value="@item" selected="@(item == (string)ViewBag.Currency)">@item</option> }</select>
+        <select name="company"><option value="">Company</option>@foreach (var item in companies) { <option value="@item" selected="@(item == (string)ViewBag.Company)">@item</option> }</select>
+        <input name="employee" value="@ViewBag.Employee" placeholder="Employee" />
+        <select name="status"><option value="">All statuses</option><option value="Submitted" selected="@("Submitted" == (string)ViewBag.Status)">Submitted</option><option value="Draft" selected="@("Draft" == (string)ViewBag.Status)">Draft</option><option value="Cancelled" selected="@("Cancelled" == (string)ViewBag.Status)">Cancelled</option></select>
+        <input name="department" value="@ViewBag.Department" placeholder="Department" />
+        <input name="designation" value="@ViewBag.Designation" placeholder="Designation" />
+        <input name="branch" value="@ViewBag.Branch" placeholder="Branch" />
+        <button type="submit">Run report</button>
+    </form>
+    <section class="salary-report-table"><div class="salary-report-table-head"><strong>Salary Register</strong><span>@rows.Count row(s)</span></div>
+        @if (columns.Any() && rows.Any()) { <div class="table-responsive"><table><thead><tr>@foreach (var column in columns) { <th>@Label(column)</th> }</tr></thead><tbody>@foreach (var row in rows) { <tr>@foreach (var column in columns) { var field = Field(column); <td>@(row is JObject data ? data[field]?.ToString() ?? "" : row.ToString())</td> }</tr> }</tbody></table></div> }
+        else { <div class="salary-report-empty">No salary register records found for the selected filters.</div> }
+    </section>
+</div>
+
+<style>
+    .salary-report{max-width:1480px;margin:8px auto 40px;padding:26px;border:1px solid #c7daea;border-radius:8px;background:#edf5fb;color:#17486c;box-shadow:0 16px 34px rgba(19,55,91,.1)}.salary-report-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:23px 26px;margin-bottom:18px;border-radius:8px;background:linear-gradient(110deg,#17486c,#008d88);color:#fff}.salary-report-eyebrow{color:#a7e7e2;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}.salary-report-head h2{margin:4px 0;font-size:29px;font-weight:780}.salary-report-head p{margin:0;color:#dcf8f6}.salary-report-back{padding:9px 14px;border:1px solid #fff;border-radius:6px;background:#fff;color:#075d66;font-weight:700;text-decoration:none;white-space:nowrap}.salary-report-filters{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px;padding:17px;margin-bottom:18px;border:1px solid #c8ddec;border-radius:8px;background:#fff}.salary-report-filters input,.salary-report-filters select{width:100%;min-width:0;padding:9px 10px;border:1px solid #b9dce1;border-radius:6px;color:#17486c}.salary-report-filters button{border:0;border-radius:6px;background:#008d88;color:#fff;font-weight:750}.salary-report-table{overflow:hidden;border:1px solid #c8ddec;border-radius:8px;background:#fff;box-shadow:0 8px 20px rgba(16,49,82,.07)}.salary-report-table-head{display:flex;justify-content:space-between;padding:14px 17px;background:#f1fbfd}.salary-report-table-head span{color:#587788;font-size:13px}.salary-report table{width:100%;min-width:860px;border-collapse:collapse}.salary-report th{padding:13px 15px;background:#1d4b7d;color:#fff;font-size:12px;text-align:left;text-transform:uppercase}.salary-report td{padding:13px 15px;border-bottom:1px solid #e1ebf4;color:#31516f}.salary-report tr:nth-child(even){background:#f6fbfc}.salary-report-empty{padding:70px 20px;color:#587788;text-align:center}@@media(max-width:900px){.salary-report-head{align-items:flex-start;flex-direction:column}.salary-report-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>

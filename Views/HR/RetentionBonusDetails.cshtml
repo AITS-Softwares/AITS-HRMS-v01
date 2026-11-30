@@ -25,7 +25,7 @@
 @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
 @if (doc != null) {
 <form method="post" action="@saveAction" id="bonusForm">@Html.AntiForgeryToken()
-<header class="h"><h1>@id</h1><div class="actions"><a asp-action="RetentionBonus">Back to Retention Bonus</a>
+<header class="h"><h1>@id</h1><div class="actions">@if (!string.IsNullOrWhiteSpace(id)) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Retention Bonus", ["AttachmentRecordId"] = id }) }<a asp-action="RetentionBonus">Back to Retention Bonus</a>
 @if (draft && ready) { <button class="action" id="submitBonus" type="submit" formaction="@submitAction" onclick="return confirm('Submit this bonus? It will become read-only.');">Submit</button> }
 else if (draft) { <button class="action" type="submit">Save</button> }
 else if (status == 1) { <button class="action cancel" type="submit" formnovalidate formaction="@cancelAction" onclick="return confirm('Check this bonus for cancellation?');">Cancel</button> }
