@@ -1,0 +1,32 @@
+@model Erp_Aits.Models.ATSResumeAnalysisReport
+@{
+    ViewBag.Title = "ATS Resume Analysis Report";
+}
+<link rel="stylesheet" href="~/css/ats-workspace.css" asp-append-version="true" />
+<main class="ats-workspace">
+    <header class="ats-header"><div class="ats-header__identity"><span class="ats-logo"><img src="~/images/ats-logo.svg" asp-append-version="true" alt="" width="52" height="52" /></span><div><small>Applicant Tracking System</small><h1>Resume Analysis Report</h1><p>Review resume analysis results from ERPNext.</p></div></div><a asp-controller="HR" asp-action="SmartATS" class="ats-primary">Back to ATS</a></header>
+    <p class="ats-report-note">Source: ERPNext ATS Resume Analysis Report. Scores and results are shown as returned by the report.</p>
+    <form method="get" asp-controller="HR" asp-action="ATSResumeAnalysisReport" class="ats-report-filters">
+        <label>Applied job<input name="job" value="@Model.Job" placeholder="Search applied job" /></label>
+        <label>Candidate status<input name="status" value="@Model.Status" list="ats-report-statuses" placeholder="All statuses" /><datalist id="ats-report-statuses">@foreach (var status in Model.Statuses) { <option value="@status"></option> }</datalist></label>
+        <label>Minimum ATS score<input type="number" min="0" max="100" step="any" name="minScore" value="@Model.MinScore" placeholder="Any score" /></label>
+        <div class="ats-report-filter-actions"><button type="submit">Search / Refresh</button><a asp-controller="HR" asp-action="ATSResumeAnalysisReport">Clear filters</a></div>
+    </form>
+    @if (Model.Error != null)
+    {
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
+    }
+    else if (Model.Loaded)
+    {
+        <p class="ats-count-source" role="status">@Model.Rows.Count report rows</p>
+        <div class="ats-report-table-wrap" tabindex="0" role="region" aria-label="ERPNext resume analysis results. Scroll horizontally to view all columns.">
+            <table class="ats-report-table"><thead><tr>@foreach (var column in Model.Columns) { <th scope="col">@column.Label</th> }</tr></thead><tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>@foreach (var cell in row) { <td>@cell</td> }</tr>
+                }
+                @if (Model.Rows.Count == 0) { <tr><td colspan="@Math.Max(1, Model.Columns.Count)" class="ats-report-empty">Nothing to show. ERPNext returned no results for the selected filters.</td></tr> }
+            </tbody></table>
+        </div>
+    }
+</main>

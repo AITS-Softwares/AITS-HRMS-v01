@@ -1,1 +1,36 @@
 .vs/
+# Build outputs
+[Bb]in/
+[Oo]bj/
+/artifacts/
+/.build-*/
+/.codex-*-check/
+/.codex/
+
+# Visual Studio local files
+.vs/
+/.vs.reset-backup-*/
+*.user
+*.suo
+*.sln.docstates
+
+# Runtime data, encryption keys, and uploaded files
+/App_Data/
+/wwwroot/uploads/
+
+# Logs and test results
+*.log
+TestResults/
+coverage/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+appsettings.Local.json
+appsettings.*.Local.json
+*.pubxml.user
+
+# OS files
+Thumbs.db
+.DS_Store

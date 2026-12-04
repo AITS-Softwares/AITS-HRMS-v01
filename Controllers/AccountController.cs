@@ -339,6 +339,9 @@ namespace Erp_Aits.Controllers
 
                                 if (VerifyPassword(model.Password, storedHash))
                                 {
+                                    HttpContext.Session.Clear();
+                                    if (companyId.HasValue)
+                                        new Erp_Aits.Services.EmployeeAppAccessStore(_configuration).SetEmployeeSession(HttpContext, userId, companyId.Value);
                                     // Set session for User
                                     HttpContext.Session.SetString("UserId", userId.ToString());
                                     HttpContext.Session.SetString("UserName", name);

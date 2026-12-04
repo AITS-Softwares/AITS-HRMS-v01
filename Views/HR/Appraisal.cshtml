@@ -1,4 +1,4 @@
-﻿@* @model List<Erp_Aits.Models.Appraisal>
+@* @model List<Erp_Aits.Models.Appraisal>
 @{
     ViewBag.Title = "Appraisal";
 }
@@ -35,8 +35,8 @@
     <tbody id="appraisalRows">
         @foreach (var a in Model)
         {
-            <tr data-appraisal-id="@a.Id" data-appraisal-employee="@a.Employee" data-appraisal-employee-name="@a.EmployeeName" data-appraisal-cycle="@a.AppraisalCycle" style="cursor:pointer" onclick="window.location='@Url.Action("AppraisalDetails", "HR", new { id = a.Id })'">
-                <td>@a.Id</td>
+            <tr data-appraisal-id="@a.ErpNextId" data-appraisal-employee="@a.Employee" data-appraisal-employee-name="@a.EmployeeName" data-appraisal-cycle="@a.AppraisalCycle" style="cursor:pointer" onclick="window.location='@Url.Action("AppraisalDetails", "HR", new { id = a.ErpNextId })'">
+                <td>@a.ErpNextId</td>
                 <td>@a.Employee</td>
                 <td>@a.EmployeeName</td>
                 <td>@a.AppraisalCycle</td>
@@ -65,10 +65,16 @@
     ViewBag.Title = "Appraisal";
 }
 
+
+
+@if (TempData["Success"] != null) { <div class="alert alert-success" role="alert">@TempData["Success"]</div> }
+@if (TempData["ErpNextError"] != null) { <div class="alert alert-danger" role="alert">@TempData["ErpNextError"]</div> }
+
 <div class="d-flex justify-content-between align-items-center mb-3 performance-ui performance-page-header">
     <h4 class="mb-0">Appraisal</h4>
-    <div>
+    <div class="d-flex align-items-center gap-2">
         <a href="@Url.Action("CreateAppraisal", "HR")" class="btn btn-dark btn-sm">+ Add Appraisal</a>
+        @await Html.PartialAsync("_PerformanceDataSource")
     </div>
 </div>
 
@@ -85,6 +91,14 @@
     <div class="col-auto">
         <input id="appraisalCycleFilter" type="text" name="appraisalCycle" class="form-control form-control-sm" placeholder="Appraisal Cycle" value="@ViewBag.AppraisalCycleFilter" autocomplete="off" />
     </div>
+    <div class="col-auto">
+        <select id="appraisalStatusFilter" class="form-select form-select-sm" aria-label="Appraisal status">
+            <option value="">All statuses</option>
+            <option value="Draft">Draft</option>
+            <option value="Submitted">Submitted</option>
+            <option value="Cancelled">Cancelled</option>
+        </select>
+    </div>
 </div>
 
 <table class="table table-hover align-middle performance-ui performance-data-table">
@@ -94,16 +108,20 @@
             <th>Employee</th>
             <th>Employee Name</th>
             <th>Appraisal Cycle</th>
+            <th>Status</th>
         </tr>
     </thead>
     <tbody id="appraisalRows">
         @foreach (var a in Model)
         {
-            <tr data-appraisal-id="@a.Id" data-appraisal-employee="@a.Employee" data-appraisal-employee-name="@a.EmployeeName" data-appraisal-cycle="@a.AppraisalCycle" style="cursor:pointer" onclick="window.location='@Url.Action("AppraisalDetails", "HR", new { id = a.Id })'">
-                <td>@a.Id</td>
+            var status = a.DocStatus switch { 0 => "Draft", 1 => "Submitted", 2 => "Cancelled", _ => "Unknown" };
+            var statusStyle = a.DocStatus switch { 0 => "bg-secondary-subtle text-secondary", 1 => "bg-success-subtle text-success", 2 => "bg-danger-subtle text-danger", _ => "bg-light text-muted" };
+            <tr data-appraisal-status="@status" data-appraisal-id="@a.ErpNextId" data-appraisal-employee="@a.Employee" data-appraisal-employee-name="@a.EmployeeName" data-appraisal-cycle="@a.AppraisalCycle" style="cursor:pointer" onclick="window.location='@Url.Action("AppraisalDetails", "HR", new { id = a.ErpNextId })'">
+                <td>@a.ErpNextId</td>
                 <td>@a.Employee</td>
                 <td>@a.EmployeeName</td>
                 <td>@a.AppraisalCycle</td>
+                <td><span class="badge rounded-pill @statusStyle">@status</span></td>
             </tr>
         }
     </tbody>
@@ -119,11 +137,11 @@
 (() => {
     const body=document.getElementById('appraisalRows');if(!body)return;
     const rows=[...body.querySelectorAll('tr[data-appraisal-id]')];
-    const id=document.getElementById('appraisalIdFilter'),employee=document.getElementById('appraisalEmployeeFilter'),employeeName=document.getElementById('appraisalEmployeeNameFilter'),cycle=document.getElementById('appraisalCycleFilter');
+    const id=document.getElementById('appraisalIdFilter'),employee=document.getElementById('appraisalEmployeeFilter'),employeeName=document.getElementById('appraisalEmployeeNameFilter'),cycle=document.getElementById('appraisalCycleFilter'),status=document.getElementById('appraisalStatusFilter');
     let empty;
-    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="4" class="text-center text-muted py-4">No appraisals match this search.</td>';body.appendChild(empty);}
+    if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="5" class="text-center text-muted py-4">No appraisals match this search.</td>';body.appendChild(empty);}
     const includes=(value,query)=>(value||'').toLowerCase().includes(query.trim().toLowerCase());
-    const paint=()=>{const visible=rows.filter(row=>includes(row.dataset.appraisalId,id.value)&&includes(row.dataset.appraisalEmployee,employee.value)&&includes(row.dataset.appraisalEmployeeName,employeeName.value)&&includes(row.dataset.appraisalCycle,cycle.value));rows.forEach(row=>row.hidden=!visible.includes(row));if(empty)empty.hidden=visible.length!==0;};
-    [id,employee,employeeName,cycle].forEach(input=>input.addEventListener('input',paint));paint();
+    const paint=()=>{const visible=rows.filter(row=>includes(row.dataset.appraisalId,id.value)&&includes(row.dataset.appraisalEmployee,employee.value)&&includes(row.dataset.appraisalEmployeeName,employeeName.value)&&includes(row.dataset.appraisalCycle,cycle.value)&&(!status.value||row.dataset.appraisalStatus===status.value));rows.forEach(row=>row.hidden=!visible.includes(row));if(empty)empty.hidden=visible.length!==0;};
+    [id,employee,employeeName,cycle].forEach(input=>input.addEventListener('input',paint));status.addEventListener('change',paint);paint();
 })();
 </script>

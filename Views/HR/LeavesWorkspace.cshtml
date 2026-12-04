@@ -1,5 +1,7 @@
-﻿@{
+@{
     ViewBag.Title = "Leaves";
+    int? openApplications = ViewBag.OpenLeaveApplicationCount;
+    int? allocations = ViewBag.LeaveAllocationCount;
 }
 <style>
     .leave-workspace { --ink: #19354c; --teal: #087f7b; --sky: #eaf5fb; color: var(--ink); max-width: 1440px; margin: 0 auto; padding: 8px 0 32px; }
@@ -28,16 +30,21 @@
 <main class="leave-workspace">
 <section class="leave-banner"><div><p class="leave-banner__eyebrow">HRMS / Leave management</p><h4>Leaves</h4></div><div class="leave-banner__summary">Manage leave setup, allocations, and requests</div></section>
 
+@if (!openApplications.HasValue || !allocations.HasValue)
+{
+    <div class="alert alert-warning mt-3" role="alert">Some leave counts could not be loaded from ERPNext. Check the connection and read permissions, then refresh.</div>
+}
+
 <section class="leave-section">
 <h5 class="leave-section__title">Your Shortcuts</h5>
 <div class="leave-shortcuts">
-    <a href="@Url.Action("CreateLeave", "HR")" class="leave-shortcut">
+    <a href="@Url.Action("LeaveApplications", "HR")" class="leave-shortcut">
         <span>Leave Application</span>
-        <span class="leave-shortcut__badge">@ViewBag.OpenLeaveApplicationCount Open</span>
+        <span class="leave-shortcut__badge">@(openApplications.HasValue ? openApplications.Value.ToString("N0") + " Open" : "Unavailable")</span>
     </a>
     <a href="@Url.Action("LeaveAllocation", "HR")" class="leave-shortcut">
         <span>Leave Allocation</span>
-        <span class="leave-shortcut__badge">0</span>
+        <span class="leave-shortcut__badge">@(allocations?.ToString("N0") ?? "Unavailable")</span>
     </a>
 </div>
 </section>
@@ -67,8 +74,8 @@
     <article class="leave-panel leave-panel--application">
         <h6 class="leave-panel__title">Application</h6>
         <ul class="leave-panel__links">
-            <li><a href="@Url.Action("CreateLeave", "HR")">Leave Application</a></li>
-            @* <a href="@Url.Action("CreateLeave", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2"> *@
+            <li><a href="@Url.Action("LeaveApplications", "HR")">Leave Application</a></li>
+            @* <a href="@Url.Action("LeaveApplications", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2"> *@
             @* <li><a href="@Url.Action("CreateCompensatoryLeaveRequest", "HR")">Compensatory Leave Request</a></li> *@
             <li><a href="/HR/CompensatoryLeaveRequest">Compensatory Leave Request</a></li>
         </ul>

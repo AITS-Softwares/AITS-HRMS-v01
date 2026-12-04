@@ -1,4 +1,4 @@
-﻿@* @model List<Erp_Aits.Models.Goal>
+@* @model List<Erp_Aits.Models.Goal>
 @{
     ViewBag.Title = "Goal";
 }
@@ -52,8 +52,8 @@
     <tbody>
         @foreach (var g in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("GoalDetails", "HR", new { id = g.Id })'">
-                <td>@g.Id</td>
+            <tr style="cursor:pointer" onclick="window.location='@Url.Action("GoalDetails", "HR", new { id = g.ErpNextId })'">
+                <td>@g.ErpNextId</td>
                 <td>@g.GoalName</td>
                 <td>@g.Status</td>
                 <td>@g.Employee</td>
@@ -86,6 +86,8 @@
     ViewBag.Title = "Goal";
 }
 
+
+
 @if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -105,6 +107,7 @@
     <h4 class="mb-0">Goal</h4>
     <div class="d-flex gap-2">
         <a href="@Url.Action("CreateGoal", "HR")" class="btn btn-dark btn-sm">+ Add Goal</a>
+        @await Html.PartialAsync("_PerformanceDataSource")
     </div>
 </div>
 
@@ -143,8 +146,8 @@
     <tbody id="goalRows">
         @foreach (var g in Model)
         {
-            <tr data-goal-id="@g.Id" data-goal-name="@g.GoalName" data-goal-status="@g.Status" data-goal-employee="@g.Employee" style="cursor:pointer" onclick="window.location='@Url.Action("GoalDetails", "HR", new { id = g.Id })'">
-                <td><strong>@g.Id</strong></td>
+            <tr data-goal-id="@g.ErpNextId" data-goal-name="@g.GoalName" data-goal-status="@g.Status" data-goal-employee="@g.Employee" style="cursor:pointer" onclick="window.location='@Url.Action("GoalDetails", "HR", new { id = g.ErpNextId })'">
+                <td><strong>@g.ErpNextId</strong></td>
                 <td>
                     @if (!string.IsNullOrEmpty(g.ErpNextId))
                     {

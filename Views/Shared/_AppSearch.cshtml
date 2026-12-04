@@ -1,0 +1,15 @@
+﻿<div class="sidebar-app-search" role="search" aria-label="App search">
+    <div class="app-search" data-app-search data-source="@Url.Action("Pages", "Search")">
+        <div class="app-search-input-wrap">
+            <label for="appSearchInput" class="app-search-icon" aria-label="Search the app"><i class="fas fa-search" aria-hidden="true"></i></label>
+            <input id="appSearchInput" type="search" placeholder="Search app…"
+                   autocomplete="off" role="combobox" aria-label="Search the app"
+                   aria-autocomplete="list" aria-expanded="false" aria-controls="appSearchResults" />
+            <kbd>Ctrl + G</kbd>
+        </div>
+        <div class="app-search-panel" hidden>
+            <div class="app-search-status" role="status" aria-live="polite">Type to find a page or module.</div>
+            <ul id="appSearchResults" role="listbox" aria-label="Search results"></ul>
+        </div>
+    </div>
+</div>

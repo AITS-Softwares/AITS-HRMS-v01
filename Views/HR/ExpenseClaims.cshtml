@@ -1,4 +1,4 @@
-﻿@model List<Erp_Aits.Models.ExpenseClaim>
+@model List<Erp_Aits.Models.ExpenseClaim>
 
 @{
     ViewBag.Title = "Expense Claim";
@@ -41,6 +41,20 @@
         <input id="claimEmployeeNameFilter" class="form-control form-control-sm" placeholder="Search employee name" autocomplete="off" />
         <input id="claimCompanyFilter" class="form-control form-control-sm" placeholder="Search company" autocomplete="off" />
         <input id="claimPostingDateFilter" type="date" class="form-control form-control-sm" />
+        <select id="claimApprovalStatusFilter" class="form-select form-select-sm" aria-label="Filter by approval status">
+            <option value="">All approval statuses</option>
+            @foreach (var status in new[] { "Draft", "Open", "Pending", "Approved", "Rejected", "Cancelled" }.Concat((Model ?? new()).Select(claim => string.IsNullOrWhiteSpace(claim.ApprovalStatus) ? "Draft" : claim.ApprovalStatus)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
+        <select id="claimStatusFilter" class="form-select form-select-sm" aria-label="Filter by expense status">
+            <option value="">All statuses</option>
+            @foreach (var status in new[] { "Draft", "Submitted", "Paid", "Unpaid", "Cancelled" }.Concat((Model ?? new()).Select(claim => string.IsNullOrWhiteSpace(claim.Status) ? "Draft" : claim.Status)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                <option value="@status">@status</option>
+            }
+        </select>
         <button id="expenseClaimSortAscending" class="ec-sort-button" type="button" title="Sort by ID ascending" aria-label="Sort by ID ascending">↑</button>
         <button id="expenseClaimSortDescending" class="ec-sort-button active" type="button" title="Sort by ID descending" aria-label="Sort by ID descending">↓</button>
     </div>
@@ -77,6 +91,8 @@
                                 data-claim-employee="@ec.Employee"
                                 data-claim-employee-name="@ec.EmployeeName"
                                 data-claim-company="@ec.Company"
+                                data-claim-approval-status="@(string.IsNullOrWhiteSpace(ec.ApprovalStatus) ? "Draft" : ec.ApprovalStatus)"
+                                data-claim-status="@(string.IsNullOrWhiteSpace(ec.Status) ? "Draft" : ec.Status)"
                                 data-claim-posting-date="@ec.PostingDate?.ToString("yyyy-MM-dd")">
                                 <td>
                                     <a href="@Url.Action("ExpenseClaimDetails", "HR", new { id = ec.Id })"
@@ -242,7 +258,7 @@
         border-radius: 6px;
         min-height: 38px;
     }
-    .ec-filter-bar .form-control { width: 190px; }
+    .ec-filter-bar .form-control,.ec-filter-bar .form-select { width: 190px; }
     .ec-filter-bar input[type="date"] { width: 170px; }
 
     .ec-btn-create, .ec-btn-sync {
@@ -317,6 +333,8 @@
         const company = (companyInput?.value || '').toLowerCase().trim();
         const postingDate = postingDateInput?.value || '';
 
+        const approvalStatus = document.getElementById('claimApprovalStatusFilter').value.trim().toLowerCase();
+        const status = document.getElementById('claimStatusFilter').value.trim().toLowerCase();
         let visibleCount = 0;
 
         rows.forEach(row => {
@@ -325,7 +343,9 @@
             const matchesEmployeeName = !employeeName || (row.dataset.claimEmployeeName || '').toLowerCase().includes(employeeName);
             const matchesCompany = !company || (row.dataset.claimCompany || '').toLowerCase().includes(company);
             const matchesPostingDate = !postingDate || row.dataset.claimPostingDate === postingDate;
-            const show = matchesId && matchesEmployee && matchesEmployeeName && matchesCompany && matchesPostingDate;
+            const matchesApprovalStatus = !approvalStatus || (row.dataset.claimApprovalStatus || '').trim().toLowerCase() === approvalStatus;
+            const matchesStatus = !status || (row.dataset.claimStatus || '').trim().toLowerCase() === status;
+            const show = matchesId && matchesEmployee && matchesEmployeeName && matchesCompany && matchesPostingDate && matchesApprovalStatus && matchesStatus;
 
             row.classList.toggle('d-none', !show);
 
@@ -355,5 +375,7 @@
     });
     [document.getElementById('claimIdFilter'), document.getElementById('claimEmployeeFilter'), document.getElementById('claimEmployeeNameFilter'), document.getElementById('claimCompanyFilter')].forEach(input => input.addEventListener('input', filterExpenseClaims));
     document.getElementById('claimPostingDateFilter').addEventListener('change', filterExpenseClaims);
+    document.getElementById('claimApprovalStatusFilter').addEventListener('change', filterExpenseClaims);
+    document.getElementById('claimStatusFilter').addEventListener('change', filterExpenseClaims);
     filterExpenseClaims();
 </script>

@@ -20,8 +20,16 @@ namespace Erp_Aits.Controllers
             _logger = logger;
         }
 
+        [HttpGet("/Dashboard", Name = "Dashboard")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public IActionResult Index()
         {
+            if (HttpContext.Session.GetString("UserId") == null &&
+                HttpContext.Session.GetString("CompanyId") == null)
+            {
+                return RedirectToAction("Login", "Account");
+            }
+
             ViewData["Title"] = "HRMS Dashboard";
             ViewData["Module"] = "HRMS Overview";
             ViewData["Icon"] = "chart-line";
@@ -53,6 +61,13 @@ namespace Erp_Aits.Controllers
                 });
             }
         }
+
+        [HttpGet("/")]
+        public IActionResult Start() => RedirectToAction("Login", "Account");
+
+        [HttpGet("/Home")]
+        [HttpGet("/Home/Index")]
+        public IActionResult LegacyDashboard() => RedirectToRoute("Dashboard");
 
         private HrmDashboardViewModel BuildDashboard()
         {

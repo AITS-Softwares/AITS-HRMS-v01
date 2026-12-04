@@ -1,0 +1,165 @@
+@model Erp_Aits.Models.EmployeeCheckin
+@{
+    ViewBag.Title = "New Employee Checkin";
+}
+
+<link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<span class="leave-ui operations-ui" aria-hidden="true"></span>
+
+<main class="workforce-ui employee-self-checkin">
+    @if (TempData["ErpNextError"] != null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["ErpNextError"]</div>
+    }
+    <form id="selfCheckinForm" method="post" action="@Url.Action("EmployeeCheckinPunch", "HR")">
+        @Html.AntiForgeryToken()
+        <input id="locationAccuracy" name="accuracy" type="hidden" />
+        <header class="self-checkin-header">
+            <div class="self-checkin-header-title">
+                <a class="self-checkin-back" href="@Url.Action("EmployeeCheckin", "HR")" title="Back to Employee Checkin">←</a>
+                <div><div class="self-checkin-breadcrumb">Employee Checkin</div><h4>New Employee Checkin</h4></div>
+            </div>
+            <button id="selfCheckinSave" class="btn self-checkin-save" type="submit" disabled>Save Check @Model.LogType</button>
+        </header>
+
+        <section class="self-checkin-section">
+            <div class="self-checkin-fields">
+                <div class="self-checkin-field"><label>Employee <span>*</span></label><input class="form-control" value="@Model.Employee" readonly /><small>@Model.EmployeeName</small></div>
+                <div class="self-checkin-field"><label>Time <span>*</span></label><input class="form-control" value="@(Model.Time?.ToString("dd-MM-yyyy HH:mm:ss"))" readonly /><small>Asia/Kolkata</small></div>
+                <div class="self-checkin-field"><label>Log Type</label><div class="self-checkin-logtype @(Model.LogType == "IN" ? "is-in" : "is-out")">● @Model.LogType</div></div>
+                <div class="self-checkin-field"><label for="deviceId">Location / Device ID</label><input id="deviceId" name="deviceId" class="form-control" value="@Model.LocationDeviceId" /></div>
+                <label class="self-checkin-skip"><input id="skipAutoAttendance" name="skipAutoAttendance" type="checkbox" value="true" /> <span>Skip Auto Attendance</span></label>
+            </div>
+        </section>
+
+        <section class="self-checkin-section self-checkin-location-section">
+            <h5>Location</h5>
+            <div class="self-checkin-coordinates">
+                <label for="latitude">Latitude <span>*</span><input id="latitude" name="latitude" type="number" step="any" min="-90" max="90" required readonly placeholder="Fetch your location" /></label>
+                <label for="longitude">Longitude <span>*</span><input id="longitude" name="longitude" type="number" step="any" min="-180" max="180" required readonly placeholder="Fetch your location" /></label>
+            </div>
+            <div class="self-checkin-map-toolbar"><button id="fetchGeolocation" type="button" class="btn">⌖ Fetch Geolocation</button><span id="geolocationStatus" role="status" aria-live="polite">Fetch the device location. The pin is locked to the GPS coordinates.</span></div>
+            <label class="self-checkin-map-label" for="selfCheckinMap">Geolocation</label>
+            <div id="selfCheckinMap" class="self-checkin-map" aria-label="Check-in location map"></div>
+            <small class="self-checkin-map-hint">The shaded circle shows the device's reported accuracy. For a better fix, enable device location and move outdoors, then fetch again.</small>
+        </section>
+
+        <div id="selfCheckinResult" class="self-checkin-result" role="status" aria-live="polite"></div>
+    </form>
+</main>
+
+<style>
+    .top-navbar{display:none}.main-content{padding-top:20px}.employee-self-checkin{max-width:1080px;margin:8px auto 40px;padding:26px;border:1px solid #c7daea;border-radius:8px;background:#edf5fb;box-shadow:0 16px 34px rgba(19,55,91,.10)}
+    .self-checkin-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:-26px -26px 22px;padding:18px 24px;background:linear-gradient(110deg,#17486c,#008d88);border-radius:8px 8px 0 0;color:#fff}.self-checkin-header-title{display:flex;align-items:center;gap:13px}.self-checkin-header h4{margin:0;color:#fff;font-size:23px;font-weight:760}.self-checkin-breadcrumb{margin-bottom:3px;color:#c3e8e7;font-size:12px}.self-checkin-back{display:grid;place-items:center;width:38px;height:38px;border:1px solid rgba(255,255,255,.55);border-radius:7px;color:#fff;text-decoration:none;font-size:23px}.self-checkin-back:hover{background:#fff;color:#17486c}.self-checkin-save{padding:10px 18px;border:0;border-radius:6px;background:#fff;color:#075d66;font-weight:750}.self-checkin-save:hover{background:#e7f5f4;color:#075d66}.self-checkin-save:disabled{opacity:.6}
+    .self-checkin-section{margin-bottom:18px;padding:20px;border:1px solid #c8ddec;border-radius:8px;background:#fff;box-shadow:0 8px 20px rgba(16,49,82,.06)}.self-checkin-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}.self-checkin-field label,.self-checkin-coordinates label{display:block;margin-bottom:6px;color:#315879;font-size:13px;font-weight:700}.self-checkin-field label span,.self-checkin-coordinates label span{color:#d44}.self-checkin-field .form-control,.self-checkin-coordinates input{height:42px;border-color:#b9cee2;border-radius:6px;color:#17486c}.self-checkin-field small{display:block;margin-top:4px;color:#6c8797}.self-checkin-logtype{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border-radius:18px;font-weight:750}.self-checkin-logtype.is-in{background:#e0f5e9;color:#18804b}.self-checkin-logtype.is-out{background:#fff0e3;color:#b46116}.self-checkin-skip{display:flex;align-items:center;gap:8px;color:#315879;font-size:13px}.self-checkin-skip input{width:17px;height:17px;accent-color:#078f83}
+    .self-checkin-location-section h5{margin:0 0 16px;color:#173f6b;font-size:18px;font-weight:750}.self-checkin-coordinates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.self-checkin-coordinates input{display:block;width:100%;margin-top:6px;padding:8px 11px}.self-checkin-map-toolbar{display:flex;align-items:center;gap:12px;margin:16px 0 12px}.self-checkin-map-toolbar .btn{border:1px solid #b9dce1;color:#087c78;font-weight:700}.self-checkin-map-toolbar .btn:hover{background:#087c78;color:#fff}.self-checkin-map-toolbar #geolocationStatus{color:#587788;font-size:13px}.self-checkin-map-toolbar #geolocationStatus.error{color:#b42318}.self-checkin-map-toolbar #geolocationStatus.success{color:#087c78}.self-checkin-map-label{display:block;margin-bottom:7px;color:#315879;font-size:13px;font-weight:700}.self-checkin-map{height:360px;width:100%;border:1px solid #c8ddec;border-radius:7px;overflow:hidden;background:#e7f0f5;z-index:1}.self-checkin-map-hint{display:block;margin-top:8px;color:#587788}.self-checkin-result{margin-top:12px;color:#315879}.self-checkin-result.error{color:#b42318}.self-checkin-result.success{color:#087c78}
+    @@media(max-width:700px){.employee-self-checkin{margin:6px 10px 24px;padding:16px}.self-checkin-header{align-items:flex-start;margin:-16px -16px 16px;padding:15px 16px}.self-checkin-header h4{font-size:19px}.self-checkin-fields,.self-checkin-coordinates{grid-template-columns:minmax(0,1fr)}.self-checkin-section{padding:15px}.self-checkin-map{height:300px}.self-checkin-map-toolbar{align-items:flex-start;flex-direction:column}}
+</style>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+    (() => {
+        const form = document.getElementById('selfCheckinForm');
+        const latInput = document.getElementById('latitude');
+        const lngInput = document.getElementById('longitude');
+        const fetchButton = document.getElementById('fetchGeolocation');
+        const status = document.getElementById('geolocationStatus');
+        const saveButton = document.getElementById('selfCheckinSave');
+        const result = document.getElementById('selfCheckinResult');
+        const map = L.map('selfCheckinMap', { scrollWheelZoom: true }).setView([20.5937, 78.9629], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+        let marker = null;
+        let accuracyCircle = null;
+        let currentAccuracy = null;
+        const requiredAccuracy = 5;
+        const drawLocation = (latitude, longitude, accuracy = 0) => {
+            const point = [Number(latitude), Number(longitude)];
+            if (!marker) marker = L.marker(point).addTo(map);
+            else marker.setLatLng(point);
+            if (accuracyCircle) accuracyCircle.setLatLng(point).setRadius(Math.max(Number(accuracy) || 0, 5));
+            else accuracyCircle = L.circle(point, { radius: Math.max(Number(accuracy) || 0, 5), color: '#078f83', weight: 1, fillColor: '#078f83', fillOpacity: .12 }).addTo(map);
+            if (accuracy > 0) map.fitBounds(accuracyCircle.getBounds().pad(.15), { maxZoom: 17 });
+            else map.setView(point, 17);
+        };
+        const setLocation = (latitude, longitude, accuracy) => {
+            drawLocation(latitude, longitude, accuracy);
+            latInput.value = Number(latitude).toFixed(7);
+            lngInput.value = Number(longitude).toFixed(7);
+            currentAccuracy = Number(accuracy);
+            document.getElementById('locationAccuracy').value = currentAccuracy.toString();
+            saveButton.disabled = false;
+        };
+        fetchButton.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                status.className = 'error';
+                status.textContent = 'This browser cannot provide your location.';
+                return;
+            }
+            fetchButton.disabled = true;
+            saveButton.disabled = true;
+            latInput.value = '';
+            lngInput.value = '';
+            document.getElementById('locationAccuracy').value = '';
+            currentAccuracy = null;
+            status.className = '';
+            status.textContent = 'Finding the best available device location…';
+            let bestPosition = null;
+            let watchId = null;
+            let finished = false;
+            const finish = error => {
+                if (finished) return;
+                finished = true;
+                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+                if (bestPosition) {
+                    const accuracy = bestPosition.coords.accuracy;
+                    setLocation(bestPosition.coords.latitude, bestPosition.coords.longitude, accuracy);
+                    if (accuracy <= requiredAccuracy) {
+                        status.className = 'success';
+                        status.textContent = `GPS accuracy ±${accuracy.toFixed(1)} m. 5 m target reached.`;
+                    } else {
+                        status.className = '';
+                        status.textContent = `Best available GPS accuracy is ±${Math.round(accuracy)} m. Coordinates are filled with this reading; try outdoors and fetch again for better accuracy.`;
+                    }
+                    fetchButton.disabled = false;
+                } else {
+                    status.className = 'error';
+                    status.textContent = error?.code === 1 ? 'Location permission was denied. Allow location access and try again.' : 'Could not get a device location. Check device settings and retry.';
+                    fetchButton.disabled = false;
+                }
+            };
+            watchId = navigator.geolocation.watchPosition(position => {
+                if (!bestPosition || position.coords.accuracy < bestPosition.coords.accuracy) bestPosition = position;
+                const accuracy = bestPosition.coords.accuracy;
+                setLocation(bestPosition.coords.latitude, bestPosition.coords.longitude, accuracy);
+                status.textContent = `Improving GPS fix… (±${accuracy.toFixed(1)} m; 5 m is the target)`;
+                if (accuracy <= requiredAccuracy) finish();
+            }, error => finish(error), { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+            window.setTimeout(() => finish(), 30000);
+        });
+        form.addEventListener('submit', async event => {
+            event.preventDefault();
+            if (!form.reportValidity()) return;
+            if (currentAccuracy === null || currentAccuracy <= 0) {
+                result.className = 'self-checkin-result error';
+                result.textContent = 'Fetch your device location before saving.';
+                return;
+            }
+            saveButton.disabled = true;
+            result.className = 'self-checkin-result';
+            result.textContent = 'Saving check-in to ERPNext…';
+            try {
+                const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || 'Could not save the check-in.');
+                result.className = 'self-checkin-result success';
+                result.textContent = `${data.logType === 'IN' ? 'Check In' : 'Check Out'} saved at ${data.time}. Returning to the list…`;
+                window.setTimeout(() => window.location.assign('@Url.Action("EmployeeCheckin", "HR")'), 1200);
+            } catch (error) {
+                result.className = 'self-checkin-result error';
+                result.textContent = error.message || 'Could not save the check-in.';
+                saveButton.disabled = false;
+            }
+        });
+    })();
+</script>

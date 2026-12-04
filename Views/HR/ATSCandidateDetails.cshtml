@@ -28,6 +28,7 @@
         <div class="col-md-6"><label class="form-label">Candidate Status</label><div class="form-control bg-light">@Model.CandidateStatus</div></div>
         <div class="col-md-6"><label class="form-label">Phone</label><div class="form-control bg-light">@Model.Phone</div></div>
         <div class="col-md-6"><label class="form-label">Source</label><div class="form-control bg-light">@Model.Source</div></div>
+        <div class="col-md-6"><label class="form-label">Resume attachment</label><div class="form-control bg-light">@if (!string.IsNullOrWhiteSpace(Model.ResumeAttachment)) { <a href="@Model.ResumeAttachment" target="_blank" rel="noopener">Open attached resume</a> } else { <span>No resume attached</span> }</div></div>
     </div>
 </div>
 

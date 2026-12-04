@@ -1,0 +1,60 @@
+.payroll-page,.leave-form-wrapper{--page-navy:#174861;--page-teal:#008980;--page-line:#cde1e8;max-width:1500px;margin:0 auto;color:#21495e;font-size:14px;line-height:1.5;min-width:0;padding-bottom:24px}
+.payroll-page *,.leave-form-wrapper *{box-sizing:border-box}
+.payroll-page .payroll-title-row,.leave-form-wrapper .form-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;background:linear-gradient(110deg,#174861,#008980);color:white;border-radius:12px;padding:26px 28px;margin-bottom:22px;box-shadow:0 8px 24px #173e5412}
+.workspace-eyebrow{display:block;text-transform:uppercase;letter-spacing:.08em;font-size:11px;font-weight:750;color:#b6efed;margin-bottom:6px}
+.payroll-page .payroll-title,.leave-form-wrapper .leave-detail-heading h1{font-size:28px;line-height:1.25;font-weight:750;color:white;margin:0}
+.workspace-description{font-size:13px;color:#e0f0f4;margin:8px 0 0}
+.payroll-page .workspace-primary,.payroll-page .create-entry-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #008980;background:#008980;border-radius:7px;color:white;padding:10px 16px;min-height:40px;line-height:1.5;font-family:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}
+.payroll-title-row .workspace-primary{background:white;color:#087575;border-color:white;white-space:nowrap}
+.payroll-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-bottom:22px}
+.payroll-shortcut{display:flex;align-items:center;gap:14px;min-width:0;padding:22px 20px;background:white;border:1px solid #cde1e8;border-radius:10px;color:#21495e;text-decoration:none;transition:box-shadow .15s,border-color .15s}
+.payroll-shortcut:hover{border-color:#008980;box-shadow:0 6px 18px #17486112;color:#086c71}
+.payroll-shortcut>span:nth-child(2){flex:1;min-width:0}
+.payroll-shortcut strong{display:block;font-size:15px;font-weight:750}
+.payroll-shortcut small{display:block;font-size:12px;color:#698392;margin-top:4px}
+.payroll-shortcut>i{font-size:12px;color:#128e89}
+.payroll-shortcut-icon{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;background:#def3ef;border-radius:10px;color:#008980;font-size:19px}
+.payroll-shortcut:nth-child(2) .payroll-shortcut-icon{background:#e6effa;color:#3279ab}
+.payroll-shortcut:nth-child(3) .payroll-shortcut-icon{background:#eee9ff;color:#7656c9}
+.payroll-page .setup-card{background:white;border:1px solid var(--page-line);border-radius:10px;margin-bottom:22px;overflow:hidden}
+.payroll-page .setup-header{padding:18px 22px;border-bottom:1px solid #e1ebef;background:#f7fbfd}
+.payroll-page .setup-heading{font-size:17px;font-weight:750;margin:0 0 4px;color:var(--page-navy)}
+.payroll-page .setup-subtitle{font-size:13px;color:#698392;margin:0}
+.payroll-page .setup-body{display:grid;grid-template-columns:minmax(260px,1fr) 1.65fr}
+.payroll-page .setup-list{padding:16px;border-right:1px solid #e1ebef;display:grid;gap:7px}
+.payroll-page .setup-item{display:block;width:100%;text-align:left;padding:12px 14px;color:#365b70;background:transparent;border:1px solid transparent;border-radius:7px;font-family:inherit;font-size:13px;cursor:pointer}
+.payroll-page .setup-item:hover{background:#f2f9fa}
+.payroll-page .setup-item.active{background:#e0f3f0;border-color:#bce5dd;color:#007c77;font-weight:700}
+.payroll-page .setup-item-left{display:flex;align-items:center;gap:10px}
+.payroll-page .setup-check{display:grid;place-items:center;flex-shrink:0;width:22px;height:22px;border:1px solid #b9d3db;border-radius:6px;font-size:11px;color:#5c7b88}
+.payroll-page .setup-item.active .setup-check{background:#008980;border-color:#008980;color:#fff}
+.payroll-page .setup-detail{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:28px 32px;background:#fcfefe}
+.payroll-page .setup-detail-title{font-size:20px;font-weight:750;margin:0 0 12px;color:#174861}
+.payroll-page .setup-detail-link{color:#00857e;font-size:13px;font-weight:650;text-decoration:none}
+.payroll-page .workspace-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.payroll-page .workspace-section{background:white;border:1px solid var(--page-line);border-radius:10px;overflow:hidden}
+.payroll-page .workspace-section h2{display:flex;align-items:center;gap:10px;padding:18px 20px;margin:0;border-bottom:1px solid #e1ebef;background:#f7fbfd;font-size:15px;font-weight:750;color:#174861}
+.payroll-page .workspace-section h2 i{font-size:14px;color:#008980}
+.payroll-page .workspace-link{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid #edf2f5;color:#315b71;text-decoration:none;font-size:13px}
+.payroll-page .workspace-link:last-child{border:0}
+.payroll-page .workspace-link span{color:#008980;font-size:14px}
+.payroll-page .workspace-link:hover{background:#f0faf8;color:#007e78}
+.leave-form-wrapper .leave-detail-reference{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:13px;color:#e0f0f4}
+.leave-detail-status{display:inline-block;padding:3px 10px;border-radius:20px;background:#ffffff24;border:1px solid #ffffff38;color:white;font-size:11px;font-weight:750}
+.leave-form-wrapper .leave-detail-actions{flex-wrap:wrap}
+.leave-form-wrapper .form-header .btn{min-height:38px;padding:8px 14px;border-radius:7px;font-size:13px;font-weight:700;box-shadow:none}
+.leave-form-wrapper .form-header .btn-dark{background:white;color:#087575;border:1px solid white}
+.leave-form-wrapper .form-header .btn-dark:hover{background:#def3ef}
+.leave-form-wrapper .form-body{background:transparent;border:0;box-shadow:none}
+.leave-form-wrapper .section{background:white;border:1px solid var(--page-line);border-radius:10px;padding:24px;margin-bottom:18px}
+.leave-form-wrapper .section h6{font-size:16px;font-weight:750;color:#174861;padding-bottom:14px;border-bottom:1px solid #e1ebef;margin:0 0 20px!important}
+.leave-form-wrapper .form-label{font-size:12px;font-weight:650;color:#375d72;margin-bottom:7px;text-transform:none;letter-spacing:0}
+.leave-form-wrapper .form-control,.leave-form-wrapper .form-select{min-height:40px;border:1px solid #c8dce5;border-radius:6px;background-color:white;padding:9px 11px;font-family:inherit;font-size:13px;color:#21495e;box-shadow:none}
+.leave-form-wrapper textarea.form-control{min-height:112px;resize:vertical}
+.leave-form-wrapper .form-control:focus,.leave-form-wrapper .form-select:focus{border-color:#008980;box-shadow:0 0 0 3px #00898018}
+.leave-form-wrapper fieldset:disabled .form-control,.leave-form-wrapper fieldset:disabled .form-select{background:#f4f8fb;color:#587382}
+.leave-form-wrapper .form-check-input:checked{background-color:#008980;border-color:#008980}
+.leave-form-wrapper .form-check-label{font-size:13px;color:#375d72}
+.payroll-page a:focus-visible,.payroll-page button:focus-visible,.leave-form-wrapper button:focus-visible{outline:3px solid #4abdb5;outline-offset:3px}
+@media(max-width:1050px){.payroll-shortcuts,.payroll-page .workspace-grid{grid-template-columns:1fr}.payroll-page .setup-body{grid-template-columns:1fr 1.3fr}.leave-form-wrapper .form-header{align-items:flex-start}}
+@media(max-width:650px){.payroll-page .payroll-title-row,.leave-form-wrapper .form-header{padding:20px;align-items:flex-start;flex-direction:column}.payroll-page .payroll-title,.leave-form-wrapper .leave-detail-heading h1{font-size:24px}.payroll-page .setup-body{grid-template-columns:1fr}.payroll-page .setup-list{border-right:0;border-bottom:1px solid #e1ebef}.payroll-page .setup-detail{padding:24px 20px}.leave-form-wrapper .section{padding:18px}.leave-form-wrapper .leave-detail-actions{width:100%;gap:8px}.payroll-shortcut{padding:18px}}

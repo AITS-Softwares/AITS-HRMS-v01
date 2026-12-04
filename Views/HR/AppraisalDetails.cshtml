@@ -1,6 +1,6 @@
 @model Erp_Aits.Models.Appraisal
 @{
-    ViewBag.Title = "Appraisal " + Model.Id;
+    ViewBag.Title = "Appraisal " + Model.ErpNextId;
     bool isDraft = Model.DocStatus == 0;
     bool isSubmitted = Model.DocStatus == 1;
     bool isCancelled = Model.DocStatus == 2;
@@ -23,7 +23,7 @@
 }
 
 <form asp-controller="HR" asp-action="UpdateAppraisal" method="post" id="appraisalForm" class="performance-ui performance-form-shell">
-    <input asp-for="Id" type="hidden" />
+
     <input asp-for="ErpNextId" type="hidden" />
 
     <div class="d-flex justify-content-between align-items-center mb-3 performance-page-header">
@@ -39,7 +39,7 @@
             @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
             {
                 ["AttachmentMasterType"] = "Appraisal",
-                ["AttachmentRecordId"] = Model.Id
+                ["AttachmentRecordId"] = Model.ErpNextId
             })
             <a href="@Url.Action("Appraisal", "HR")" class="btn btn-outline-secondary btn-sm">Back</a>
             @if (isDraft)
@@ -192,16 +192,16 @@
     @if (isDraft && !string.IsNullOrWhiteSpace(Model.ErpNextId))
     {
         <form asp-controller="HR" asp-action="SubmitAppraisal" method="post">
-            <input type="hidden" name="id" value="@Model.Id" />
-            <button type="submit" class="btn btn-dark btn-sm" onclick="return confirm('Submit this Appraisal in ERPNext and HRMS?');">Submit</button>
+            <input type="hidden" name="id" value="@Model.ErpNextId" />
+            <button type="submit" class="btn btn-dark btn-sm" onclick="return confirm('Submit this Appraisal in ERPNext?');">Submit</button>
         </form>
     }
 
     @if (isSubmitted)
     {
         <form asp-controller="HR" asp-action="CancelAppraisal" method="post">
-            <input type="hidden" name="id" value="@Model.Id" />
-            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Cancel this submitted Appraisal in ERPNext and HRMS?');">Cancel</button>
+            <input type="hidden" name="id" value="@Model.ErpNextId" />
+            <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Cancel this submitted Appraisal in ERPNext?');">Cancel</button>
         </form>
     }
 </div>

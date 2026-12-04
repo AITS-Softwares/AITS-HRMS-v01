@@ -1,4 +1,4 @@
-﻿@* @using Microsoft.Extensions.Configuration
+@* @using Microsoft.Extensions.Configuration
 @using Microsoft.Data.SqlClient
 @using System.Collections.Generic
 @using System.Data
@@ -1053,59 +1053,62 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - HRMS System</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
     <style>
-        /* Your existing styles - keep all your original styles */
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+            /* Your existing styles - keep all your original styles */
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
 
-        body {
-            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #f0f2f5;
-        }
+            body {
+                font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                background: #f0f2f5;
+            }
 
-        /* Keep searchable result lists anchored to their input during scrolling. */
-        .search-select > .search-menu,
-        .smart-select > .smart-select__menu,
-        .ss > .sm {
-            position: absolute !important;
-            top: calc(100% + 4px) !important;
-            left: 0 !important;
-            width: 100% !important;
-        }
+            /* Keep searchable result lists anchored to their input during scrolling. */
+            .search-select>.search-menu,
+            .smart-select>.smart-select__menu,
+            .ss>.sm {
+                position: absolute !important;
+                top: calc(100% + 4px) !important;
+                left: 0 !important;
+                width: 100% !important;
+            }
 
-        .sidebar {
-            height: 100vh;
-            width: 240px;
-            position: fixed;
-            top: 0;
-            left: 0;
-            background: #ffffff;
-            border-right: 1px solid #e9ecef;
-            padding-top: 0;
-            transition: all 0.3s;
-            z-index: 1000;
-            box-shadow: 2px 0 12px rgba(0, 0, 0, 0.04);
-            display: flex;
-            flex-direction: column;
-        }
+            .sidebar {
+                height: 100vh;
+                width: 240px;
+                position: fixed;
+                top: 0;
+                left: 0;
+                background: #ffffff;
+                border-right: 1px solid #e9ecef;
+                padding-top: 0;
+                transition: all 0.3s;
+                z-index: 1000;
+                box-shadow: 2px 0 12px rgba(0, 0, 0, 0.04);
+                display: flex;
+                flex-direction: column;
+            }
 
-        .sidebar-brand {
-            padding: 24px 20px 20px 24px;
-            border-bottom: 1px solid #f0f2f5;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
+            .sidebar-brand {
+                padding: 24px 20px 20px 24px;
+                border-bottom: 1px solid #f0f2f5;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
 
             .sidebar-brand .brand-icon {
                 width: 40px;
@@ -1127,20 +1130,20 @@
                 letter-spacing: -0.5px;
             }
 
-                .sidebar-brand .brand-text span {
-                    color: #4f46e5;
-                }
+            .sidebar-brand .brand-text span {
+                color: #4f46e5;
+            }
 
-        .sidebar-menu-wrapper {
-            flex: 1;
-            overflow-y: auto;
-            padding: 16px 12px 20px;
-        }
+            .sidebar-menu-wrapper {
+                flex: 1;
+                overflow-y: auto;
+                padding: 16px 12px 20px;
+            }
 
-        .sidebar-menu {
-            padding: 0;
-            list-style: none;
-        }
+            .sidebar-menu {
+                padding: 0;
+                list-style: none;
+            }
 
             .sidebar-menu .menu-label {
                 color: #94a3b8;
@@ -1157,81 +1160,81 @@
                 transition: all 0.2s;
             }
 
-                .sidebar-menu li:hover {
-                    background: #f1f5f9;
-                }
+            .sidebar-menu li:hover {
+                background: #f1f5f9;
+            }
 
-                .sidebar-menu li.active {
-                    background: #eef2ff;
-                }
+            .sidebar-menu li.active {
+                background: #eef2ff;
+            }
 
-                    .sidebar-menu li.active a {
-                        color: #4f46e5;
-                        font-weight: 600;
-                    }
+            .sidebar-menu li.active a {
+                color: #4f46e5;
+                font-weight: 600;
+            }
 
-                        .sidebar-menu li.active a i {
-                            color: #4f46e5;
-                        }
+            .sidebar-menu li.active a i {
+                color: #4f46e5;
+            }
 
-                .sidebar-menu li a {
-                    display: flex;
-                    align-items: center;
-                    padding: 10px 14px;
-                    color: #475569;
-                    text-decoration: none;
-                    font-size: 14px;
-                    font-weight: 500;
-                    transition: all 0.2s;
-                    border-radius: 10px;
-                    gap: 12px;
-                }
+            .sidebar-menu li a {
+                display: flex;
+                align-items: center;
+                padding: 10px 14px;
+                color: #475569;
+                text-decoration: none;
+                font-size: 14px;
+                font-weight: 500;
+                transition: all 0.2s;
+                border-radius: 10px;
+                gap: 12px;
+            }
 
-                    .sidebar-menu li a i {
-                        width: 20px;
-                        font-size: 16px;
-                        color: #94a3b8;
-                        text-align: center;
-                        transition: all 0.2s;
-                    }
+            .sidebar-menu li a i {
+                width: 20px;
+                font-size: 16px;
+                color: #94a3b8;
+                text-align: center;
+                transition: all 0.2s;
+            }
 
-                    .sidebar-menu li a:hover {
-                        color: #1a1a2e;
-                    }
+            .sidebar-menu li a:hover {
+                color: #1a1a2e;
+            }
 
-                        .sidebar-menu li a:hover i {
-                            color: #4f46e5;
-                        }
+            .sidebar-menu li a:hover i {
+                color: #4f46e5;
+            }
 
-                    .sidebar-menu li a .badge-count {
-                        margin-left: auto;
-                        background: #eef2ff;
-                        color: #4f46e5;
-                        font-size: 11px;
-                        font-weight: 600;
-                        padding: 2px 10px;
-                        border-radius: 20px;
-                        transition: all 0.2s;
-                    }
+            .sidebar-menu li a .badge-count {
+                margin-left: auto;
+                background: #eef2ff;
+                color: #4f46e5;
+                font-size: 11px;
+                font-weight: 600;
+                padding: 2px 10px;
+                border-radius: 20px;
+                transition: all 0.2s;
+            }
 
-                .sidebar-menu li.active a .badge-count {
-                    background: #4f46e5;
-                    color: white;
-                }
+            .sidebar-menu li.active a .badge-count {
+                background: #4f46e5;
+                color: white;
+            }
 
             /* ===== HR Dropdown Submenu Styles ===== */
-            .sidebar-menu .has-submenu > div {
+            .sidebar-menu .has-submenu>div {
                 display: flex;
                 align-items: center;
                 border-radius: 10px;
                 transition: background 0.2s;
             }
 
-                .sidebar-menu .has-submenu > div:hover {
-                    background: #f1f5f9;
-                }
+            .sidebar-menu .has-submenu>div:hover {
+                background: #f1f5f9;
+            }
 
-            .sidebar-menu .has-submenu.active > div {
+            .sidebar-menu .has-submenu.active>div {
                 background: #eef2ff;
             }
 
@@ -1245,15 +1248,15 @@
                 cursor: pointer;
             }
 
-                .sidebar-menu .has-submenu .submenu-toggle .submenu-arrow {
-                    font-size: 11px;
-                    transition: transform 0.2s ease;
-                    width: auto;
-                }
+            .sidebar-menu .has-submenu .submenu-toggle .submenu-arrow {
+                font-size: 11px;
+                transition: transform 0.2s ease;
+                width: auto;
+            }
 
-                .sidebar-menu .has-submenu .submenu-toggle[aria-expanded="true"] .submenu-arrow {
-                    transform: rotate(90deg);
-                }
+            .sidebar-menu .has-submenu .submenu-toggle[aria-expanded="true"] .submenu-arrow {
+                transform: rotate(90deg);
+            }
 
             .sidebar-menu .submenu {
                 list-style: none;
@@ -1261,39 +1264,40 @@
                 margin: 2px 0 0;
             }
 
-                .sidebar-menu .submenu li {
-                    margin: 2px 0;
-                }
+            .sidebar-menu .submenu li {
+                margin: 2px 0;
+            }
 
-                    .sidebar-menu .submenu li a {
-                        padding: 8px 14px 8px 46px;
-                        font-size: 13px;
-                        color: #64748b;
-                        display: block;
-                        text-decoration: none;
-                        border-radius: 8px;
-                        transition: all 0.2s;
-                    }
+            .sidebar-menu .submenu li a {
+                padding: 8px 14px 8px 46px;
+                font-size: 13px;
+                color: #64748b;
+                display: block;
+                text-decoration: none;
+                border-radius: 8px;
+                transition: all 0.2s;
+            }
 
-                        .sidebar-menu .submenu li a:hover {
-                            background: #f1f5f9;
-                            color: #1a1a2e;
-                        }
+            .sidebar-menu .submenu li a:hover {
+                background: #f1f5f9;
+                color: #1a1a2e;
+            }
 
-                        .sidebar-menu .submenu li a.active {
-                            background: #eef2ff;
-                            color: #4f46e5;
-                            font-weight: 600;
-                        }
-        /* ===== End HR Dropdown Submenu Styles ===== */
+            .sidebar-menu .submenu li a.active {
+                background: #eef2ff;
+                color: #4f46e5;
+                font-weight: 600;
+            }
 
-        .sidebar-footer {
-            padding: 16px 20px;
-            border-top: 1px solid #f0f2f5;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
+            /* ===== End HR Dropdown Submenu Styles ===== */
+
+            .sidebar-footer {
+                padding: 16px 20px;
+                border-top: 1px solid #f0f2f5;
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
 
             .sidebar-footer .avatar {
                 width: 36px;
@@ -1331,28 +1335,28 @@
                 border-radius: 8px;
             }
 
-                .sidebar-footer .logout-btn:hover {
-                    color: #dc2626;
-                    background: #fee2e2;
-                }
+            .sidebar-footer .logout-btn:hover {
+                color: #dc2626;
+                background: #fee2e2;
+            }
 
-        .main-content {
-            margin-left: 240px;
-            padding: 24px 32px 32px;
-            min-height: 100vh;
-        }
+            .main-content {
+                margin-left: 240px;
+                padding: 24px 32px 32px;
+                min-height: 100vh;
+            }
 
-        .top-navbar {
-            background: white;
-            padding: 16px 24px;
-            border-radius: 16px;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-            margin-bottom: 28px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border: 1px solid #f0f2f5;
-        }
+            .top-navbar {
+                background: white;
+                padding: 16px 24px;
+                border-radius: 16px;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+                margin-bottom: 28px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                border: 1px solid #f0f2f5;
+            }
 
             .top-navbar .page-title {
                 font-size: 20px;
@@ -1363,35 +1367,35 @@
                 gap: 12px;
             }
 
-                .top-navbar .page-title i {
-                    color: #4f46e5;
-                    font-size: 20px;
-                    background: #eef2ff;
-                    padding: 8px;
-                    border-radius: 12px;
-                    width: 40px;
-                    height: 40px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
+            .top-navbar .page-title i {
+                color: #4f46e5;
+                font-size: 20px;
+                background: #eef2ff;
+                padding: 8px;
+                border-radius: 12px;
+                width: 40px;
+                height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
 
-                .top-navbar .page-title .title-text {
-                    display: flex;
-                    flex-direction: column;
-                }
+            .top-navbar .page-title .title-text {
+                display: flex;
+                flex-direction: column;
+            }
 
-                    .top-navbar .page-title .title-text small {
-                        font-size: 12px;
-                        font-weight: 400;
-                        color: #94a3b8;
-                    }
+            .top-navbar .page-title .title-text small {
+                font-size: 12px;
+                font-weight: 400;
+                color: #94a3b8;
+            }
 
-        .user-info {
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
+            .user-info {
+                display: flex;
+                align-items: center;
+                gap: 16px;
+            }
 
             .user-info .notification-btn {
                 position: relative;
@@ -1409,21 +1413,21 @@
                 font-size: 16px;
             }
 
-                .user-info .notification-btn:hover {
-                    background: #f8fafc;
-                    border-color: #e2e8f0;
-                }
+            .user-info .notification-btn:hover {
+                background: #f8fafc;
+                border-color: #e2e8f0;
+            }
 
-                .user-info .notification-btn .badge-dot {
-                    position: absolute;
-                    top: 8px;
-                    right: 8px;
-                    width: 8px;
-                    height: 8px;
-                    background: #ef4444;
-                    border-radius: 50%;
-                    border: 2px solid white;
-                }
+            .user-info .notification-btn .badge-dot {
+                position: absolute;
+                top: 8px;
+                right: 8px;
+                width: 8px;
+                height: 8px;
+                background: #ef4444;
+                border-radius: 50%;
+                border: 2px solid white;
+            }
 
             .user-info .user-profile {
                 display: flex;
@@ -1437,62 +1441,62 @@
                 background: white;
             }
 
-                .user-info .user-profile:hover {
-                    border-color: #e2e8f0;
-                    background: #fafafa;
-                }
+            .user-info .user-profile:hover {
+                border-color: #e2e8f0;
+                background: #fafafa;
+            }
 
-                .user-info .user-profile .avatar {
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 50%;
-                    background: linear-gradient(135deg, #4f46e5, #7c3aed);
-                    color: white;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    font-weight: 600;
-                    font-size: 13px;
-                }
+            .user-info .user-profile .avatar {
+                width: 34px;
+                height: 34px;
+                border-radius: 50%;
+                background: linear-gradient(135deg, #4f46e5, #7c3aed);
+                color: white;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-weight: 600;
+                font-size: 13px;
+            }
 
-                .user-info .user-profile .user-details {
-                    line-height: 1.3;
-                }
+            .user-info .user-profile .user-details {
+                line-height: 1.3;
+            }
 
-                    .user-info .user-profile .user-details .name {
-                        font-size: 13px;
-                        font-weight: 600;
-                        color: #1a1a2e;
-                    }
+            .user-info .user-profile .user-details .name {
+                font-size: 13px;
+                font-weight: 600;
+                color: #1a1a2e;
+            }
 
-                    .user-info .user-profile .user-details .role {
-                        font-size: 11px;
-                        color: #94a3b8;
-                    }
+            .user-info .user-profile .user-details .role {
+                font-size: 11px;
+                color: #94a3b8;
+            }
 
-                .user-info .user-profile .chevron {
-                    color: #94a3b8;
-                    font-size: 12px;
-                    margin-left: 4px;
-                }
+            .user-info .user-profile .chevron {
+                color: #94a3b8;
+                font-size: 12px;
+                margin-left: 4px;
+            }
 
-        .stats-row {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 20px;
-            margin-bottom: 28px;
-        }
+            .stats-row {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+                gap: 20px;
+                margin-bottom: 28px;
+            }
 
-        .stat-card {
-            background: white;
-            padding: 20px 24px;
-            border-radius: 16px;
-            border: 1px solid #f0f2f5;
-            transition: all 0.3s;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
+            .stat-card {
+                background: white;
+                padding: 20px 24px;
+                border-radius: 16px;
+                border: 1px solid #f0f2f5;
+                transition: all 0.3s;
+                display: flex;
+                align-items: center;
+                gap: 16px;
+            }
 
             .stat-card:hover {
                 transform: translateY(-2px);
@@ -1537,48 +1541,48 @@
                 display: inline-block;
             }
 
-        .stat-change.up {
-            background: #dcfce7;
-            color: #16a34a;
-        }
+            .stat-change.up {
+                background: #dcfce7;
+                color: #16a34a;
+            }
 
-        .stat-change.down {
-            background: #fee2e2;
-            color: #dc2626;
-        }
+            .stat-change.down {
+                background: #fee2e2;
+                color: #dc2626;
+            }
 
-        .stat-icon.blue {
-            background: #eef2ff;
-            color: #4f46e5;
-        }
+            .stat-icon.blue {
+                background: #eef2ff;
+                color: #4f46e5;
+            }
 
-        .stat-icon.green {
-            background: #dcfce7;
-            color: #16a34a;
-        }
+            .stat-icon.green {
+                background: #dcfce7;
+                color: #16a34a;
+            }
 
-        .stat-icon.orange {
-            background: #fef3c7;
-            color: #d97706;
-        }
+            .stat-icon.orange {
+                background: #fef3c7;
+                color: #d97706;
+            }
 
-        .stat-icon.red {
-            background: #fee2e2;
-            color: #dc2626;
-        }
+            .stat-icon.red {
+                background: #fee2e2;
+                color: #dc2626;
+            }
 
-        .stat-icon.purple {
-            background: #f3e8ff;
-            color: #7c3aed;
-        }
+            .stat-icon.purple {
+                background: #f3e8ff;
+                color: #7c3aed;
+            }
 
-        .content-card {
-            background: white;
-            border-radius: 16px;
-            padding: 24px;
-            border: 1px solid #f0f2f5;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-        }
+            .content-card {
+                background: white;
+                border-radius: 16px;
+                padding: 24px;
+                border: 1px solid #f0f2f5;
+                box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            }
 
             .content-card .card-header-custom {
                 display: flex;
@@ -1589,29 +1593,29 @@
                 border-bottom: 1px solid #f0f2f5;
             }
 
-                .content-card .card-header-custom h5 {
-                    margin: 0;
-                    font-weight: 600;
-                    color: #1a1a2e;
-                    font-size: 16px;
-                    display: flex;
-                    align-items: center;
-                    gap: 10px;
-                }
+            .content-card .card-header-custom h5 {
+                margin: 0;
+                font-weight: 600;
+                color: #1a1a2e;
+                font-size: 16px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+            }
 
-                    .content-card .card-header-custom h5 i {
-                        color: #4f46e5;
-                    }
+            .content-card .card-header-custom h5 i {
+                color: #4f46e5;
+            }
 
-        .btn-primary {
-            background: #4f46e5;
-            border: none;
-            padding: 8px 18px;
-            font-weight: 500;
-            border-radius: 10px;
-            font-size: 13px;
-            transition: all 0.2s;
-        }
+            .btn-primary {
+                background: #4f46e5;
+                border: none;
+                padding: 8px 18px;
+                font-weight: 500;
+                border-radius: 10px;
+                font-size: 13px;
+                transition: all 0.2s;
+            }
 
             .btn-primary:hover {
                 background: #4338ca;
@@ -1619,31 +1623,31 @@
                 box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
             }
 
-        .btn-secondary {
-            background: #f1f5f9;
-            border: none;
-            color: #475569;
-            padding: 8px 18px;
-            font-weight: 500;
-            border-radius: 10px;
-            font-size: 13px;
-        }
+            .btn-secondary {
+                background: #f1f5f9;
+                border: none;
+                color: #475569;
+                padding: 8px 18px;
+                font-weight: 500;
+                border-radius: 10px;
+                font-size: 13px;
+            }
 
             .btn-secondary:hover {
                 background: #e2e8f0;
                 color: #1a1a2e;
             }
 
-        .btn-customer {
-            background: #7c3aed;
-            color: white;
-            border: none;
-            padding: 8px 18px;
-            font-weight: 500;
-            border-radius: 10px;
-            font-size: 13px;
-            transition: all 0.2s;
-        }
+            .btn-customer {
+                background: #7c3aed;
+                color: white;
+                border: none;
+                padding: 8px 18px;
+                font-weight: 500;
+                border-radius: 10px;
+                font-size: 13px;
+                transition: all 0.2s;
+            }
 
             .btn-customer:hover {
                 background: #6d28d9;
@@ -1652,19 +1656,19 @@
                 box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
             }
 
-        .badge-customer {
-            background: #f3e8ff;
-            color: #7c3aed;
-        }
+            .badge-customer {
+                background: #f3e8ff;
+                color: #7c3aed;
+            }
 
-        .login-type-badge {
-            font-size: 9px;
-            text-transform: uppercase;
-            font-weight: 700;
-            padding: 2px 8px;
-            border-radius: 12px;
-            letter-spacing: 0.5px;
-        }
+            .login-type-badge {
+                font-size: 9px;
+                text-transform: uppercase;
+                font-weight: 700;
+                padding: 2px 8px;
+                border-radius: 12px;
+                letter-spacing: 0.5px;
+            }
 
             .login-type-badge.company {
                 background: #dbeafe;
@@ -1681,76 +1685,72 @@
                 color: #16a34a;
             }
 
-        @@media (max-width: 992px) {
-            .sidebar
+            @@media (max-width: 992px) {
+                .sidebar {
+                    width: 72px;
+                }
 
-        {
-            width: 72px;
-        }
+                .sidebar-brand .brand-text,
+                .sidebar-brand span,
+                .sidebar-menu li a span,
+                .sidebar-menu li a .badge-count,
+                .menu-label,
+                .sidebar-footer .user-details,
+                .sidebar-footer .logout-btn {
+                    display: none;
+                }
 
-        .sidebar-brand .brand-text,
-        .sidebar-brand span,
-        .sidebar-menu li a span,
-        .sidebar-menu li a .badge-count,
-        .menu-label,
-        .sidebar-footer .user-details,
-        .sidebar-footer .logout-btn {
-            display: none;
-        }
+                .sidebar-brand {
+                    padding: 16px;
+                    justify-content: center;
+                }
 
-        .sidebar-brand {
-            padding: 16px;
-            justify-content: center;
-        }
+                .sidebar-brand .brand-icon {
+                    width: 36px;
+                    height: 36px;
+                    font-size: 16px;
+                }
 
-            .sidebar-brand .brand-icon {
-                width: 36px;
-                height: 36px;
-                font-size: 16px;
+                .sidebar-menu li a {
+                    padding: 12px;
+                    justify-content: center;
+                }
+
+                .sidebar-menu li a i {
+                    margin: 0;
+                    font-size: 18px;
+                }
+
+                .sidebar-footer {
+                    justify-content: center;
+                    padding: 12px;
+                }
+
+                .main-content {
+                    margin-left: 72px;
+                    padding: 16px;
+                }
+
+                .top-navbar .page-title .title-text small {
+                    display: none;
+                }
+
             }
 
-        .sidebar-menu li a {
-            padding: 12px;
-            justify-content: center;
-        }
+            @@media (max-width: 576px) {
+                .main-content {
+                    padding: 12px;
+                }
 
-            .sidebar-menu li a i {
-                margin: 0;
-                font-size: 18px;
-            }
+                .top-navbar {
+                    padding: 12px 16px;
+                    flex-wrap: wrap;
+                    gap: 10px;
+                }
 
-        .sidebar-footer {
-            justify-content: center;
-            padding: 12px;
-        }
-
-        .main-content {
-            margin-left: 72px;
-            padding: 16px;
-        }
-
-        .top-navbar .page-title .title-text small {
-            display: none;
-        }
-
-        }
-
-        @@media (max-width: 576px) {
-            .main-content
-
-        {
-            padding: 12px;
-        }
-
-        .top-navbar {
-            padding: 12px 16px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-            .top-navbar .page-title {
-                font-size: 16px;
-            }
+                .top-navbar .page-title {
+                    font-size: 16px;
+                }
 
                 .top-navbar .page-title i {
                     width: 32px;
@@ -1758,53 +1758,137 @@
                     font-size: 14px;
                 }
 
-        .user-info .user-profile .user-details {
-            display: none;
-        }
+                .user-info .user-profile .user-details {
+                    display: none;
+                }
 
-        .stats-row {
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
+                .stats-row {
+                    grid-template-columns: 1fr 1fr;
+                    gap: 12px;
+                }
 
-        .stat-card {
-            padding: 16px;
-        }
+                .stat-card {
+                    padding: 16px;
+                }
 
-            .stat-card .stat-number {
-                font-size: 20px;
+                .stat-card .stat-number {
+                    font-size: 20px;
+                }
+
+                .content-card {
+                    padding: 16px;
+                }
+
             }
-
-        .content-card {
-            padding: 16px;
-        }
-
-        }
     </style>
     <style>
-        /* HRMS navigation design system */
-        body { font-family: 'Manrope', 'Inter', 'Segoe UI', sans-serif; background: #edf5f7; color: #12334b; }
-        .sidebar { background: linear-gradient(180deg, #ffffff 0%, #edf9f8 100%); border-right: 1px solid #c8e6e8; box-shadow: 8px 0 28px rgba(19, 72, 98, .08); }
-        .sidebar-brand { padding: 22px 20px; background: linear-gradient(135deg, #f7fffe 0%, #e1f5f2 100%); border-bottom: 1px solid #cce8e8; }
-        .sidebar-brand .brand-icon { background: linear-gradient(135deg, #173f61 0%, #078c86 100%); border-radius: 14px; box-shadow: 0 8px 18px rgba(7, 140, 134, .25); }
-        .sidebar-brand .brand-text { font-family: 'Manrope', sans-serif; color: #12334b; font-size: 19px; letter-spacing: -.7px; }
-        .sidebar-brand .brand-text span { color: #008b85; }
-        .sidebar-menu .menu-label { color: #62909a; font-weight: 800; }
-        .sidebar-menu li:hover, .sidebar-menu .has-submenu > div:hover { background: #e2f5f2; }
-        .sidebar-menu li.active, .sidebar-menu .has-submenu.active > div { background: #d6f0ec; }
-        .sidebar-menu li a { color: #395a6e; font-family: 'Manrope', sans-serif; }
-        .sidebar-menu li a i, .sidebar-menu .has-submenu .submenu-toggle { color: #7294a2; }
-        .sidebar-menu li a:hover, .sidebar-menu li.active a, .sidebar-menu li.active a i { color: #087f79; }
-        .sidebar-menu .submenu li a:hover { background: #e3f6f3; color: #087f79; }
-        .sidebar-menu .submenu li a.active { background: #d8f1ed; color: #087f79; }
-        .sidebar-menu li a .badge-count { background: #dff4f1; color: #087f79; }
-        .sidebar-menu li.active a .badge-count { background: #087f79; color: #fff; }
-        .sidebar-footer { background: rgba(255,255,255,.72); border-top-color: #cfe8e8; }
-        .sidebar-footer .avatar { background: linear-gradient(135deg, #173f61, #078c86); }
-        .sidebar-footer .user-name { color: #173f61; font-family: 'Manrope', sans-serif; }
-        .sidebar-footer .user-role { color: #5e8896; }
+            /* HRMS navigation design system */
+            body {
+                font-family: 'Manrope', 'Inter', 'Segoe UI', sans-serif;
+                background: #edf5f7;
+                color: #12334b;
+            }
+
+            .sidebar {
+                background: linear-gradient(180deg, #ffffff 0%, #edf9f8 100%);
+                border-right: 1px solid #c8e6e8;
+                box-shadow: 8px 0 28px rgba(19, 72, 98, .08);
+            }
+
+            .sidebar-brand {
+                padding: 22px 20px;
+                background: linear-gradient(135deg, #f7fffe 0%, #e1f5f2 100%);
+                border-bottom: 1px solid #cce8e8;
+            }
+
+            .sidebar-brand .brand-icon {
+                background: linear-gradient(135deg, #173f61 0%, #078c86 100%);
+                border-radius: 14px;
+                box-shadow: 0 8px 18px rgba(7, 140, 134, .25);
+            }
+
+            .sidebar-brand .brand-text {
+                font-family: 'Manrope', sans-serif;
+                color: #12334b;
+                font-size: 19px;
+                letter-spacing: -.7px;
+            }
+
+            .sidebar-brand .brand-text span {
+                color: #008b85;
+            }
+
+            .sidebar-menu .menu-label {
+                color: #62909a;
+                font-weight: 800;
+            }
+
+            .sidebar-menu li:hover,
+            .sidebar-menu .has-submenu>div:hover {
+                background: #e2f5f2;
+            }
+
+            .sidebar-menu li.active,
+            .sidebar-menu .has-submenu.active>div {
+                background: #d6f0ec;
+            }
+
+            .sidebar-menu li a {
+                color: #395a6e;
+                font-family: 'Manrope', sans-serif;
+            }
+
+            .sidebar-menu li a i,
+            .sidebar-menu .has-submenu .submenu-toggle {
+                color: #7294a2;
+            }
+
+            .sidebar-menu li a:hover,
+            .sidebar-menu li.active a,
+            .sidebar-menu li.active a i {
+                color: #087f79;
+            }
+
+            .sidebar-menu .submenu li a:hover {
+                background: #e3f6f3;
+                color: #087f79;
+            }
+
+            .sidebar-menu .submenu li a.active {
+                background: #d8f1ed;
+                color: #087f79;
+            }
+
+            .sidebar-menu li a .badge-count {
+                background: #dff4f1;
+                color: #087f79;
+            }
+
+            .sidebar-menu li.active a .badge-count {
+                background: #087f79;
+                color: #fff;
+            }
+
+            .sidebar-footer {
+                background: rgba(255, 255, 255, .72);
+                border-top-color: #cfe8e8;
+            }
+
+            .sidebar-footer .avatar {
+                background: linear-gradient(135deg, #173f61, #078c86);
+            }
+
+            .sidebar-footer .user-name {
+                color: #173f61;
+                font-family: 'Manrope', sans-serif;
+            }
+
+            .sidebar-footer .user-role {
+                color: #5e8896;
+            }
     </style>
 </head>
+
 <body>
     <!-- SIDEBAR -->
     <div class="sidebar">
@@ -1813,6 +1897,9 @@
             <div class="brand-icon"><i class="fas fa-people-roof"></i></div>
             <div class="brand-text">HRMS</div>
         </div>
+
+        <link rel="stylesheet" href="~/css/app-search.css" asp-append-version="true" />
+        <partial name="_AppSearch" />
 
         <!-- Dynamic Menu -->
         <div class="sidebar-menu-wrapper">
@@ -1825,9 +1912,9 @@
                     var companyName = Context.Session.GetString("CompanyName") ?? "";
 
                     var menuItems = new Dictionary<string, List<dynamic>>();
-            var isFullAccess = string.Equals(loginType, "Company", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(userRole, "Company Admin", StringComparison.OrdinalIgnoreCase);
+                    var isFullAccess = string.Equals(loginType, "Company", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(userRole, "Admin", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(userRole, "Company Admin", StringComparison.OrdinalIgnoreCase);
                     var connectionString = _configuration.GetConnectionString("DefaultConnection");
 
                     if (!string.IsNullOrEmpty(userId) || loginType == "Company")
@@ -1915,7 +2002,7 @@
 
                                     using (var cmd = new SqlCommand(query, conn))
                                     {
-                        cmd.Parameters.AddWithValue("@UserId", int.Parse(userId));
+                                        cmd.Parameters.AddWithValue("@UserId", int.Parse(userId));
                                         using (var reader = cmd.ExecuteReader())
                                         {
                                             while (reader.Read())
@@ -1953,9 +2040,17 @@
                     var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
                     var currentAction = ViewContext.RouteData.Values["action"]?.ToString();
 
-                    var mainItems = menuItems.Where(kvp => string.IsNullOrEmpty(kvp.Key) || kvp.Key == "Main").SelectMany(kvp => kvp.Value).ToList();
+                    var mainItems = menuItems.Where(kvp => string.IsNullOrEmpty(kvp.Key) || kvp.Key ==
+              "Main").SelectMany(kvp => kvp.Value).ToList();
                     var groupedItems = menuItems.Where(kvp => !string.IsNullOrEmpty(kvp.Key) && kvp.Key != "Main").ToList();
                 }
+
+                @* <li class="@(currentController == "Home" && currentAction == "Index" ? "active" : "")">
+                    <a asp-route="Dashboard">
+                        <i class="fas fa-chart-line"></i>
+                        <span>Dashboard</span>
+                    </a>
+                </li> *@
 
                 @if (false && mainItems.Any())
                 {
@@ -2012,107 +2107,146 @@
                 }
 
                 @{
-                    var isHrActive = currentController == "HR";
+                    var payrollPages = new[]
+                    {
+                        "Payroll", "SalaryPayout", "TaxBenefits", "PayrollEntry", "PayrollPeriod", "PayrollSettings",
+                        "SalaryComponent", "SalaryStructure", "SalaryStructureAssignment", "BulkSalaryStructureAssignment",
+                        "SalarySlip", "SalaryRegister", "SalaryWithholding", "SalaryPaymentsBasedOnPaymentMode",
+                        "SalaryPaymentsViaEcs", "AdditionalSalary", "EmployeeIncentive", "RetentionBonus",
+                        "IncomeTaxSlab", "IncomeTaxComputation", "IncomeTaxDeductions", "ProfessionalTaxDeductions",
+                        "ProvidentFundDeductions", "EmployeeBenefitApplication", "EmployeeBenefitClaim",
+                        "EmployeeTaxExemptionCategory", "EmployeeTaxExemptionSubCategory",
+                        "EmployeeTaxExemptionDeclaration", "EmployeeTaxExemptionProofSubmission",
+                        "Account", "AccountingDimension", "AccountsPayable", "AccountsReceivable", "CostCenter",
+                        "Currency", "PaymentEntry", "JournalEntry", "GeneralLedger", "BankRemittance"
+                    };
+                    var isPayrollActive = currentController == "HR" && payrollPages.Any(page =>
+                        currentAction == page || currentAction == page + "Details"
+                        || currentAction == "Create" + page || currentAction == "Edit" + page);
+                    var atsPages = new[] { "SmartATS", "ATSCandidate", "ATSJobOpening", "ATSResumeAnalysisReport" };
+                    var isAtsActive = currentController == "HR" && atsPages.Any(page =>
+                        currentAction == page || currentAction == page + "Details"
+                        || currentAction == "Create" + page || currentAction == "Edit" + page);
+                    var isHrActive = currentController == "HR" && !isPayrollActive && !isAtsActive;
                 }
-                    <li class="has-submenu @(isHrActive ? "active open" : "")">
-                        <div>
-                            <a asp-controller="HR" asp-action="Index" class="flex-grow-1 @(isHrActive && string.IsNullOrEmpty(currentAction) ? "active" : "")" style="flex:1;">
-                                <i class="fas fa-users"></i>
-                                <span>HR</span>
+                <li class="has-submenu @(isHrActive ? "active open" : "")">
+                    <div>
+                        <a asp-controller="HR" asp-action="Index"
+                           class="flex-grow-1 @(isHrActive && (currentAction == "Index" || string.IsNullOrEmpty(currentAction)) ? "active" : "")"
+                           style="flex:1;">
+                            <i class="fas fa-users"></i>
+                            <span>HR</span>
+                        </a>
+                        <a href="#hrSubmenu" data-bs-toggle="collapse" role="button"
+                           aria-expanded="@(isHrActive ? "true" : "false")" aria-controls="hrSubmenu"
+                           class="submenu-toggle">
+                            <i class="fas fa-chevron-right submenu-arrow"></i>
+                        </a>
+                    </div>
+                    <ul class="collapse submenu @(isHrActive ? "show" : "")" id="hrSubmenu">
+                        <li>
+                            <a asp-controller="HR" asp-action="Recruitment"
+                               class="@(currentAction == "Recruitment" ? "active" : "")">
+                                Recruitment
                             </a>
-                            <a href="#hrSubmenu" data-bs-toggle="collapse" role="button"
-                               aria-expanded="@(isHrActive ? "true" : "false")" aria-controls="hrSubmenu"
-                               class="submenu-toggle">
-                                <i class="fas fa-chevron-right submenu-arrow"></i>
+                        </li>
+
+                        <li>
+                            <a asp-controller="HR" asp-action="EmployeeLifecycle"
+                               class="@(currentAction == "EmployeeLifecycle" ? "active" : "")">
+                                Employee Lifecycle
                             </a>
-                        </div>
-                        <ul class="collapse submenu @(isHrActive ? "show" : "")" id="hrSubmenu">
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="Recruitment"
-                                   class="@(currentAction == "Recruitment" ? "active" : "")">
-                                    Recruitment
-                                </a>
-                            </li>
+                        </li>
 
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="EmployeeLifecycle"
-                                   class="@(currentAction == "EmployeeLifecycle" ? "active" : "")">
-                                    Employee Lifecycle
-                                </a>
-                            </li>
+                        <li>
+                            <a asp-controller="HR" asp-action="Performance"
+                               class="@(currentAction == "Performance" ? "active" : "")">
+                                Performance
+                            </a>
+                        </li>
 
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="Performance"
-                                   class="@(currentAction == "Performance" ? "active" : "")">
-                                    Performance
-                                </a>
-                            </li>
+                        <li>
+                            <a asp-controller="HR" asp-action="ShiftAndAttendance"
+                               class="@(currentAction == "ShiftAndAttendance" ? "active" : "")">
+                                Shift &amp; Attendance
+                            </a>
+                        </li>
 
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="ShiftAndAttendance"
-                                   class="@(currentAction == "ShiftAndAttendance" ? "active" : "")">
-                                    Shift &amp; Attendance
-                                </a>
-                            </li>
+                        <li>
+                            <a asp-controller="HR" asp-action="ExpenseClaims"
+                               class="@((currentAction == "ExpenseClaims" || currentAction == "ExpenseClaimList") ? "active" : "")">
+                                Expense Claims
+                            </a>
+                        </li>
 
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="ExpenseClaims"
-                                   class="@((currentAction == "ExpenseClaims" || currentAction == "ExpenseClaimList") ? "active" : "")">
-                                    Expense Claims
-                                </a>
-                            </li>
+                        <li>
+                            <a asp-controller="HR" asp-action="Leaves"
+                               class="@(currentAction == "Leaves" ? "active" : "")">
+                                Leaves
+                            </a>
+                        </li>
 
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="Leaves"
-                                   class="@(currentAction == "Leaves" ? "active" : "")">
-                                    Leaves
-                                </a>
-                            </li>
-
-                            <li>
-                                <a asp-controller="HR"
-                                   asp-action="Payroll"
-                                   class="@(currentAction == "Payroll" || currentAction == "SalaryPayout" || currentAction == "TaxBenefits" ? "active" : "")">
-                                    Payroll
-                                </a>
-                            </li>
-
-                            @if (currentAction == "Payroll" || currentAction == "SalaryPayout" || currentAction == "TaxBenefits")
-                            {
-                                <li class="ms-3">
-                                    <a asp-controller="HR"
-                                       asp-action="SalaryPayout"
-                                       class="@(currentAction == "SalaryPayout" ? "active" : "")">
-                                        Salary Payout
-                                    </a>
-                                </li>
-
-                                <li class="ms-3">
-                                    <a asp-controller="HR"
-                                       asp-action="TaxBenefits"
-                                       class="@(currentAction == "TaxBenefits" ? "active" : "")">
-                                        Tax &amp; Benefits
-                                    </a>
-                                </li>
-                            }
-
-                            @* <li>
+                        @* <li>
                                 <a asp-controller="HR"
                                    asp-action="SmartATS"
                                    class="@(currentAction == "SmartATS" ? "active" : "")">
                                     Smart ATS
                                 </a>
                             </li> *@
-                        </ul>
-                    </li>
+                    </ul>
+                </li>
 
-                    <!-- Permissions Menu - Page Access -->
+                <li class="has-submenu @(isPayrollActive ? "active open" : "")">
+                    <div>
+                        <a asp-controller="HR" asp-action="Payroll"
+                           class="flex-grow-1 @(currentController == "HR" && currentAction == "Payroll" ? "active" : "")"
+                           style="flex:1;">
+                            <i class="fa-solid fa-wallet" aria-hidden="true"></i>
+                            <span>Payroll</span>
+                        </a>
+                        <a href="#payrollSubmenu" data-bs-toggle="collapse" role="button"
+                           aria-expanded="@(isPayrollActive ? "true" : "false")" aria-controls="payrollSubmenu"
+                           class="submenu-toggle">
+                            <i class="fas fa-chevron-right submenu-arrow"></i>
+                        </a>
+                    </div>
+                    <ul class="collapse submenu @(isPayrollActive ? "show" : "")" id="payrollSubmenu">
+                        <li>
+                            <a asp-controller="HR" asp-action="SalaryPayout"
+                               class="@(currentController == "HR" && currentAction == "SalaryPayout" ? "active" : "")">
+                                Salary Payout
+                            </a>
+                        </li>
+                        <li>
+                            <a asp-controller="HR" asp-action="TaxBenefits"
+                               class="@(currentController == "HR" && currentAction == "TaxBenefits" ? "active" : "")">
+                                Tax &amp; Benefits
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
+                <li class="has-submenu @(isAtsActive ? "active open" : "")">
+                    <div>
+                        <a asp-controller="HR" asp-action="SmartATS"
+                           class="flex-grow-1 @(currentController == "HR" && currentAction == "SmartATS" ? "active" : "")" style="flex:1;">
+                            <img src="~/images/ats-logo.svg" asp-append-version="true" alt="" width="22" height="22" style="flex-shrink:0;margin-right:14px;" />
+                            <span>ATS</span>
+                        </a>
+                        <a href="#atsSubmenu" data-bs-toggle="collapse" role="button"
+                           aria-expanded="@(isAtsActive ? "true" : "false")" aria-controls="atsSubmenu" class="submenu-toggle">
+                            <i class="fas fa-chevron-right submenu-arrow" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                    <ul class="collapse submenu @(isAtsActive ? "show" : "")" id="atsSubmenu">
+                        <li><a asp-controller="HR" asp-action="SmartATS" class="@(currentAction == "SmartATS" ? "active" : "")">Overview</a></li>
+                        <li><a asp-controller="HR" asp-action="ATSJobOpening" class="@(currentAction.Contains("ATSJobOpening") ? "active" : "")">Job Openings</a></li>
+                        <li><a asp-controller="HR" asp-action="ATSCandidate" class="@(currentAction.Contains("ATSCandidate") ? "active" : "")">Candidates</a></li>
+                        <li><a asp-controller="HR" asp-action="ATSResumeAnalysisReport" class="@(currentAction == "ATSResumeAnalysisReport" ? "active" : "")">Resume Analysis Report</a></li>
+                    </ul>
+                </li>
+
+                <!-- Permissions Menu - Page Access -->
                 @if (isFullAccess)
                 {
                     <li class="d-none @(currentController == "Permissions" ? "active" : "")">
@@ -2164,10 +2298,20 @@
     <div class="main-content">
         <!-- Page Content -->
         @RenderBody()
+        @if (ViewData["ErpConnectionsTarget"] is Erp_Aits.Models.ErpConnectionsTarget connectionsTarget)
+        {
+            @await Html.PartialAsync("_ErpConnections", connectionsTarget)
+        }
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="~/js/app-search.js" asp-append-version="true"></script>
+    <script src="~/js/live-filters.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/css/list-view-filters.css" asp-append-version="true" />
+    <script src="~/js/list-view-filters.js" asp-append-version="true"></script>
+    <link rel="stylesheet" href="~/css/erp-connections.css" asp-append-version="true" />
+    <script src="~/js/erp-connections.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 
     <!-- Modal Containers -->
@@ -2175,51 +2319,52 @@
     <div id="createEventModalContainer"></div>
 
     <style>
-        .portal-dropdown-menu {
-            position: fixed !important;
-            z-index: 2147483000 !important;
-            max-height: 250px !important;
-            overflow-y: auto !important;
-            overflow-x: hidden !important;
-            background: #ffffff !important;
-            border: 1px solid #93a4b8 !important;
-            border-radius: 5px !important;
-            box-shadow: 0 8px 18px rgba(15, 35, 56, .20) !important;
-        }
+            .portal-dropdown-menu {
+                position: fixed !important;
+                z-index: 2147483000 !important;
+                max-height: 250px !important;
+                overflow-y: auto !important;
+                overflow-x: hidden !important;
+                background: #ffffff !important;
+                border: 1px solid #93a4b8 !important;
+                border-radius: 5px !important;
+                box-shadow: 0 8px 18px rgba(15, 35, 56, .20) !important;
+            }
     </style>
     <script>
-        (function () {
-            const selector = '.smart-select__menu, .search-menu, .search-select-menu, .sm';
-            function position(menu) {
-                const input = menu._sourceInput;
-                if (!input || !document.contains(input)) return;
-                const rect = input.getBoundingClientRect();
-                menu.style.left = rect.left + 'px';
-                menu.style.top = (rect.bottom + 4) + 'px';
-                menu.style.width = rect.width + 'px';
-            }
-            function portal(menu) {
-                if (menu.dataset.portalDropdown === 'true') return;
-                const sourceInput = menu.parentElement && menu.parentElement.querySelector('input');
-                if (!sourceInput) return;
-                menu.dataset.portalDropdown = 'true';
-                menu.classList.add('portal-dropdown-menu');
-                menu._sourceInput = sourceInput;
-                document.body.appendChild(menu);
-                position(menu);
-            }
-            function scan(root) {
-                if (root instanceof Element && root.matches(selector)) portal(root);
-                root.querySelectorAll?.(selector).forEach(portal);
-            }
-            scan(document);
-            new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
-                if (node instanceof Element) scan(node);
-            }))).observe(document.body, { childList: true, subtree: true });
-            const reposition = () => document.querySelectorAll('[data-portal-dropdown="true"]').forEach(position);
-            window.addEventListener('scroll', reposition, true);
-            window.addEventListener('resize', reposition);
-        })();
+            (function () {
+                const selector = '.smart-select__menu, .search-menu, .search-select-menu, .sm';
+                function position(menu) {
+                    const input = menu._sourceInput;
+                    if (!input || !document.contains(input)) return;
+                    const rect = input.getBoundingClientRect();
+                    menu.style.left = rect.left + 'px';
+                    menu.style.top = (rect.bottom + 4) + 'px';
+                    menu.style.width = rect.width + 'px';
+                }
+                function portal(menu) {
+                    if (menu.dataset.portalDropdown === 'true') return;
+                    const sourceInput = menu.parentElement && menu.parentElement.querySelector('input');
+                    if (!sourceInput) return;
+                    menu.dataset.portalDropdown = 'true';
+                    menu.classList.add('portal-dropdown-menu');
+                    menu._sourceInput = sourceInput;
+                    document.body.appendChild(menu);
+                    position(menu);
+                }
+                function scan(root) {
+                    if (root instanceof Element && root.matches(selector)) portal(root);
+                    root.querySelectorAll?.(selector).forEach(portal);
+                }
+                scan(document);
+                new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
+                    if (node instanceof Element) scan(node);
+                }))).observe(document.body, { childList: true, subtree: true });
+                const reposition = () => document.querySelectorAll('[data-portal-dropdown="true"]').forEach(position);
+                window.addEventListener('scroll', reposition, true);
+                window.addEventListener('resize', reposition);
+            })();
     </script>
 </body>
+
 </html>

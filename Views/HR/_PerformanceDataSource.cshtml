@@ -1,0 +1,10 @@
+<a asp-controller="HR" asp-action="@ViewContext.RouteData.Values["action"]" asp-route-refresh="true"
+   class="performance-refresh"
+   title="Refresh" aria-label="Refresh this page">
+    <i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i>
+</a>
+<style>
+    .performance-refresh { display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; flex-shrink:0; border:0; border-radius:50%; background:transparent; color:inherit; font-size:14px; text-decoration:none; opacity:.8; transition:background-color .15s ease,opacity .15s ease; }
+    .performance-refresh:hover { color:inherit; background:rgba(255,255,255,.12); opacity:1; }
+    .performance-refresh:focus-visible { color:inherit; outline:2px solid currentColor; outline-offset:2px; opacity:1; }
+</style>

@@ -1,16 +1,31 @@
-﻿@{
-    ViewBag.Title = "Smart ATS";
+@{
+    ViewBag.Title = "ATS — Applicant Tracking System";
+    int? candidateCount = ViewBag.ATSCandidateCount;
+    int? openingCount = ViewBag.ATSJobOpeningCount;
 }
-
-<h4 class="mb-4">Smart ATS</h4>
-
-<div class="d-flex flex-wrap gap-4">
-    <a href="@Url.Action("ATSCandidate", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2">
-        <span>ATS Candidate</span>
-        <span class="badge bg-success-subtle text-success">@ViewBag.ATSCandidateCount</span>
-    </a>
-    <a href="@Url.Action("ATSJobOpening", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2">
-        <span>ATS Job Opening</span>
-        <span class="badge bg-primary-subtle text-primary">@ViewBag.ATSJobOpeningCount</span>
-    </a>
-</div>
+<link rel="stylesheet" href="~/css/ats-workspace.css" asp-append-version="true" />
+<main class="ats-workspace">
+    <header class="ats-header">
+        <div class="ats-header__identity"><span class="ats-logo"><img src="~/images/ats-logo.svg" asp-append-version="true" alt="" width="52" height="52" /></span><div><small>Applicant Tracking System</small><h1>ATS</h1><p>Manage candidates and job openings in one place.</p></div></div>
+        <a asp-controller="HR" asp-action="CreateATSCandidate" class="ats-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Candidate</a>
+    </header>
+    @if (!candidateCount.HasValue || !openingCount.HasValue)
+    {
+        <div class="alert alert-warning mt-3" role="alert">Some ATS counts could not load from ERPNext. Check the API connection and read access to ATS Candidate and ATS Job Opening, then refresh.</div>
+    }
+    <section class="ats-section">
+        <div class="ats-section-heading"><span>Quick access</span><h2>Your recruitment workspace</h2><p class="ats-count-source">Record counts from ERPNext</p></div>
+        <div class="ats-shortcuts">
+            <a asp-controller="HR" asp-action="ATSJobOpening" class="ats-shortcut"><span class="ats-shortcut__icon"><i class="fa-solid fa-briefcase" aria-hidden="true"></i></span><span class="ats-shortcut__text"><strong>ATS Job Openings</strong><small>Manage roles and hiring requirements</small></span><span class="ats-count">@(openingCount?.ToString("N0") ?? "Unavailable")</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a asp-controller="HR" asp-action="ATSCandidate" class="ats-shortcut"><span class="ats-shortcut__icon"><i class="fa-solid fa-user-group" aria-hidden="true"></i></span><span class="ats-shortcut__text"><strong>ATS Candidates</strong><small>Review applications and candidate details</small></span><span class="ats-count">@(candidateCount?.ToString("N0") ?? "Unavailable")</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            <a asp-controller="HR" asp-action="ATSResumeAnalysisReport" class="ats-shortcut"><span class="ats-shortcut__icon"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i></span><span class="ats-shortcut__text"><strong>ATS Resume Analysis Report</strong><small>View resume analysis results from ERPNext</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+        </div>
+    </section>
+    <section class="ats-section">
+        <div class="ats-section-heading"><span>Modules</span><h2>Hiring and candidate management</h2></div>
+        <div class="ats-module-grid">
+            <article class="ats-module"><h3><i class="fa-solid fa-briefcase" aria-hidden="true"></i> Job openings</h3><a asp-controller="HR" asp-action="ATSJobOpening">View job openings <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a asp-controller="HR" asp-action="CreateATSJobOpening">Add job opening <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+            <article class="ats-module"><h3><i class="fa-solid fa-user-group" aria-hidden="true"></i> Candidates</h3><a asp-controller="HR" asp-action="ATSCandidate">View candidates <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a><a asp-controller="HR" asp-action="CreateATSCandidate">Add candidate <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></article>
+        </div>
+    </section>
+</main>

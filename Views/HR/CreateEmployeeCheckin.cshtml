@@ -63,8 +63,15 @@
 }
 
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <span class="leave-ui operations-ui" aria-hidden="true"></span>
-<form asp-action="CreateEmployeeCheckin" method="post">
+<form asp-action="CreateEmployeeCheckin" method="post" class="workforce-ui checkin-create">
+    @Html.AntiForgeryToken()
+    <input asp-for="LocationAccuracyMeters" id="LocationAccuracyMeters" type="hidden" />
+    @if (TempData["ErpNextError"] != null)
+    {
+        <div class="alert alert-danger" role="alert">@TempData["ErpNextError"]</div>
+    }
     <div class="ea-form-header">
         <div class="ea-detail-header-left">
             <a href="@Url.Action("EmployeeCheckin", "HR")" class="ea-back-btn" title="Back to list">←</a>
@@ -133,6 +140,27 @@
         </div>
     </div>
 
+    <section class="ea-section checkin-location-section mb-4" aria-labelledby="checkinLocationTitle">
+        <div class="ea-section-title" id="checkinLocationTitle"><span class="ea-section-icon">⌖</span> Location</div>
+        <div class="row g-3 checkin-coordinates">
+            <div class="col-md-6">
+                <label class="form-label ea-form-label" for="Latitude">Latitude <span class="ea-required">*</span></label>
+                <input asp-for="Latitude" id="Latitude" class="form-control ea-input" type="number" step="any" min="-90" max="90" required readonly placeholder="Fetch device location" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label ea-form-label" for="Longitude">Longitude <span class="ea-required">*</span></label>
+                <input asp-for="Longitude" id="Longitude" class="form-control ea-input" type="number" step="any" min="-180" max="180" required readonly placeholder="Fetch device location" />
+            </div>
+        </div>
+        <div class="checkin-map-toolbar">
+            <button type="button" id="fetchGeolocation" class="btn btn-outline-primary btn-sm">⌖ Fetch Geolocation</button>
+            <span id="geolocationStatus" role="status" aria-live="polite">Fetch the device location. The pin is locked to the GPS coordinates.</span>
+        </div>
+        <label class="form-label ea-form-label" for="checkinMap">Geolocation</label>
+        <div id="checkinMap" class="checkin-map" aria-label="Check-in location map"></div>
+        <small class="ea-hint-text">The shaded circle shows the device's reported accuracy. For a better fix, enable device location and move outdoors, then fetch again.</small>
+    </section>
+
     <div class="ea-mobile-save-bar d-md-none">
         <button type="submit" class="btn btn-dark w-100">💾 Save</button>
     </div>
@@ -144,6 +172,7 @@
     .workforce-ui.checkin-create { max-width: 1080px; margin: 8px auto 40px; padding: 26px; border: 1px solid #c7daea; border-radius: 8px; background: #edf5fb; box-shadow: 0 16px 34px rgba(19,55,91,.10); }
     .workforce-ui.checkin-create .ea-form-header { margin: -26px -26px 24px; padding: 20px 26px; background: #14365d; border-radius: 8px 8px 0 0; }.workforce-ui.checkin-create h4 { color: #fff; font-weight: 760; }.workforce-ui.checkin-create .ea-breadcrumb { color: #a9c7df; }.workforce-ui.checkin-create .ea-back-btn { border-color: #6d94bb; background: #1d4b7d; color: #fff; }.workforce-ui.checkin-create .ea-back-btn:hover { background: #fff; color: #14365d; }
     .workforce-ui.checkin-create .ea-section { border: 1px solid #c8ddec; border-radius: 8px; box-shadow: 0 8px 20px rgba(16,49,82,.07); }.workforce-ui.checkin-create .ea-section-title { color: #173f6b; border-color: #dce8f2; }.workforce-ui.checkin-create .ea-form-label { color: #315879; }.workforce-ui.checkin-create .ea-input { border-color: #b9cee2; border-radius: 6px; }.workforce-ui.checkin-create .ea-input:focus { border-color: #159b84; box-shadow: 0 0 0 3px rgba(21,155,132,.14); }.workforce-ui.checkin-create .btn-dark { border-color: #16a085; background: #108c77; }.workforce-ui.checkin-create .ea-toggle input:checked + .ea-toggle-slider { background: #159b84; }.workforce-ui.checkin-create .ea-segmented-input:checked + .ea-segmented-label { border-color: #159b84; box-shadow: 0 0 0 1px #159b84 inset; }
+    .checkin-location-section .ea-section-title { margin-bottom: 14px; }.checkin-map-toolbar { display:flex; align-items:center; gap:12px; margin:16px 0 12px; }.checkin-map-toolbar .btn { border-color:#b9dce1; color:#087c78; font-weight:700; }.checkin-map-toolbar .btn:hover { color:#fff; background:#087c78; border-color:#087c78; }.checkin-map { height:360px; width:100%; border:1px solid #c8ddec; border-radius:7px; overflow:hidden; background:#e7f0f5; z-index:1; }.checkin-location-section > .ea-hint-text { color:#587788; }.checkin-map-toolbar #geolocationStatus.error { color:#b42318; }.checkin-map-toolbar #geolocationStatus.success { color:#087c78; }
     .ea-form-header {
         display: flex;
         flex-wrap: wrap;
@@ -382,6 +411,7 @@
     }
 </style>
 
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
     (() => {
         const value = document.getElementById('employeeValue');
@@ -399,5 +429,84 @@
         };
         input.addEventListener('focus', render); input.addEventListener('input', () => { value.value = input.value; render(); });
         document.addEventListener('click', event => { if (!event.target.closest('.ec-employee-picker')) menu.hidden = true; });
+    })();
+
+    (() => {
+        const latInput = document.getElementById('Latitude');
+        const lngInput = document.getElementById('Longitude');
+        const fetchButton = document.getElementById('fetchGeolocation');
+        const status = document.getElementById('geolocationStatus');
+        const map = L.map('checkinMap', { scrollWheelZoom: true }).setView([20.5937, 78.9629], 5);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+        let marker = null;
+        let accuracyCircle = null;
+
+        const requiredAccuracy = 5;
+        const drawLocation = (latitude, longitude, accuracy = 0) => {
+            const point = [Number(latitude), Number(longitude)];
+            if (!marker) marker = L.marker(point).addTo(map);
+            else marker.setLatLng(point);
+            if (accuracyCircle) accuracyCircle.setLatLng(point).setRadius(Math.max(Number(accuracy) || 0, 5));
+            else accuracyCircle = L.circle(point, { radius: Math.max(Number(accuracy) || 0, 5), color: '#078f83', weight: 1, fillColor: '#078f83', fillOpacity: .12 }).addTo(map);
+            if (accuracy > 0) map.fitBounds(accuracyCircle.getBounds().pad(.15), { maxZoom: 17 });
+            else map.setView(point, 17);
+        };
+        const setLocation = (latitude, longitude, accuracy) => {
+            drawLocation(latitude, longitude, accuracy);
+            latInput.value = Number(latitude).toFixed(7);
+            lngInput.value = Number(longitude).toFixed(7);
+            document.getElementById('LocationAccuracyMeters').value = Number(accuracy).toString();
+        };
+
+        const initialLat = Number.parseFloat(latInput.value);
+        const initialLng = Number.parseFloat(lngInput.value);
+        const initialAccuracy = Number.parseFloat(document.getElementById('LocationAccuracyMeters').value);
+        if (Number.isFinite(initialLat) && Number.isFinite(initialLng) && Number.isFinite(initialAccuracy) && initialAccuracy <= requiredAccuracy) setLocation(initialLat, initialLng, initialAccuracy);
+        fetchButton.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                status.className = 'error';
+                status.textContent = 'This browser cannot provide your location.';
+                return;
+            }
+            fetchButton.disabled = true;
+            latInput.value = '';
+            lngInput.value = '';
+            document.getElementById('LocationAccuracyMeters').value = '';
+            status.className = '';
+            status.textContent = 'Finding the best available device location…';
+            let bestPosition = null;
+            let watchId = null;
+            let finished = false;
+            const finish = error => {
+                if (finished) return;
+                finished = true;
+                if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+                if (bestPosition) {
+                    const accuracy = bestPosition.coords.accuracy;
+                    setLocation(bestPosition.coords.latitude, bestPosition.coords.longitude, accuracy);
+                    if (accuracy <= requiredAccuracy) {
+                        status.className = 'success';
+                        status.textContent = `GPS accuracy ±${accuracy.toFixed(1)} m. 5 m target reached.`;
+                    } else {
+                        status.className = '';
+                        status.textContent = `Best available GPS accuracy is ±${Math.round(accuracy)} m. Coordinates are filled with this reading; try outdoors and fetch again for better accuracy.`;
+                    }
+                    fetchButton.disabled = false;
+                } else {
+                    status.className = 'error';
+                    status.textContent = error?.code === 1 ? 'Location permission was denied. Allow location access and try again.' : 'Could not get a device location. Check device settings and retry.';
+                    fetchButton.disabled = false;
+                }
+            };
+            watchId = navigator.geolocation.watchPosition(position => {
+                if (!bestPosition || position.coords.accuracy < bestPosition.coords.accuracy) bestPosition = position;
+                const accuracy = bestPosition.coords.accuracy;
+                setLocation(bestPosition.coords.latitude, bestPosition.coords.longitude, accuracy);
+                status.textContent = `Improving GPS fix… (±${accuracy.toFixed(1)} m; 5 m is the target)`;
+                if (accuracy <= requiredAccuracy) finish();
+            }, error => finish(error), { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+            window.setTimeout(() => finish(), 30000);
+        });
+        window.setTimeout(() => map.invalidateSize(), 150);
     })();
 </script>

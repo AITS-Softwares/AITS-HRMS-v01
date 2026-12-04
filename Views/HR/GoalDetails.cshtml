@@ -1,6 +1,6 @@
 @model Erp_Aits.Models.Goal
 @{
-    ViewBag.Title = "Goal " + Model.Id;
+    ViewBag.Title = "Goal " + Model.ErpNextId;
 }
 
 @if (TempData["Success"] != null)
@@ -18,7 +18,7 @@
     </div>
 }
 
-<form asp-action="UpdateGoal" asp-controller="HR" asp-route-id="@Model.Id" method="post" class="performance-ui performance-form-shell">
+<form asp-action="UpdateGoal" asp-controller="HR" asp-route-id="@Model.ErpNextId" method="post" class="performance-ui performance-form-shell">
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="ErpNextId" />
 
@@ -28,7 +28,7 @@
             @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
             {
                 ["AttachmentMasterType"] = "Goal",
-                ["AttachmentRecordId"] = Model.Id
+                ["AttachmentRecordId"] = Model.ErpNextId
             })
             <a href="@Url.Action("Goal", "HR")" class="btn btn-outline-secondary btn-sm">Back</a>
             <button type="submit" class="btn btn-dark btn-sm">Save</button>
@@ -68,7 +68,7 @@
             </div>
             <div class="col-md-6">
                 <label asp-for="Employee" class="form-label">Employee</label>
-                <input asp-for="Employee" class="form-control" required />
+                <input asp-for="Employee" class="form-control" readonly />
             </div>
 
             <div class="col-md-6">
@@ -106,7 +106,7 @@
     </div>
 </form>
 
-<form asp-action="DeleteGoal" asp-controller="HR" asp-route-id="@Model.Id" method="post" id="deleteGoalForm" class="d-none">
+<form asp-action="DeleteGoal" asp-controller="HR" asp-route-id="@Model.ErpNextId" method="post" id="deleteGoalForm" class="d-none">
     @Html.AntiForgeryToken()
 </form>
 
@@ -132,7 +132,7 @@
         }
 
         function confirmGoalDelete() {
-            if (confirm('Delete this Goal from ERPNext and HRMS?')) {
+            if (confirm('Delete this Goal from ERPNext?')) {
                 document.getElementById('deleteGoalForm').submit();
             }
         }

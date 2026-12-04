@@ -192,9 +192,11 @@
 </style>
 
 <section class="employee-details-shell">
+@await Html.PartialAsync("_ApprovalWorkflow", new Erp_Aits.Models.WorkflowPanelTarget("Employee", Model.ErpNextId))
 <div class="employee-details-header d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Employee - @Model.FullName</h4>
-    <div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <a asp-controller="HR" asp-action="Employee" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-2" title="Back to employees"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a>
         <form asp-action="DeleteEmployee" method="post" style="display:inline;" onsubmit="return confirm('Delete this employee? This also removes it from ERPNext.');">
             <input type="hidden" name="id" value="@Model.Id" />
             <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>

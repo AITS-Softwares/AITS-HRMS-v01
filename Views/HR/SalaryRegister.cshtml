@@ -1,6 +1,8 @@
-@model IEnumerable<Erp_Aits.Models.SalaryRegister>
+﻿@model IEnumerable<Erp_Aits.Models.SalaryRegister>
+@inject Erp_Aits.Services.PayrollEntryPermissions PayrollPermissions
 @{
     ViewBag.Title = "Payroll Entry";
+    var bulkAccess = await PayrollPermissions.GetAsync(Context);
 }
 
 <style>
@@ -57,15 +59,39 @@
         <div class="salary-register__metric"><span>Submitted registers</span><strong>@Model.Count(x => string.Equals(x.Status, "Submitted", StringComparison.OrdinalIgnoreCase))</strong></div>
     </section>
 
+    <form id="payrollEntryActionsForm" asp-controller="PayrollEntryActions" asp-action="Execute" asp-antiforgery="false" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="action" id="payrollBulkAction" />
+        <input type="hidden" name="value" id="payrollBulkValue" />
+        <input type="hidden" name="field" id="payrollBulkField" />
     <section class="salary-register__panel">
-        <div class="salary-register__tools"><h5>Payroll Entries</h5><input id="payrollEntryIdSearch" class="salary-register__search" type="search" placeholder="Search Payroll Entry ID" aria-label="Search Payroll Entry ID" /></div>
+        <div class="salary-register__tools payroll-entry-tools">
+            <div><h5>Payroll Entries</h5><span id="payrollSelectionCount" aria-live="polite">0 selected</span></div>
+            <input id="payrollEntryIdSearch" class="salary-register__search" type="search" placeholder="Search Payroll Entry ID" aria-label="Search Payroll Entry ID" />
+            <details class="payroll-actions-menu" id="payrollActionsMenu">
+                <summary class="salary-register__add" aria-disabled="true">Actions</summary>
+                <div class="payroll-actions-options">
+                    <button type="button" data-payroll-action="edit" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Edit</button>
+                    <button type="button" data-payroll-action="export" data-permitted="@(bulkAccess.CanView ? "true" : "false")" disabled>Export</button>
+                    <button type="button" data-payroll-action="assign" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Assign To</button>
+                    <button type="button" data-payroll-action="clear-assignment" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Clear Assignment</button>
+                    <button type="button" data-payroll-action="assignment-rule" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Apply Assignment Rule</button>
+                    <button type="button" data-payroll-action="tags" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Add Tags</button>
+                    <button type="button" data-payroll-action="submit" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Submit</button>
+                    <button type="button" data-payroll-action="cancel" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Cancel</button>
+                    <button type="button" data-payroll-action="delete" data-permitted="@(bulkAccess.CanDelete ? "true" : "false")" disabled>Delete</button>
+                    <button type="button" data-payroll-action="payout" data-permitted="@(bulkAccess.CanEdit ? "true" : "false")" disabled>Salary Payout — Prepare Draft</button>
+                </div>
+            </details>
+        </div>
+        @if (!bulkAccess.CanEdit) { <p class="payroll-permission-note">Payroll changes require administrator or payroll edit permission.</p> }
         @if (Model.Any())
         {
-            <div class="table-responsive"><table class="table"><thead><tr><th>Register</th><th>Company</th><th>Payroll Period</th><th>Frequency</th><th>Employees</th><th>Status</th></tr></thead><tbody>
+            <div class="table-responsive"><table class="table"><thead><tr><th class="payroll-checkbox-cell"><input type="checkbox" id="payrollSelectAll" aria-label="Select all visible Payroll Entries" disabled="@(!bulkAccess.CanView)" /></th><th>Register</th><th>Company</th><th>Payroll Period</th><th>Frequency</th><th>Employees</th><th>Status</th></tr></thead><tbody>
             @foreach (var item in Model)
             {
                 var statusClass = "status-" + (item.Status ?? "Draft").ToLowerInvariant().Replace(" ", "-");
-                <tr data-payroll-entry-id="@item.Name"><td class="salary-register__code"><a asp-action="PayrollEntryDetails" asp-route-id="@item.Name">@item.Name</a></td><td>@item.Company</td><td><div>@item.StartDate.ToString("dd MMM yyyy") - @item.EndDate.ToString("dd MMM yyyy")</div><small class="salary-register__muted">Posted @item.PostingDate.ToString("dd MMM yyyy")</small></td><td>@item.PayrollFrequency</td><td>@(item.NumberOfEmployees?.ToString() ?? "-")</td><td><span class="salary-register__status @statusClass">@item.Status</span></td></tr>
+                <tr data-payroll-entry-id="@item.Name" data-docstatus="@item.DocStatus"><td class="payroll-checkbox-cell"><input type="checkbox" name="ids" value="@item.Name" class="payroll-row-select" aria-label="Select @item.Name" disabled="@(!bulkAccess.CanView)" /></td><td class="salary-register__code"><a data-payroll-detail-link asp-action="PayrollEntryDetails" asp-route-id="@item.Name">@item.Name</a></td><td>@item.Company</td><td><div>@item.StartDate.ToString("dd MMM yyyy") - @item.EndDate.ToString("dd MMM yyyy")</div><small class="salary-register__muted">Posted @item.PostingDate.ToString("dd MMM yyyy")</small></td><td>@item.PayrollFrequency</td><td>@(item.NumberOfEmployees?.ToString() ?? "-")</td><td><span class="salary-register__status @statusClass">@item.Status</span></td></tr>
             }
             </tbody></table></div>
         }
@@ -74,17 +100,31 @@
             <div class="salary-register__empty"><strong>No payroll entries yet</strong><span>Create a payroll entry to begin preparing salary slips.</span><div class="mt-3"><a asp-action="CreatePayrollEntry" class="salary-register__add">Create Payroll Entry</a></div></div>
         }
     </section>
+    </form>
+
 </div>
-<script>
-    (function () {
-        const search = document.getElementById('payrollEntryIdSearch');
-        const rows = Array.from(document.querySelectorAll('[data-payroll-entry-id]'));
-        if (!search) return;
-        search.addEventListener('input', function () {
-            const value = search.value.trim().toLowerCase();
-            rows.forEach(function (row) {
-                row.style.display = !value || row.dataset.payrollEntryId.toLowerCase().includes(value) ? '' : 'none';
-            });
-        });
-    })();
-</script>
+<link rel="stylesheet" href="~/css/payroll-entry-actions.css" asp-append-version="true" />
+<dialog id="payrollActionDialog" class="payroll-action-dialog">
+    <h3 id="payrollActionTitle">Payroll action</h3>
+    <p id="payrollActionDescription"></p>
+    <p id="payrollActionEntries" class="payroll-action-entries"></p>
+    <div id="payrollActionFieldGroup" hidden>
+        <label for="payrollActionField">Field to update</label>
+        <select id="payrollActionField">
+            <option value="branch">Branch</option><option value="department">Department</option>
+            <option value="designation">Designation</option><option value="cost_center">Cost Center</option>
+            <option value="project">Project</option><option value="payment_account">Payment Account</option>
+            <option value="payroll_payable_account">Payroll Payable Account</option>
+        </select>
+    </div>
+    <div id="payrollActionValueGroup" hidden>
+        <label for="payrollActionValue" id="payrollActionValueLabel">Values</label>
+        <input id="payrollActionValue" type="text" maxlength="1500" autocomplete="off" />
+    </div>
+    <div class="payroll-dialog-actions">
+        <button type="button" id="payrollActionDismiss" class="btn btn-outline-secondary">Back</button>
+        <button type="button" id="payrollActionConfirm" class="btn btn-primary">Confirm</button>
+    </div>
+</dialog>
+<p id="payrollActionStatus" role="status" aria-live="polite"></p>
+<script src="~/js/payroll-entry-actions.js" asp-append-version="true"></script>

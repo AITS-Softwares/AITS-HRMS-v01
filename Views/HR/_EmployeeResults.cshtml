@@ -1,0 +1,31 @@
+﻿@model List<Erp_Aits.Models.Employee>
+<section class="employee-table-panel" data-result-count="@Model.Count"><table class="table employee-table align-middle mb-0">
+    <thead>
+        <tr>
+            <th>Full Name</th>
+            <th>Status</th>
+            <th>Designation</th>
+            <th>ID</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var emp in Model)
+        {
+            <tr onclick="location.href='@Url.Action("EditEmployee", "HR", new { id = emp.Id })'">
+                <td><span class="employee-name">@(string.IsNullOrWhiteSpace(emp.FullName) ? $"{emp.FirstName} {emp.LastName}".Trim() : emp.FullName)</span></td>
+                <td>
+                    <span class="employee-status-badge @(emp.Status == "Active" ? "is-active" : "is-inactive")">
+                        @emp.Status
+                    </span>
+                </td>
+                <td>@(string.IsNullOrEmpty(emp.Designation) ? "-" : emp.Designation)</td>
+                <td><span class="employee-id">@(string.IsNullOrEmpty(emp.EmployeeCode) ? emp.ErpNextId : emp.EmployeeCode)</span></td>
+            </tr>
+        }
+    </tbody>
+</table></section>
+
+@if (!Model.Any())
+{
+    <div class="employee-empty-state">No employees match your filters.</div>
+}

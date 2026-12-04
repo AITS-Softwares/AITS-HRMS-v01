@@ -1,0 +1,25 @@
+.leave-create-page { padding: 24px; border: 1px solid #d3e3ed; border-radius: 10px; background: linear-gradient(135deg,#edf7fb,#f6fbfc 65%,#ecf3f9); }
+.leave-create-page .form-header { gap: 20px; }
+.leave-create-page .form-header .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.leave-create-page .form-header .btn-outline-light { border-color: #ffffff80; background: transparent; color: white; }
+.leave-create-page .form-header .btn-outline-light:hover { background: #ffffff18; border-color: white; }
+.leave-create-page .section h6 { display: flex; align-items: center; gap: 9px; }
+.leave-create-page .section h6 i { color: #008980; font-size: 14px; }
+.leave-create-page .section:last-child { margin-bottom: 0; }
+.leave-create-page .form-control-color { width: 100%; height: 42px; padding: 5px; }
+.leave-create-page .alert { margin: 0 0 18px !important; border-radius: 7px; }
+.leave-create-page .leave-picker { position: relative; min-width: 0; }
+.leave-create-page .leave-picker-native { display: none; }
+.leave-create-page .leave-picker input { width: 100%; padding-right: 40px; }
+.leave-create-page .leave-picker-toggle { position: absolute; right: 1px; top: 1px; width: 36px; height: 38px; padding: 0; border: 0; border-radius: 0 5px 5px 0; background: transparent; color: #628394; font-size: 11px; }
+.leave-create-page .leave-picker-toggle:hover { background: #edf8f6; color: #008980; }
+.leave-create-page .leave-picker.is-open { z-index: 30; }
+.leave-create-page .leave-picker.is-open .leave-picker-toggle i { transform: rotate(180deg); }
+.leave-create-page .leave-picker-menu { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 31; max-height: 260px; overflow: auto; overscroll-behavior: contain; padding: 5px; border: 1px solid #c8dce5; border-radius: 7px; background: white; box-shadow: 0 10px 28px #153b5b20; scrollbar-width: thin; }
+.leave-create-page .leave-picker-menu[hidden] { display: none; }
+.leave-create-page .leave-picker-option { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 4px; background: transparent; color: #24495e; font: inherit; font-size: 13px; text-align: left; overflow-wrap: anywhere; }
+.leave-create-page .leave-picker-option:hover,
+.leave-create-page .leave-picker-option.is-highlighted { background: #edf8f6; color: #087f7b; }
+.leave-create-page .leave-picker-option[aria-selected="true"] { background: #e0f3ef; color: #087f7b; font-weight: 650; }
+.leave-create-page .leave-picker-empty { padding: 14px 12px; color: #75909e; font-size: 13px; }
+@media(max-width:650px) { .leave-create-page { padding: 14px; } .leave-create-page .leave-detail-actions .btn { flex: 1; } }

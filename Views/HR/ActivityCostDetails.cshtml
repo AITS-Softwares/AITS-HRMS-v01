@@ -6,6 +6,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h4 class="mb-0">Activity Cost #@Model.Id</h4>
     <div class="d-flex gap-2">
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Activity Cost", ["AttachmentRecordId"] = Model.Id })
         <a href="/HR/ActivityCost" class="btn btn-outline-secondary btn-sm">Back</a>
         <form method="post" action="@Url.Action("DeleteActivityCost", "HR", new { id = Model.Id })" onsubmit="return confirm('Delete this Activity Cost from ERPNext and HRMS?');">
             <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>

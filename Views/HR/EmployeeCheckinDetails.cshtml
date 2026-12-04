@@ -1,6 +1,7 @@
 ﻿@model Erp_Aits.Models.EmployeeCheckin
 
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <span class="leave-ui operations-ui" aria-hidden="true"></span>
 @{
     ViewBag.Title = Model.EmployeeName + " - " + Model.EmployeeCheckinCode;
@@ -20,6 +21,10 @@
     </div>
 
     <div class="d-flex gap-2">
+        @if (!string.IsNullOrWhiteSpace(ViewBag.CheckinMapUrl as string))
+        {
+            <a class="btn btn-outline-light btn-sm" href="@ViewBag.CheckinMapUrl" target="_blank" rel="noopener">View check-in location</a>
+        }
         @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Employee Checkin", ["AttachmentRecordId"] = Model.Id })
         <a href="@Url.Action("EmployeeCheckin", "HR")"
            class="btn btn-outline-secondary btn-sm">
@@ -37,6 +42,18 @@
 @if (TempData["ErpNextError"] != null)
 {
     <div class="alert alert-danger mb-3">@TempData["ErpNextError"]</div>
+}
+
+@if (ViewBag.CheckinLatitude != null && ViewBag.CheckinLongitude != null)
+{
+    <section class="saved-checkin-location mb-4">
+        <div class="saved-checkin-location-heading">
+            <div><span class="saved-checkin-location-eyebrow">CHECK-IN LOCATION</span><h5>Geolocation</h5></div>
+            <a class="btn btn-outline-secondary btn-sm" href="@ViewBag.CheckinMapUrl" target="_blank" rel="noopener">Open in Google Maps ↗</a>
+        </div>
+        <div class="saved-checkin-coordinates"><span><small>Latitude</small><strong>@ViewBag.CheckinLatitude</strong></span><span><small>Longitude</small><strong>@ViewBag.CheckinLongitude</strong></span></div>
+        <div id="savedCheckinMap" class="saved-checkin-map" aria-label="Saved check-in location map"></div>
+    </section>
 }
 
 <form method="post" action="@Url.Action("UpdateEmployeeCheckin", "HR", new { id = Model.Id })">
@@ -170,6 +187,33 @@
     .main-content { padding-top: 20px; }
     .workforce-ui.checkin-details { max-width: 1080px; margin: 8px auto 40px; padding: 26px; border: 1px solid #c7daea; border-radius: 8px; background: #edf5fb; box-shadow: 0 16px 34px rgba(19,55,91,.10); }.workforce-ui.checkin-details > .d-flex:first-child { margin: -26px -26px 24px; padding: 20px 26px; background: #14365d; border-radius: 8px 8px 0 0; }.workforce-ui.checkin-details h4 { color: #fff; font-weight: 760; }.workforce-ui.checkin-details .text-muted { color: #b7d0e7!important; }.workforce-ui.checkin-details .btn { border-radius: 6px; font-weight: 700; }.workforce-ui.checkin-details .btn-dark { border-color: #16a085; background: #108c77; }.workforce-ui.checkin-details .btn-outline-secondary { border-color: #91acc7; color: #e7f1fb; }.workforce-ui.checkin-details .btn-outline-secondary:hover { background: #fff; color: #163d64; }.workforce-ui.checkin-details .card { border: 1px solid #c8ddec; border-radius: 8px; box-shadow: 0 8px 20px rgba(16,49,82,.07); }.workforce-ui.checkin-details .form-label { color: #315879; font-weight: 720; }.workforce-ui.checkin-details .form-control, .workforce-ui.checkin-details .form-select { min-height: 42px; border-color: #b9cee2; border-radius: 6px; }.workforce-ui.checkin-details .form-control:focus, .workforce-ui.checkin-details .form-select:focus { border-color: #159b84; box-shadow: 0 0 0 3px rgba(21,155,132,.14); }.workforce-ui.checkin-details .form-control[readonly] { background: #f2f7fb; }.workforce-ui.checkin-details .form-check-input:checked { background-color: #159b84; border-color: #159b84; }
 </style>
+
+<style>
+    .saved-checkin-location{padding:20px;border:1px solid #c8ddec;border-radius:8px;background:#fff;box-shadow:0 8px 20px rgba(16,49,82,.07)}
+    .saved-checkin-location-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .saved-checkin-location-heading h5{margin:3px 0 0;color:#173f6b;font-weight:750}
+    .saved-checkin-location-eyebrow{color:#078b83;font-size:11px;font-weight:800;letter-spacing:.08em}
+    .saved-checkin-location .btn{border-color:#b9dce1;color:#087c78}
+    .saved-checkin-coordinates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+    .saved-checkin-coordinates span{padding:10px 12px;border:1px solid #d7e5ef;border-radius:6px;background:#f6fafc}
+    .saved-checkin-coordinates small,.saved-checkin-coordinates strong{display:block}
+    .saved-checkin-coordinates small{color:#668098}
+    .saved-checkin-coordinates strong{color:#17486c;font-weight:700}
+    .saved-checkin-map{height:320px;border:1px solid #c8ddec;border-radius:7px;overflow:hidden;background:#e7f0f5;z-index:1}
+</style>
+
+@if (ViewBag.CheckinLatitude != null && ViewBag.CheckinLongitude != null)
+{
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+        (() => {
+            const point = [Number('@ViewBag.CheckinLatitude'), Number('@ViewBag.CheckinLongitude')];
+            const map = L.map('savedCheckinMap', { scrollWheelZoom: false, dragging: false }).setView(point, 17);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+            L.marker(point).addTo(map);
+        })();
+    </script>
+}
 
 @if (editMode)
 {

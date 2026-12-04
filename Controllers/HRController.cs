@@ -1,4 +1,4 @@
-﻿using Erp_Aits.Models;
+using Erp_Aits.Models;
 using Erp_Aits.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 namespace Erp_Aits.Controllers
 {
-    public class HRController : Controller
+    public partial class HRController : Controller
     {
         // ERPNext Holiday List gets countries and their subdivisions from the
         // Python `holidays` package, not from a Subdivision DocType.  Keep the
@@ -284,7 +284,7 @@ namespace Erp_Aits.Controllers
             try
             {
                 var response = await _erpNextService.GetAsync(
-                    "/api/resource/Payroll%20Entry?fields=[\"name\",\"posting_date\",\"company\",\"payroll_frequency\",\"start_date\",\"end_date\",\"status\",\"number_of_employees\"]&order_by=modified%20desc&limit_page_length=100");
+                    "/api/resource/Payroll%20Entry?fields=[\"name\",\"posting_date\",\"company\",\"payroll_frequency\",\"start_date\",\"end_date\",\"status\",\"docstatus\",\"number_of_employees\"]&order_by=modified%20desc&limit_page_length=100");
                 var data = JObject.Parse(response)["data"] as JArray;
                 if (data != null)
                 {
@@ -299,6 +299,7 @@ namespace Erp_Aits.Controllers
                             StartDate = ParseErpDate(item["start_date"]),
                             EndDate = ParseErpDate(item["end_date"]),
                             Status = item["status"]?.ToString() ?? "Draft",
+                            DocStatus = item["docstatus"]?.ToObject<int?>() ?? -1,
                             NumberOfEmployees = item["number_of_employees"]?.ToObject<int?>()
                         });
                     }
@@ -567,6 +568,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "edit");
                 if (string.IsNullOrWhiteSpace(model.Company) || string.IsNullOrWhiteSpace(model.Currency) || string.IsNullOrWhiteSpace(model.PayrollPayableAccount) || model.StartDate == default || model.EndDate == default || model.EndDate < model.StartDate)
                     throw new InvalidOperationException("Complete the required company, currency, payable account, and valid payroll dates.");
                 var existing = JObject.Parse(await _erpNextService.GetAsync(
@@ -601,6 +603,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "edit");
                 var doc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
                 var start = doc["start_date"]?.ToObject<DateTime?>() ?? throw new InvalidOperationException("Set the payroll Start Date first.");
                 var end = doc["end_date"]?.ToObject<DateTime?>() ?? throw new InvalidOperationException("Set the payroll End Date first.");
@@ -625,6 +628,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "submit");
                 var doc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
                 if (doc["docstatus"]?.ToObject<int?>() != 0)
@@ -700,6 +704,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "edit");
                 var doc = JObject.Parse(await _erpNextService.GetAsync(
                     "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
@@ -736,6 +741,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "process");
                 var doc = JObject.Parse(await _erpNextService.GetAsync(
                     "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
@@ -774,6 +780,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "process");
                 var doc = JObject.Parse(await _erpNextService.GetAsync(
                     "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
@@ -828,6 +835,7 @@ namespace Erp_Aits.Controllers
             if (status is not (1 or 2)) return RedirectToAction(nameof(PayrollEntryDetails), new { id });
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, status == 1 ? "submit" : "cancel");
                 var document = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject;
                 if (document == null) throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
                 if (status == 1)
@@ -4164,12 +4172,13 @@ namespace Erp_Aits.Controllers
         ////public HRController(IConfiguration configuration, ErpNextService erpNextService)
         //{
         //    _configuration = configuration;
-        public HRController(IConfiguration configuration, ErpNextService erpNextService)
+        public HRController(IConfiguration configuration, ErpNextService erpNextService, PerformanceErpNextData performanceData)
         {
 
 
             _configuration = configuration;
             _erpNextService = erpNextService;
+            _performanceData = performanceData;
             _connectionString = configuration.GetConnectionString("DefaultConnection");
             //string connStr = _configuration.GetConnectionString("DefaultConnection");
 
@@ -4431,33 +4440,7 @@ namespace Erp_Aits.Controllers
 
         // GET: HR/EmployeePerformanceFeedback
         // GET: HR/EmployeePerformanceFeedback
-        [HttpGet]
-        [Route("HR/EmployeePerformanceFeedback")]
-        public async Task<ActionResult> EmployeePerformanceFeedback(string id, string forEmployee, string employeeName, string reviewer, string appraisal)
-        {
-            if (ShouldRefreshFromErpNext())
-            {
-                try
-                {
-                    await SyncEmployeePerformanceFeedbackFromErpNextInternal();
-                }
-                catch (Exception ex)
-                {
-                    TempData["ErpNextError"] =
-                        "ERPNext refresh failed: " +
-                        CleanEmployeePerformanceFeedbackErpError(ex.Message);
-                }
-            }
 
-            ViewBag.IdFilter = id;
-            ViewBag.ForEmployeeFilter = forEmployee;
-            ViewBag.EmployeeNameFilter = employeeName;
-            ViewBag.ReviewerFilter = reviewer;
-            ViewBag.AppraisalFilter = appraisal;
-
-            var list = _employeePerformanceFeedbackService.GetAll(id, forEmployee, employeeName, reviewer, appraisal);
-            return View("~/Views/HR/EmployeePerformanceFeedback.cshtml", list);
-        }
 
 
 
@@ -4472,7 +4455,7 @@ namespace Erp_Aits.Controllers
                 // ============================================================
 
                 string employeeResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Employee" +
                         "?fields=[\"name\",\"employee_name\",\"company\",\"status\"]" +
                         "&filters=[[\"status\",\"=\",\"Active\"]]" +
@@ -4502,7 +4485,7 @@ namespace Erp_Aits.Controllers
                 // ============================================================
 
                 string appraisalResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal" +
                         "?fields=[\"name\",\"employee\",\"employee_name\",\"appraisal_template\",\"appraisal_cycle\",\"docstatus\"]" +
                         "&filters=[[\"docstatus\",\"!=\",2]]" +
@@ -4531,7 +4514,7 @@ namespace Erp_Aits.Controllers
 
 
                 string templateListResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal%20Template" +
                         "?fields=[\"name\"]" +
                         "&limit_page_length=5000"
@@ -4574,7 +4557,7 @@ namespace Erp_Aits.Controllers
                         try
                         {
                             string templateResponse =
-                                await _erpNextService.GetAsync(
+                                await _performanceData.GetAsync(
                                     "/api/resource/Appraisal%20Template/" +
                                     Uri.EscapeDataString(
                                         templateName
@@ -4718,7 +4701,7 @@ namespace Erp_Aits.Controllers
 
 
                 string appraisalResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal/" +
                         Uri.EscapeDataString(
                             appraisal
@@ -4781,7 +4764,7 @@ namespace Erp_Aits.Controllers
                 // ============================================================
 
                 string templateResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal%20Template/" +
                         Uri.EscapeDataString(
                             template
@@ -5093,27 +5076,9 @@ namespace Erp_Aits.Controllers
         public async Task<ActionResult>
       SyncEmployeePerformanceFeedbackFromErpNext()
         {
-            try
-            {
-                var result = await SyncEmployeePerformanceFeedbackFromErpNextInternal();
-
-                TempData["Success"] =
-                    "Employee Performance Feedback sync completed. " +
-                    "New: " + result.inserted +
-                    ", Updated: " + result.updated +
-                    ", Failed: " + result.failed + ".";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "ERPNext sync failed: "
-                    + CleanEmployeePerformanceFeedbackErpError(ex.Message);
-            }
-
-
-            return RedirectToAction(
-                "EmployeePerformanceFeedback"
-            );
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
+            return RedirectToAction("EmployeePerformanceFeedback");
         }
 
         private async Task<(int inserted, int updated, int failed)> SyncEmployeePerformanceFeedbackFromErpNextInternal()
@@ -5793,86 +5758,8 @@ namespace Erp_Aits.Controllers
         [Route("HR/SyncEmployeePerformanceFeedbackToServerToErpNext")]
         public async Task<ActionResult> SyncEmployeePerformanceFeedbackToServerToErpNext()
         {
-            int successCount = 0;
-            int failCount = 0;
-
-            try
-            {
-                var unsynced = _employeePerformanceFeedbackService.GetUnsynced();
-
-                foreach (var model in unsynced)
-                {
-                    try
-                    {
-                        // Ensure Employee exists in ERPNext before pushing link
-                        if (!string.IsNullOrWhiteSpace(model.ForEmployee))
-                        {
-                            await EnsureDocExistsAsync("Employee", model.ForEmployee);
-                        }
-
-                        // Map child table: feedback_ratings
-                        var ratingsList = new List<object>();
-                        if (model.FeedbackRatings != null)
-                        {
-                            foreach (var r in model.FeedbackRatings)
-                            {
-                                if (string.IsNullOrWhiteSpace(r.Criteria)) continue;
-                                ratingsList.Add(new
-                                {
-                                    criteria = r.Criteria,
-                                    per_weightage = r.Weightage,
-                                    rating = r.Rating
-                                });
-                            }
-                        }
-
-                        var payload = new
-                        {
-                            employee = model.ForEmployee,
-                            employee_name = model.EmployeeName,
-                            reviewer = model.Reviewer,
-                            company = model.Company,
-                            added_on = model.AddedOn.ToString("yyyy-MM-dd HH:mm:ss"),
-                            appraisal = model.Appraisal,
-                            feedback = model.Feedback,
-                            total_score = model.TotalScore,
-                            feedback_ratings = ratingsList
-                        };
-
-                        var responseJson = await _erpNextService.PostAsync("/api/resource/Employee%20Performance%20Feedback", payload);
-                        dynamic responseParsed = JsonConvert.DeserializeObject(responseJson);
-                        string erpNextId = responseParsed?.data?.name;
-
-                        if (!string.IsNullOrEmpty(erpNextId))
-                        {
-                            _employeePerformanceFeedbackService.UpdateErpNextId(model.Id, erpNextId);
-                            successCount++;
-                        }
-                    }
-                    catch
-                    {
-                        failCount++;
-                    }
-                }
-
-                if (successCount > 0)
-                {
-                    TempData["Success"] = $"Synced {successCount} local feedback record(s) to ERPNext successfully!" + (failCount > 0 ? $" ({failCount} failed)" : "");
-                }
-                else if (failCount > 0)
-                {
-                    TempData["ErpNextError"] = $"Failed to sync {failCount} record(s) to ERPNext.";
-                }
-                else
-                {
-                    TempData["Success"] = "All local records are already synced with ERPNext!";
-                }
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = "Push error: " + ex.Message;
-            }
-
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
             return RedirectToAction("EmployeePerformanceFeedback");
         }
 
@@ -7321,483 +7208,7 @@ namespace Erp_Aits.Controllers
 
 
 
-        [HttpPost]
-        [Route("HR/CreateEmployeePerformanceFeedback")]
-        public async Task<ActionResult> CreateEmployeePerformanceFeedback(
-    EmployeePerformanceFeedback model)
-        {
-            try
-            {
-                // ============================================================
-                // 1. BASIC REQUIRED VALIDATION
-                // ============================================================
 
-                if (string.IsNullOrWhiteSpace(model.ForEmployee))
-                {
-                    TempData["ErpNextError"] =
-                        "For Employee is required.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                if (string.IsNullOrWhiteSpace(model.Reviewer))
-                {
-                    TempData["ErpNextError"] =
-                        "Reviewer is required.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                if (model.ForEmployee == model.Reviewer)
-                {
-                    TempData["ErpNextError"] =
-                        "Employees cannot give feedback to themselves.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                if (model.AddedOn == default(DateTime))
-                {
-                    model.AddedOn =
-                        DateTime.Now;
-                }
-
-
-                if (string.IsNullOrWhiteSpace(model.Appraisal))
-                {
-                    TempData["ErpNextError"] =
-                        "Appraisal is required.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                // ============================================================
-                // 2. VALIDATE APPRAISAL BELONGS TO SELECTED EMPLOYEE
-                // ============================================================
-
-                string appraisalResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal/" +
-                        Uri.EscapeDataString(
-                            model.Appraisal
-                        )
-                    );
-
-
-                JObject appraisalJson =
-                    JObject.Parse(
-                        appraisalResponse
-                    );
-
-
-                JToken appraisalDoc =
-                    appraisalJson["data"];
-
-
-                if (appraisalDoc == null)
-                {
-                    TempData["ErpNextError"] =
-                        "Selected Appraisal was not found in ERPNext.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                string appraisalEmployee =
-                    appraisalDoc["employee"]
-                        ?.ToString()
-                    ?? "";
-
-
-                if (!string.Equals(
-                    appraisalEmployee,
-                    model.ForEmployee,
-                    StringComparison.OrdinalIgnoreCase))
-                {
-                    TempData["ErpNextError"] =
-                        "Selected Appraisal does not belong to the selected Employee.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                // ============================================================
-                // 3. GET ERP AUTHORITATIVE EMPLOYEE DETAILS
-                // ============================================================
-
-                string employeeResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Employee/" +
-                        Uri.EscapeDataString(
-                            model.ForEmployee
-                        )
-                    );
-
-
-                JObject employeeJson =
-                    JObject.Parse(
-                        employeeResponse
-                    );
-
-
-                JToken employeeDoc =
-                    employeeJson["data"];
-
-
-                if (employeeDoc == null)
-                {
-                    TempData["ErpNextError"] =
-                        "Selected Employee was not found in ERPNext.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                model.EmployeeName =
-                    employeeDoc["employee_name"]
-                        ?.ToString()
-                    ?? "";
-
-
-                model.Company =
-                    employeeDoc["company"]
-                        ?.ToString()
-                    ?? "";
-
-
-                // ============================================================
-                // 4. GET ERP AUTHORITATIVE REVIEWER DETAILS
-                // ============================================================
-
-                string reviewerResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Employee/" +
-                        Uri.EscapeDataString(
-                            model.Reviewer
-                        )
-                    );
-
-
-                JObject reviewerJson =
-                    JObject.Parse(
-                        reviewerResponse
-                    );
-
-
-                JToken reviewerDoc =
-                    reviewerJson["data"];
-
-
-                if (reviewerDoc == null)
-                {
-                    TempData["ErpNextError"] =
-                        "Selected Reviewer was not found in ERPNext.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                model.ReviewerName =
-                    reviewerDoc["employee_name"]
-                        ?.ToString()
-                    ?? "";
-
-
-                // ============================================================
-                // 5. APPRAISAL CYCLE
-                // ============================================================
-
-                model.AppraisalCycle =
-                    appraisalDoc["appraisal_cycle"]
-                        ?.ToString()
-                    ?? "";
-
-
-                // ============================================================
-                // 6. BUILD FEEDBACK RATINGS CHILD TABLE
-                //
-                // IMPORTANT ERP field mappings:
-                //
-                // Criteria      -> criteria
-                // Weightage     -> per_weightage
-                // Rating        -> rating
-                //
-                // Do NOT send TotalScore as authority.
-                // ERPNext calculates total_score.
-                // ============================================================
-
-                var ratingsPayload =
-                    new List<object>();
-
-
-                decimal totalWeightage = 0;
-
-
-                if (model.FeedbackRatings != null)
-                {
-                    foreach (
-                        var row
-                        in model.FeedbackRatings)
-                    {
-                        if (row == null)
-                            continue;
-
-
-                        if (string.IsNullOrWhiteSpace(
-                            row.Criteria))
-                        {
-                            continue;
-                        }
-
-
-                        if (row.Weightage < 0)
-                        {
-                            TempData["ErpNextError"] =
-                                "Feedback Rating weightage cannot be negative.";
-
-                            return RedirectToAction(
-                                "CreateEmployeePerformanceFeedback"
-                            );
-                        }
-
-
-                        if (row.Rating < 0 ||
-                            row.Rating > 1)
-                        {
-                            TempData["ErpNextError"] =
-                                "Feedback rating must be between 0 and 1.";
-
-                            return RedirectToAction(
-                                "CreateEmployeePerformanceFeedback"
-                            );
-                        }
-
-
-                        totalWeightage +=
-                            row.Weightage;
-
-
-                        ratingsPayload.Add(
-                            new
-                            {
-                                criteria =
-                                    row.Criteria,
-
-                                per_weightage =
-                                    row.Weightage,
-
-                                rating =
-                                    row.Rating
-                            }
-                        );
-                    }
-                }
-
-
-                // ============================================================
-                // 7. VALIDATE TOTAL WEIGHTAGE
-                //
-                // ERP also validates this.
-                // Local check is only for quicker UI feedback.
-                // ============================================================
-
-                if (
-                    ratingsPayload.Count > 0 &&
-                    totalWeightage != 100
-                )
-                {
-                    TempData["ErpNextError"] =
-                        "Total Feedback Rating weightage must be 100%.";
-
-                    return RedirectToAction(
-                        "CreateEmployeePerformanceFeedback"
-                    );
-                }
-
-
-                // ============================================================
-                // 8. BUILD ERP PAYLOAD
-                //
-                // Company, employee name, reviewer name,
-                // appraisal cycle, total score are NOT trusted from browser.
-                // ERP derives/recalculates them.
-                // ============================================================
-
-                var payload =
-                    new
-                    {
-                        employee =
-                            model.ForEmployee,
-
-                        reviewer =
-                            model.Reviewer,
-
-                        added_on =
-                            model.AddedOn.ToString(
-                                "yyyy-MM-dd HH:mm:ss"
-                            ),
-
-                        appraisal =
-                            model.Appraisal,
-
-                        feedback =
-                            string.IsNullOrWhiteSpace(
-                                model.Feedback)
-                                ? null
-                                : model.Feedback,
-
-                        feedback_ratings =
-                            ratingsPayload
-                    };
-
-
-                // ============================================================
-                // 9. CREATE IN ERP FIRST
-                // ============================================================
-
-                string createResponse =
-                    await _erpNextService.PostAsync(
-                        "/api/resource/Employee%20Performance%20Feedback",
-                        payload
-                    );
-
-
-                JObject createJson =
-                    JObject.Parse(
-                        createResponse
-                    );
-
-
-                string erpId =
-                    createJson["data"]?["name"]
-                        ?.ToString();
-
-
-                if (string.IsNullOrWhiteSpace(
-                    erpId))
-                {
-                    throw new Exception(
-                        "ERPNext created the feedback but did not return the document ID."
-                    );
-                }
-
-
-                // ============================================================
-                // 10. READ FULL ERP DOCUMENT BACK
-                //
-                // This is important because ERP calculates:
-                // employee_name
-                // reviewer_name
-                // company
-                // appraisal_cycle
-                // total_score
-                // docstatus
-                // rating rows
-                // ============================================================
-
-                string fullResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Employee%20Performance%20Feedback/" +
-                        Uri.EscapeDataString(
-                            erpId
-                        )
-                    );
-
-
-                JObject fullJson =
-                    JObject.Parse(
-                        fullResponse
-                    );
-
-
-                JToken fullDoc =
-                    fullJson["data"];
-
-
-                if (fullDoc == null)
-                {
-                    throw new Exception(
-                        "Feedback was created in ERPNext but could not be reloaded."
-                    );
-                }
-
-
-                // ============================================================
-                // 11. MAP ERP -> LOCAL MODEL
-                // ============================================================
-
-                EmployeePerformanceFeedback localModel =
-                    MapErpEmployeePerformanceFeedback(
-                        fullDoc
-                    );
-
-
-                // ============================================================
-                // 12. SAVE LOCALLY ONLY AFTER ERP SUCCESS
-                // ============================================================
-
-                int localId =
-                    _employeePerformanceFeedbackService
-                        .InsertOrUpdate(
-                            localModel
-                        );
-
-
-                // ============================================================
-                // 13. SUCCESS
-                // ============================================================
-
-                TempData["Success"] =
-                    "Employee Performance Feedback created successfully. " +
-                    "ERPNext Ref: " +
-                    erpId;
-
-
-                return RedirectToAction(
-                    "EmployeePerformanceFeedbackDetails",
-                    new
-                    {
-                        id = localId
-                    }
-                );
-            }
-            catch (Exception ex)
-            {
-                // ============================================================
-                // ERP REJECTED -> DO NOT SAVE LOCAL DATA
-                // ============================================================
-
-                TempData["ErpNextError"] =
-                    CleanEmployeePerformanceFeedbackErpError(
-                        ex.Message
-                    );
-
-
-                return RedirectToAction(
-                    "CreateEmployeePerformanceFeedback"
-                );
-            }
-        }
 
 
         private string CleanEmployeePerformanceFeedbackErpError(
@@ -11031,6 +10442,10 @@ namespace Erp_Aits.Controllers
         [Route("HR/EmployeeCheckin")]
         public ActionResult EmployeeCheckin(string? id = null, string? employee = null, string? employeeName = null, int page = 1, int pageSize = 20)
         {
+            var linkedEmployeeId = HttpContext.Session.GetString("EmployeeErpNextId");
+            ViewBag.SelfCheckinEmployee = HttpContext.Session.GetString("LoginType") == "User"
+                && !string.IsNullOrWhiteSpace(linkedEmployeeId) ? linkedEmployeeId : null;
+
             var list = _employeeCheckinService.GetAllCheckins();
 
             if (!string.IsNullOrWhiteSpace(id))
@@ -11060,6 +10475,114 @@ namespace Erp_Aits.Controllers
                 .ToList();
 
             return View("~/Views/HR/EmployeeCheckin.cshtml", list.Skip((page - 1) * pageSize).Take(pageSize).ToList());
+        }
+
+        [HttpGet]
+        [Route("HR/EmployeeCheckin/Self")]
+        public async Task<ActionResult> EmployeeSelfCheckin()
+        {
+            var erpEmployeeId = HttpContext.Session.GetString("EmployeeErpNextId");
+            if (HttpContext.Session.GetString("LoginType") != "User"
+                || !int.TryParse(HttpContext.Session.GetString("EmployeeId"), out var localEmployeeId)
+                || string.IsNullOrWhiteSpace(erpEmployeeId))
+                return RedirectToAction("Login", "Account");
+
+            var employee = _employeeService.GetById(localEmployeeId);
+            if (employee == null || !string.Equals(employee.ErpNextId, erpEmployeeId, StringComparison.OrdinalIgnoreCase))
+                return Unauthorized("The signed-in account is not linked to a valid ERPNext employee.");
+
+            var logType = "IN";
+            try
+            {
+                var today = DateTime.Now.ToString("yyyy-MM-dd");
+                var filters = new JArray(new JArray("employee", "=", erpEmployeeId), new JArray("time", ">=", today + " 00:00:00"));
+                var response = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee%20Checkin?fields=[\"log_type\",\"time\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=time%20desc&limit_page_length=1"));
+                var latestLog = (response["data"] as JArray)?.FirstOrDefault()?["log_type"]?.ToString();
+                if (string.Equals(latestLog, "IN", StringComparison.OrdinalIgnoreCase)) logType = "OUT";
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Could not load today's ERPNext check-in status: " + ex.Message;
+            }
+
+            ViewBag.SelfCheckinEmployee = erpEmployeeId;
+            return View("~/Views/HR/EmployeeSelfCheckin.cshtml", new EmployeeCheckin
+            {
+                Employee = erpEmployeeId,
+                EmployeeName = employee.FullName,
+                Time = DateTime.Now,
+                LogType = logType,
+                LocationDeviceId = "HRMS Web"
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Route("HR/EmployeeCheckin/Punch")]
+        public async Task<IActionResult> EmployeeCheckinPunch(double latitude, double longitude, double? accuracy, string? deviceId = null, bool skipAutoAttendance = false)
+        {
+            if (HttpContext.Session.GetString("LoginType") != "User"
+                || !int.TryParse(HttpContext.Session.GetString("UserId"), out _)
+                || string.IsNullOrWhiteSpace(HttpContext.Session.GetString("EmployeeErpNextId")))
+                return Unauthorized(new { success = false, message = "Sign in with an employee-linked account to check in." });
+
+            if (double.IsNaN(latitude) || double.IsInfinity(latitude) || latitude is < -90 or > 90
+                || double.IsNaN(longitude) || double.IsInfinity(longitude) || longitude is < -180 or > 180)
+                return BadRequest(new { success = false, message = "Your device returned an invalid location. Please try again." });
+
+            if (accuracy is null || double.IsNaN(accuracy.Value) || double.IsInfinity(accuracy.Value) || accuracy.Value <= 0)
+                return BadRequest(new { success = false, message = "Fetch a valid device location before saving the check-in." });
+
+            var employeeId = HttpContext.Session.GetString("EmployeeErpNextId")!;
+            var employee = _employeeService.GetById(int.Parse(HttpContext.Session.GetString("EmployeeId") ?? "0"));
+            if (employee == null || !string.Equals(employee.ErpNextId, employeeId, StringComparison.OrdinalIgnoreCase))
+                return Unauthorized(new { success = false, message = "Your employee link is no longer valid. Contact your administrator." });
+
+            try
+            {
+                var today = DateTime.Now.ToString("yyyy-MM-dd");
+                var filters = new JArray(new JArray("employee", "=", employeeId), new JArray("time", ">=", today + " 00:00:00"));
+                var latestJson = await _erpNextService.GetAsync("/api/resource/Employee%20Checkin?fields=[\"log_type\",\"time\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=time%20desc&limit_page_length=1");
+                var latestLog = (JObject.Parse(latestJson)["data"] as JArray)?.FirstOrDefault()?["log_type"]?.ToString();
+                var logType = string.Equals(latestLog, "IN", StringComparison.OrdinalIgnoreCase) ? "OUT" : "IN";
+                var time = DateTime.Now;
+                var payload = new
+                {
+                    employee = employeeId,
+                    employee_name = employee.FullName,
+                    time = time.ToString("yyyy-MM-dd HH:mm:ss"),
+                    log_type = logType,
+                    device_id = string.IsNullOrWhiteSpace(deviceId) ? "HRMS Web" : deviceId.Trim(),
+                    latitude,
+                    longitude,
+                    skip_auto_attendance = skipAutoAttendance ? 1 : 0
+                };
+
+                var savedJson = await _erpNextService.PostAsync("/api/resource/Employee%20Checkin", payload);
+                var erpId = JObject.Parse(savedJson)["data"]?["name"]?.ToString();
+                if (!string.IsNullOrWhiteSpace(erpId))
+                {
+                    _employeeCheckinService.InsertOrUpdateByCode(new EmployeeCheckin
+                    {
+                        EmployeeCheckinCode = erpId,
+                        Employee = employeeId,
+                        EmployeeName = employee.FullName,
+                        Time = time,
+                        LogType = logType,
+                        LocationDeviceId = string.IsNullOrWhiteSpace(deviceId) ? "HRMS Web" : deviceId.Trim(),
+                        Latitude = latitude,
+                        Longitude = longitude,
+                        LocationAccuracyMeters = accuracy,
+                        SkipAutoAttendance = skipAutoAttendance
+                    });
+                }
+
+                return Ok(new { success = true, logType, time = time.ToString("dd MMM yyyy, hh:mm tt"), mapUrl = $"https://www.google.com/maps?q={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(502, new { success = false, message = "ERPNext could not save this check-in. " + ex.Message });
+            }
         }
 
 
@@ -11233,8 +10756,22 @@ namespace Erp_Aits.Controllers
         // POST: HR/CreateEmployeeCheckin
         // POST: HR/CreateEmployeeCheckin
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<ActionResult> CreateEmployeeCheckin(EmployeeCheckin model)
         {
+            if (model.Latitude is null || model.Longitude is null || model.LocationAccuracyMeters is null || model.LocationAccuracyMeters <= 0
+                || model.Latitude is < -90 or > 90 || model.Longitude is < -180 or > 180)
+            {
+                TempData["ErpNextError"] = "Fetch a device location with 5 metres accuracy or better before saving the check-in.";
+                try
+                {
+                    var employeesJson = await _erpNextService.GetAsync("/api/resource/Employee?fields=[\"name\",\"employee_name\"]&limit_page_length=1000");
+                    ViewBag.Employees = JObject.Parse(employeesJson)["data"];
+                }
+                catch { ViewBag.Employees = null; }
+                return View("~/Views/HR/CreateEmployeeCheckin.cshtml", model);
+            }
+
             // 1. Save locally in SQL Server first
             model.EmployeeCheckinCode = _employeeCheckinService.GetNextCheckinCode();
             _employeeCheckinService.InsertCheckin(model);
@@ -11254,6 +10791,8 @@ namespace Erp_Aits.Controllers
                     time = model.Time?.ToString("yyyy-MM-dd HH:mm:ss") ?? DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                     log_type = string.IsNullOrWhiteSpace(model.LogType) ? "IN" : model.LogType,
                     device_id = string.IsNullOrWhiteSpace(model.LocationDeviceId) ? null : model.LocationDeviceId,
+                    latitude = model.Latitude,
+                    longitude = model.Longitude,
                     skip_auto_attendance = model.SkipAutoAttendance ? 1 : 0,
                     shift = string.IsNullOrWhiteSpace(model.Shift) ? null : model.Shift
                 };
@@ -12244,6 +11783,11 @@ namespace Erp_Aits.Controllers
                 if (local == null)
                     throw new Exception("Expense Claim not found.");
 
+                await EnsureWorkflowActionAllowedAsync("Expense Claim", local.ErpNextId, "edit");
+                var workflowService = HttpContext.RequestServices.GetRequiredService<ErpNextApprovalWorkflows>();
+                if (await workflowService.WorkflowAsync("Expense Claim") != null)
+                    model.ApprovalStatus = (await workflowService.DocumentAsync("Expense Claim", local.ErpNextId)).Value<string>("approval_status") ?? "Draft";
+
                 if (!IsExpenseClaimDraft(local))
                     throw new Exception("Cannot edit submitted or cancelled Expense Claim.");
 
@@ -12319,6 +11863,8 @@ namespace Erp_Aits.Controllers
                 if (local == null)
                     throw new Exception("Expense Claim not found.");
 
+                await EnsureWorkflowActionAllowedAsync("Expense Claim", local.ErpNextId, "submit");
+
                 if (string.IsNullOrWhiteSpace(local.ErpNextId))
                     throw new Exception("ERPNext reference is missing.");
 
@@ -12368,6 +11914,8 @@ namespace Erp_Aits.Controllers
 
                 if (local == null)
                     throw new Exception("Expense Claim not found.");
+
+                await EnsureWorkflowActionAllowedAsync("Expense Claim", local.ErpNextId, "cancel");
 
                 if (string.IsNullOrWhiteSpace(local.ErpNextId))
                     throw new Exception("ERPNext reference is missing.");
@@ -13416,27 +12964,29 @@ namespace Erp_Aits.Controllers
         [Route("HR/Employee")]
         public async Task<ActionResult> Employee(string status = "Active", string? employeeId = null, string? name = null, string? department = null, string sort = "newest")
         {
+            // Empty query values can bind to the optional parameter's Active
+            // default. Read the supplied query explicitly so legacy status=
+            // links and the All tab both mean every non-deleted status.
+            status = EmployeeListFilters.NormalizeStatus(Request.Query["status"].ToString(), Request.Query.ContainsKey("status"));
             // Refresh the complete ERPNext employee directory whenever this page is loaded.
-            // This keeps new active employees, updates, inactive records, and missing ERPNext
-            // employees aligned without requiring a separate Sync button.
+            // This refreshes visible employees without treating restricted API results as deletions.
             // Do not let a temporary ERP error stop the local employee list from opening.
             try
             {
-                await SyncEmployeesFromErpNextSilent();
+                if (Request.Headers["X-Live-Filter"] != "employee")
+                    await SyncEmployeesFromErpNextSilent();
             }
-            catch
+            catch (Exception ex)
             {
-                // The locally synced directory remains available if ERPNext is temporarily busy.
+                var previousError = TempData["ErpNextError"]?.ToString();
+                var syncError = "Employee refresh failed. Showing locally saved records. " + ShortErpNextError(ex.Message);
+                TempData["ErpNextError"] = string.IsNullOrWhiteSpace(previousError)
+                    ? syncError : previousError + " " + syncError;
             }
 
             var employees = _employeeService.GetAllEmployees();
 
-            if (!string.IsNullOrWhiteSpace(status))
-            {
-                employees = employees
-                    .Where(emp => string.Equals(emp.Status, status, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
+            employees = employees.Where(emp => EmployeeListFilters.MatchesStatus(emp.Status, status)).ToList();
 
             if (!string.IsNullOrWhiteSpace(employeeId))
                 employees = employees.Where(x => (x.EmployeeCode ?? "").Contains(employeeId, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -13453,6 +13003,12 @@ namespace Erp_Aits.Controllers
             ViewBag.NameFilter = name;
             ViewBag.DepartmentFilter = department;
             ViewBag.Sort = sort;
+            if (Request.Headers["X-Live-Filter"] == "employee")
+            {
+                Response.Headers.CacheControl = "no-store";
+                Response.Headers["X-Employee-Results"] = "true";
+                return PartialView("_EmployeeResults", employees);
+            }
             return View(employees);
         }
 
@@ -13484,7 +13040,7 @@ namespace Erp_Aits.Controllers
                         continue;
 
                     var branchFromList = item["branch"]?.ToString();
-                    if (string.IsNullOrWhiteSpace(ReadText(doc, "branch")) && !string.IsNullOrWhiteSpace(branchFromList))
+                    if (doc.Property("branch") == null && !string.IsNullOrWhiteSpace(branchFromList))
                         doc["branch"] = branchFromList;
 
                     var employee = MapEmployeeFromErpNext(doc);
@@ -13506,13 +13062,13 @@ namespace Erp_Aits.Controllers
             int pageLength = 500;
             int start = 0;
             string fields = Uri.EscapeDataString("[\"name\",\"branch\"]");
-            var remoteEmployeeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             while (true)
             {
-                string listUrl = $"/api/resource/Employee?fields={fields}&limit_start={start}&limit_page_length={pageLength}";
+                string listUrl = $"/api/resource/Employee?fields={fields}&limit_start={start}&limit_page_length={pageLength}&order_by=name%20asc";
                 var response = await _erpNextService.GetAsync(listUrl);
-                var rows = JObject.Parse(response)["data"] as JArray;
+                var rows = JObject.Parse(response)["data"] as JArray
+                    ?? throw new InvalidOperationException("ERPNext returned an invalid employee list.");
 
                 if (rows == null || rows.Count == 0)
                     break;
@@ -13523,16 +13079,15 @@ namespace Erp_Aits.Controllers
                     if (string.IsNullOrWhiteSpace(erpName))
                         continue;
 
-                    remoteEmployeeIds.Add(erpName);
 
                     string detailResponse = await _erpNextService.GetAsync($"/api/resource/Employee/{Uri.EscapeDataString(erpName)}");
                     var doc = JObject.Parse(detailResponse)["data"] as JObject;
 
                     if (doc == null)
-                        continue;
+                        throw new InvalidOperationException("ERPNext did not return employee details.");
 
                     var branchFromList = item["branch"]?.ToString();
-                    if (string.IsNullOrWhiteSpace(ReadText(doc, "branch")) && !string.IsNullOrWhiteSpace(branchFromList))
+                    if (doc.Property("branch") == null && !string.IsNullOrWhiteSpace(branchFromList))
                     {
                         doc["branch"] = branchFromList;
                     }
@@ -13550,7 +13105,6 @@ namespace Erp_Aits.Controllers
                 start += pageLength;
             }
 
-            _employeeService.MarkMissingErpNextEmployeesAsDeleted(remoteEmployeeIds);
         }
 
 
@@ -13785,9 +13339,8 @@ namespace Erp_Aits.Controllers
         [Route("HR/SyncEmployeesFromErpNext")]
         public async Task<ActionResult> SyncEmployeesFromErpNext()
         {
-            int insertedCount = 0, updatedCount = 0, deletedCount = 0, failedCount = 0;
+            int insertedCount = 0, updatedCount = 0, failedCount = 0;
             var failures = new List<string>();
-            var remoteEmployeeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             try
             {
@@ -13798,9 +13351,10 @@ namespace Erp_Aits.Controllers
 
                 while (true)
                 {
-                    string listUrl = $"/api/resource/Employee?fields={fields}&limit_start={start}&limit_page_length={pageLength}";
+                    string listUrl = $"/api/resource/Employee?fields={fields}&limit_start={start}&limit_page_length={pageLength}&order_by=name%20asc";
                     var response = await _erpNextService.GetAsync(listUrl);
-                    var rows = JObject.Parse(response)["data"] as JArray;
+                    var rows = JObject.Parse(response)["data"] as JArray
+                    ?? throw new InvalidOperationException("ERPNext returned an invalid employee list.");
 
                     if (rows == null || rows.Count == 0) break;
 
@@ -13809,7 +13363,6 @@ namespace Erp_Aits.Controllers
                         string erpName = item["name"]?.ToString();
                         if (string.IsNullOrWhiteSpace(erpName)) continue;
 
-                        remoteEmployeeIds.Add(erpName);
 
                         try
                         {
@@ -13817,71 +13370,17 @@ namespace Erp_Aits.Controllers
                             var detailResponse = await _erpNextService.GetAsync($"/api/resource/Employee/{Uri.EscapeDataString(erpName)}");
                             var doc = JObject.Parse(detailResponse)["data"] as JObject;
 
-                            if (doc == null) continue;
+                            if (doc == null) throw new InvalidOperationException("ERPNext did not return employee details.");
 
                             var branchFromList = item["branch"]?.ToString();
-                            if (string.IsNullOrWhiteSpace(ReadText(doc, "branch")) && !string.IsNullOrWhiteSpace(branchFromList))
+                            if (doc.Property("branch") == null && !string.IsNullOrWhiteSpace(branchFromList))
                             {
                                 doc["branch"] = branchFromList;
                             }
 
-                            string firstName = ReadText(doc, "first_name");
-                            string middleName = ReadText(doc, "middle_name");
-                            string lastName = ReadText(doc, "last_name");
-
-                            var emp = new Employee
-                            {
-                                ErpNextId = erpName,
-                                EmployeeCode = erpName,
-                                FullName = FirstNonEmpty(ReadText(doc, "employee_name"), $"{firstName} {middleName} {lastName}".Replace("  ", " ").Trim(), erpName),
-                                Salutation = ReadText(doc, "salutation"),
-                                FirstName = firstName,
-                                MiddleName = middleName,
-                                LastName = lastName,
-                                Gender = ReadText(doc, "gender"),
-                                DateOfBirth = ReadDate(doc, "date_of_birth"),
-                                DateOfJoining = ReadDate(doc, "date_of_joining"),
-                                Status = FirstNonEmpty(ReadText(doc, "status"), "Active"),
-                                Company = ReadText(doc, "company"),
-                                Department = ReadText(doc, "department"),
-                                Designation = ReadText(doc, "designation"),
-                                Grade = ReadText(doc, "grade"),
-                                EmploymentType = ReadText(doc, "employment_type"),
-                                ReportsTo = ReadText(doc, "reports_to"),
-                                EmployeeNumber = ReadText(doc, "employee_number"),
-                                Branch = ReadText(doc, "branch"),
-                                UserId = ReadText(doc, "user_id"),
-                                JobApplicant = ReadText(doc, "job_applicant"),
-                                ConfirmationDate = ReadDate(doc, "final_confirmation_date"),
-                                NoticeDays = ReadInt(doc, "notice_number_of_days"),
-                                OfferDate = ReadDate(doc, "scheduled_confirmation_date"),
-                                ContractEndDate = ReadDate(doc, "contract_end_date"),
-                                DateOfRetirement = ReadDate(doc, "date_of_retirement"),
-                                Mobile = ReadText(doc, "cell_number"),
-                                PersonalEmail = ReadText(doc, "personal_email"),
-                                CompanyEmail = ReadText(doc, "company_email"),
-                                PreferredContactEmail = FirstNonEmpty(ReadText(doc, "prefered_contact_email"), ReadText(doc, "prefered_email")),
-                                Unsubscribed = ReadBool(doc, "unsubscribed"),
-                                CurrentAddress = ReadText(doc, "current_address"),
-                                PermanentAddress = ReadText(doc, "permanent_address"),
-                                CurrentAddressIs = FirstNonEmpty(ReadText(doc, "current_accommodation_type"), ReadText(doc, "current_address_is")),
-                                PermanentAddressIs = FirstNonEmpty(ReadText(doc, "permanent_accommodation_type"), ReadText(doc, "permanent_address_is")),
-                                EmergencyContactName = ReadText(doc, "person_to_be_contacted"),
-                                EmergencyPhone = ReadText(doc, "emergency_phone_number"),
-                                Relation = ReadText(doc, "relation"),
-                                AttendanceDeviceId = ReadText(doc, "attendance_device_id"),
-                                HolidayList = ReadText(doc, "holiday_list"),
-                                CTC = ReadDecimal(doc, "ctc"),
-                                SalaryCurrency = ReadText(doc, "salary_currency"),
-                                BankName = ReadText(doc, "bank_name"),
-                                BankAccountNo = ReadText(doc, "bank_ac_no"),
-                                MaritalStatus = ReadText(doc, "marital_status"),
-                                BloodGroup = ReadText(doc, "blood_group"),
-                                Bio = ReadText(doc, "bio"),
-                                Email = FirstNonEmpty(ReadText(doc, "company_email"), ReadText(doc, "personal_email")),
-                                Phone = ReadText(doc, "cell_number")
-                            };
-
+                            var emp = MapEmployeeFromErpNext(doc);
+                            emp.ErpNextId = erpName;
+                            emp.EmployeeCode = erpName;
                             _employeeService.UpsertFromErpNext(emp);
 
                             if (existedLocally) updatedCount++;
@@ -13901,8 +13400,7 @@ namespace Erp_Aits.Controllers
                     start += pageLength;
                 }
 
-                deletedCount = _employeeService.MarkMissingErpNextEmployeesAsDeleted(remoteEmployeeIds);
-                TempData["Success"] = $"ERPNext to HRMS sync complete. Inserted: {insertedCount}, Updated: {updatedCount}, Deleted locally: {deletedCount}, Failed: {failedCount}.";
+                TempData["Success"] = $"ERPNext to HRMS sync complete. Inserted: {insertedCount}, Updated: {updatedCount}, Failed: {failedCount}.";
 
                 if (failures.Any())
                 {
@@ -14278,7 +13776,7 @@ namespace Erp_Aits.Controllers
             return View(new Employee
             {
                 Status = "Active",
-                Company = "Vinod Cookware India Private Limited",
+                Company = string.Empty,
                 DateOfJoining = DateTime.Today
             });
         }
@@ -16633,11 +16131,32 @@ VALUES
             }
             return View(model);
         }
-        public ActionResult SmartATS()
+        public async Task<ActionResult> SmartATS()
         {
-            ViewBag.ATSCandidateCount = _atsCandidateService.GetAll(null, null).Count;
-            ViewBag.ATSJobOpeningCount = _atsJobOpeningService.GetAll(null, null).Count;
+            var candidates = ReadErpNextWorkspaceCountAsync("ATS Candidate", new JArray());
+            var jobs = ReadErpNextWorkspaceCountAsync("ATS Job Opening", new JArray());
+            await Task.WhenAll(candidates, jobs);
+            ViewBag.ATSCandidateCount = candidates.Result;
+            ViewBag.ATSJobOpeningCount = jobs.Result;
             return View();
+        }
+
+        [HttpGet]
+        public async Task<ActionResult> ATSResumeAnalysisReport(string? job, string? status, decimal? minScore)
+        {
+            var model = new ATSResumeAnalysisReport {
+                Job = job ?? "", Status = status ?? "", MinScore = minScore
+            };
+            try
+            {
+                if (!ModelState.IsValid) throw new InvalidOperationException("Enter a valid minimum ATS score between 0 and 100.");
+                await new ATSResumeAnalysisService(_erpNextService.GetAsync).ReadAsync(model);
+            }
+            catch (Exception ex)
+            {
+                model.Error = ex is InvalidOperationException ? ex.Message : "Resume analysis could not load from ERPNext. Check the API connection and report access, then refresh.";
+            }
+            return View(model);
         }
 
         // ---- ATS Job Opening actions ----
@@ -22387,10 +21906,41 @@ VALUES
 
         // ---- Leaves Workspace (landing page) ----
 
-        public ActionResult Leaves()
+        public async Task<ActionResult> Leaves()
         {
-            ViewBag.OpenLeaveApplicationCount = _leaveService.GetAllLeaves("Open").Count;
+            var applicationsTask = ReadErpNextWorkspaceCountAsync("Leave Application",
+                new JArray(new JArray("status", "=", "Open")));
+            var allocationsTask = ReadErpNextWorkspaceCountAsync("Leave Allocation", new JArray());
+            await Task.WhenAll(applicationsTask, allocationsTask);
+            ViewBag.OpenLeaveApplicationCount = applicationsTask.Result;
+            ViewBag.LeaveAllocationCount = allocationsTask.Result;
             return View("LeavesWorkspace");
+        }
+
+        private async Task<int?> ReadErpNextWorkspaceCountAsync(string doctype, JArray filters)
+        {
+            try
+            {
+                int count = 0;
+                const int pageSize = 1000;
+                while (true)
+                {
+                    var response = await _erpNextService.GetAsync(
+                        "/api/resource/" + Uri.EscapeDataString(doctype)
+                        + "?fields=" + Uri.EscapeDataString("[\"name\"]")
+                        + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None))
+                        + "&order_by=name%20asc&limit_start=" + count + "&limit_page_length=" + pageSize);
+                    var rows = JObject.Parse(response)["data"] as JArray
+                        ?? throw new InvalidOperationException("ERPNext did not return a record list.");
+                    count += rows.Count;
+                    if (rows.Count < pageSize) return count;
+                }
+            }
+            catch
+            {
+                // Do not present a failed ERPNext read as zero records.
+                return null;
+            }
         }
 
         // ---- Lightweight placeholders so every link on the workspace resolves ----
@@ -25983,7 +25533,7 @@ VALUES
                 }
 
                 var response =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Employee/" +
                         Uri.EscapeDataString(employeeId)
                     );
@@ -26101,448 +25651,7 @@ VALUES
 
 
 
-        [HttpPost]
-        public async Task<ActionResult> CreateAppraisal(
-    Appraisal model,
-    string[] KraNames,
-    string[] KraWeightages,
-    string[] KraGoalCompletions,
-    string[] KraGoalScores,
-    string[] RatingCriteria,
-    string[] RatingWeightages,
-    string[] RatingValues)
-        {
-            try
-            {
-                // ===============================================
-                // BUILD CHILD ROWS FROM FORM
-                // ===============================================
 
-                model.Kras = new List<AppraisalKra>();
-                model.SelfRatings = new List<AppraisalSelfRating>();
-
-                if (KraNames != null)
-                {
-                    for (int i = 0; i < KraNames.Length; i++)
-                    {
-                        if (string.IsNullOrWhiteSpace(KraNames[i]))
-                            continue;
-
-                        decimal weightage = 0;
-                        decimal completion = 0;
-                        decimal score = 0;
-
-                        if (KraWeightages != null &&
-                            i < KraWeightages.Length)
-                        {
-                            decimal.TryParse(
-                                KraWeightages[i],
-                                out weightage
-                            );
-                        }
-
-                        if (KraGoalCompletions != null &&
-                            i < KraGoalCompletions.Length)
-                        {
-                            decimal.TryParse(
-                                KraGoalCompletions[i],
-                                out completion
-                            );
-                        }
-
-                        if (KraGoalScores != null &&
-                            i < KraGoalScores.Length)
-                        {
-                            decimal.TryParse(
-                                KraGoalScores[i],
-                                out score
-                            );
-                        }
-
-                        model.Kras.Add(new AppraisalKra
-                        {
-                            Kra = KraNames[i],
-                            Weightage = weightage,
-                            GoalCompletion = completion,
-                            GoalScore = score
-                        });
-                    }
-                }
-
-                if (RatingCriteria != null)
-                {
-                    for (int i = 0; i < RatingCriteria.Length; i++)
-                    {
-                        if (string.IsNullOrWhiteSpace(
-                            RatingCriteria[i]))
-                        {
-                            continue;
-                        }
-
-                        decimal weightage = 0;
-                        decimal rating = 0;
-
-                        if (RatingWeightages != null &&
-                            i < RatingWeightages.Length)
-                        {
-                            decimal.TryParse(
-                                RatingWeightages[i],
-                                out weightage
-                            );
-                        }
-
-                        if (RatingValues != null &&
-                            i < RatingValues.Length)
-                        {
-                            decimal.TryParse(
-                                RatingValues[i],
-                                out rating
-                            );
-                        }
-
-                        model.SelfRatings.Add(
-                            new AppraisalSelfRating
-                            {
-                                Criteria = RatingCriteria[i],
-                                Weightage = weightage,
-                                Rating = rating
-                            }
-                        );
-                    }
-                }
-
-                // ===============================================
-                // LOAD APPRAISAL CYCLE FROM ERP
-                // This makes ERP the authority.
-                // ===============================================
-
-                if (string.IsNullOrWhiteSpace(model.Employee))
-                    throw new Exception("Employee is required.");
-
-                if (string.IsNullOrWhiteSpace(model.AppraisalCycle))
-                    throw new Exception("Appraisal Cycle is required.");
-
-                var cycleResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal%20Cycle/" +
-                        Uri.EscapeDataString(model.AppraisalCycle)
-                    );
-
-                var cycleJson = JObject.Parse(cycleResponse);
-
-                var cycle = cycleJson["data"];
-
-                if (cycle == null)
-                    throw new Exception(
-                        "Unable to load Appraisal Cycle from ERPNext."
-                    );
-
-                model.StartDate =
-                    cycle["start_date"]?.ToObject<DateTime?>();
-
-                model.EndDate =
-                    cycle["end_date"]?.ToObject<DateTime?>();
-
-                string evaluationMethod =
-                    cycle["kra_evaluation_method"]?.ToString();
-
-                model.RateGoalsManually =
-                    string.Equals(
-                        evaluationMethod,
-                        "Manual Rating",
-                        StringComparison.OrdinalIgnoreCase
-                    );
-
-                // ===============================================
-                // FIND EMPLOYEE TEMPLATE FROM APPRAISEES
-                // Same concept used by ERPNext
-                // ===============================================
-
-                var appraisees = cycle["appraisees"] as JArray;
-
-                if (appraisees != null)
-                {
-                    var employeeRow = appraisees
-                        .FirstOrDefault(x =>
-                            string.Equals(
-                                x["employee"]?.ToString(),
-                                model.Employee,
-                                StringComparison.OrdinalIgnoreCase
-                            )
-                        );
-
-                    if (employeeRow != null)
-                    {
-                        model.AppraisalTemplate =
-                            employeeRow["appraisal_template"]
-                                ?.ToString();
-                    }
-                }
-
-                if (string.IsNullOrWhiteSpace(
-                    model.AppraisalTemplate))
-                {
-                    throw new Exception(
-                        "No Appraisal Template is assigned to this Employee in the selected Appraisal Cycle."
-                    );
-                }
-
-                // ===============================================
-                // CREATE ERP PAYLOAD
-                // ===============================================
-
-                var payload = new JObject
-                {
-                    ["doctype"] = "Appraisal",
-                    ["employee"] = model.Employee,
-                    ["company"] = model.Company,
-                    ["appraisal_cycle"] = model.AppraisalCycle,
-                    ["appraisal_template"] =
-                        model.AppraisalTemplate,
-
-                    ["rate_goals_manually"] =
-                        model.RateGoalsManually ? 1 : 0,
-
-                    ["remarks"] = model.Remarks ?? "",
-                    ["reflections"] = model.Reflections ?? ""
-                };
-
-                // ===============================================
-                // AUTOMATIC KRA MODE
-                // ===============================================
-
-                if (!model.RateGoalsManually)
-                {
-                    payload["appraisal_kra"] =
-                        JArray.FromObject(
-                            model.Kras.Select(k => new
-                            {
-                                kra = k.Kra,
-
-                                // IMPORTANT:
-                                // ERPNext uses per_weightage
-                                per_weightage = k.Weightage
-                            })
-                        );
-                }
-                else
-                {
-                    // ===========================================
-                    // MANUAL GOAL RATING MODE
-                    // ERPNext uses "goals", not appraisal_kra
-                    // ===========================================
-
-                    //payload["goals"] =
-                    //    JArray.FromObject(
-                    //        model.Kras.Select(k => new
-                    //        {
-                    //            kra = k.Kra,
-                    //            per_weightage = k.Weightage,
-                    //            score = k.GoalScore ?? 0
-                    //        })
-                    //    );
-                    payload["goals"] =
-    JArray.FromObject(
-        model.Kras.Select(k => new
-        {
-            kra = k.Kra,
-            per_weightage = k.Weightage,
-            score = k.GoalScore
-        })
-    );
-                }
-
-                // ===============================================
-                // SELF RATINGS
-                // ===============================================
-
-                payload["self_ratings"] =
-                    JArray.FromObject(
-                        model.SelfRatings.Select(r => new
-                        {
-                            criteria = r.Criteria,
-                            per_weightage = r.Weightage,
-                            rating = r.Rating
-                        })
-                    );
-
-                // ===============================================
-                // ERP FIRST
-                //
-                // ERP validation happens here:
-                // - active employee
-                // - active appraisal cycle
-                // - duplicate appraisal
-                // - overlapping period
-                // - KRA weightage
-                // - Self Rating weightage
-                // - scoring calculations
-                // ===============================================
-
-                var createResponse =
-                    await _erpNextService.PostAsync(
-                        "/api/resource/Appraisal",
-                        payload.ToString()
-                    );
-
-                var createdJson =
-                    JObject.Parse(createResponse);
-
-                string erpName =
-                    createdJson["data"]?["name"]?.ToString();
-
-                if (string.IsNullOrWhiteSpace(erpName))
-                {
-                    throw new Exception(
-                        "ERPNext created no Appraisal document name."
-                    );
-                }
-
-                // ===============================================
-                // READ ERP DOCUMENT BACK
-                //
-                // Never trust locally calculated scores.
-                // ===============================================
-
-                var fullResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal/" +
-                        Uri.EscapeDataString(erpName)
-                    );
-
-                var fullJson = JObject.Parse(fullResponse);
-
-                var doc = fullJson["data"];
-
-                if (doc == null)
-                    throw new Exception(
-                        "Unable to reload created Appraisal from ERPNext."
-                    );
-
-                var localAppraisal =
-                    MapErpAppraisal(doc);
-
-                // ===============================================
-                // SAVE LOCAL COPY ONLY AFTER ERP SUCCESS
-                // ===============================================
-
-                int localId =
-                    _appraisalService.InsertOrUpdate(
-                        localAppraisal
-                    );
-
-                TempData["Success"] =
-                    "Appraisal " +
-                    erpName +
-                    " created successfully.";
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id = localId }
-                );
-            }
-            catch (Exception ex)
-            {
-                string title = "ERPNext Validation";
-                string cleanMessage = ex.Message;
-
-                try
-                {
-                    string raw = ex.Message;
-
-                    int jsonStart = raw.IndexOf('{');
-
-                    if (jsonStart >= 0)
-                    {
-                        string jsonPart =
-                            raw.Substring(jsonStart);
-
-                        var errorJson =
-                            JObject.Parse(jsonPart);
-
-                        // ==========================================
-                        // ERPNext/Frappe server messages
-                        // ==========================================
-
-                        var serverMessagesToken =
-                            errorJson["_server_messages"];
-
-                        if (serverMessagesToken != null)
-                        {
-                            string serverMessagesText =
-                                serverMessagesToken.ToString();
-
-                            var messagesArray =
-                                JArray.Parse(serverMessagesText);
-
-                            if (messagesArray.Count > 0)
-                            {
-                                string firstMessageJson =
-                                    messagesArray[0]?.ToString();
-
-                                if (!string.IsNullOrWhiteSpace(
-                                    firstMessageJson))
-                                {
-                                    var messageObject =
-                                        JObject.Parse(
-                                            firstMessageJson
-                                        );
-
-                                    title =
-                                        messageObject["title"]
-                                            ?.ToString()
-                                        ?? title;
-
-                                    cleanMessage =
-                                        messageObject["message"]
-                                            ?.ToString()
-                                        ?? cleanMessage;
-                                }
-                            }
-                        }
-                        else
-                        {
-                            // Fallback to exception text
-                            cleanMessage =
-                                errorJson["exception"]
-                                    ?.ToString()
-                                ?? cleanMessage;
-                        }
-                    }
-                }
-                catch
-                {
-                    // If ERP response parsing fails,
-                    // show a short fallback message instead
-                    cleanMessage = ex.Message;
-                }
-
-                // Remove HTML tags such as:
-                // <a href="...">...</a>
-                // <strong>...</strong>
-                cleanMessage =
-                    System.Text.RegularExpressions.Regex.Replace(
-                        cleanMessage ?? "",
-                        "<.*?>",
-                        ""
-                    );
-
-                cleanMessage =
-                    System.Net.WebUtility.HtmlDecode(
-                        cleanMessage
-                    );
-
-                TempData["ErpNextErrorTitle"] =
-                    title;
-
-                TempData["ErpNextError"] =
-                    cleanMessage;
-
-                return RedirectToAction(
-                    "CreateAppraisal"
-                );
-            }
-        }
 
 
         private Appraisal MapErpAppraisal(JToken doc)
@@ -26623,7 +25732,7 @@ VALUES
             // ============================================
 
             var kraArray =
-                doc["appraisal_kra"] as JArray;
+                (appraisal.RateGoalsManually ? doc["goals"] : doc["appraisal_kra"]) as JArray;
 
             if (kraArray != null)
             {
@@ -26648,7 +25757,7 @@ VALUES
                                 ?? 0m,
 
                             GoalScore =
-                                k["goal_score"]
+                                k[appraisal.RateGoalsManually ? "score" : "goal_score"]
                                     ?.ToObject<decimal>()
                                 ?? 0m
                         }
@@ -26882,7 +25991,7 @@ VALUES
                     Uri.EscapeDataString(templateName);
 
                 var response =
-                    await _erpNextService.GetAsync(url);
+                    await _performanceData.GetAsync(url);
 
                 var json =
                     Newtonsoft.Json.Linq.JObject.Parse(
@@ -27055,7 +26164,7 @@ VALUES
             try
             {
                 // Fetching from ERPNext KRA DocType
-                var response = await _erpNextService.GetAsync("/api/resource/KRA?fields=[\"name\"]&limit_page_length=500");
+                var response = await _performanceData.GetAsync("/api/resource/KRA?fields=[\"name\"]&limit_page_length=500");
                 var json = Newtonsoft.Json.Linq.JObject.Parse(response);
                 if (json["data"] is Newtonsoft.Json.Linq.JArray array)
                 {
@@ -27088,7 +26197,7 @@ VALUES
             try
             {
                 // Exact ERPNext DocType name is "Employee Feedback Criteria"
-                var response = await _erpNextService.GetAsync("/api/resource/Employee Feedback Criteria?fields=[\"name\"]&limit_page_length=500");
+                var response = await _performanceData.GetAsync("/api/resource/Employee Feedback Criteria?fields=[\"name\"]&limit_page_length=500");
                 var json = Newtonsoft.Json.Linq.JObject.Parse(response);
                 if (json["data"] is Newtonsoft.Json.Linq.JArray array)
                 {
@@ -27121,42 +26230,9 @@ VALUES
         [HttpPost]
         public async Task<ActionResult> SyncAppraisalFromErpNext(int id, string erpNextId)
         {
-            if (string.IsNullOrEmpty(erpNextId))
-            {
-                TempData["ErpNextError"] = "No linked ERPNext ID found for this appraisal.";
-                return RedirectToAction("AppraisalDetails", new { id });
-            }
-
-            try
-            {
-                var response = await _erpNextService.GetAsync($"/api/resource/Appraisal/{Uri.EscapeDataString(erpNextId)}");
-                var jsonResponse = Newtonsoft.Json.Linq.JObject.Parse(response);
-                var data = jsonResponse["data"];
-
-                if (data != null)
-                {
-                    var service = new AppraisalService(_connectionString);
-                    var appraisal = service.GetById(id);
-                    if (appraisal != null)
-                    {
-                        appraisal.Employee = data["employee"]?.ToString();
-                        appraisal.EmployeeName = data["employee_name"]?.ToString();
-                        appraisal.Company = data["company"]?.ToString();
-                        appraisal.AppraisalCycle = data["appraisal_cycle"]?.ToString();
-                        appraisal.AppraisalTemplate = data["appraisal_template"]?.ToString();
-
-                        // Update local database with pulled ERPNext data
-                        // (You can add an update method in AppraisalService to commit these fields)
-                    }
-                }
-                TempData["Success"] = "Successfully synchronized with ERPNext!";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = "Synchronization failed: " + ex.Message;
-            }
-
-            return RedirectToAction("AppraisalDetails", new { id });
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
+            return RedirectToAction("Appraisal");
         }
 
 
@@ -27282,7 +26358,7 @@ VALUES
         public async Task<JsonResult> GetAppraisalCycles()
         {
             var cycles = new List<string>();
-            var response = await _erpNextService.GetAsync("/api/resource/Appraisal Cycle?fields=[\"name\"]");
+            var response = await _performanceData.GetAsync("/api/resource/Appraisal Cycle?fields=[\"name\"]");
             var json = Newtonsoft.Json.Linq.JObject.Parse(response);
             foreach (var item in json["data"])
             {
@@ -27386,334 +26462,23 @@ VALUES
         //    return RedirectToAction("Appraisal");
         //}
 
-        [HttpPost]
-        public async Task<ActionResult> UpdateAppraisal(
-            Appraisal model,
-            string[] KraNames,
-            string[] KraWeightages,
-            string[] KraGoalCompletions,
-            string[] KraGoalScores,
-            string[] RatingCriteria,
-            string[] RatingWeightages,
-            string[] RatingValues)
-        {
-            var existing =
-                _appraisalService.GetById(model.Id);
 
-            if (existing == null)
-                return NotFound();
-
-            if (existing.DocStatus != 0)
-            {
-                TempData["ErpNextError"] =
-                    "Submitted or cancelled Appraisal cannot be edited.";
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id = model.Id }
-                );
-            }
-
-            if (string.IsNullOrWhiteSpace(existing.ErpNextId))
-            {
-                TempData["ErpNextError"] =
-                    "ERPNext Appraisal ID is missing.";
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id = model.Id }
-                );
-            }
-
-            try
-            {
-                model.ErpNextId = existing.ErpNextId;
-                model.DocStatus = 0;
-                model.RateGoalsManually = existing.RateGoalsManually;
-                model.StartDate = existing.StartDate;
-                model.EndDate = existing.EndDate;
-                model.EmployeeName = string.IsNullOrWhiteSpace(model.EmployeeName)
-                    ? existing.EmployeeName
-                    : model.EmployeeName;
-
-                BindAppraisalChildRows(
-                    model,
-                    KraNames,
-                    KraWeightages,
-                    KraGoalCompletions,
-                    KraGoalScores,
-                    RatingCriteria,
-                    RatingWeightages,
-                    RatingValues
-                );
-
-                var payload =
-                    BuildAppraisalPayload(model);
-
-                await _erpNextService.PutAsync(
-                    "/api/resource/Appraisal/" +
-                    Uri.EscapeDataString(existing.ErpNextId),
-                    payload
-                );
-
-                var response =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal/" +
-                        Uri.EscapeDataString(existing.ErpNextId)
-                    );
-
-                var updated =
-                    MapErpAppraisal(
-                        JObject.Parse(response)["data"]
-                    );
-
-                updated.Id = existing.Id;
-
-                int localId =
-                    _appraisalService.InsertOrUpdate(updated);
-
-                TempData["Success"] =
-                    "Appraisal saved successfully.";
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id = localId }
-                );
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "Save failed: " +
-                    ExtractErpNextErrorMessage(ex.Message);
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id = model.Id }
-                );
-            }
-        }
 
 
         [HttpPost]
         public async Task<ActionResult>
     SyncAllAppraisalsFromErpNext()
         {
-            try
-            {
-                var listResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal" +
-                        "?fields=[\"name\"]" +
-                        "&limit_page_length=1000"
-                    );
-
-                var listJson =
-                    JObject.Parse(listResponse);
-
-                var dataArray =
-                    listJson["data"] as JArray;
-
-                int synced = 0;
-
-                if (dataArray != null)
-                {
-                    foreach (var item in dataArray)
-                    {
-                        string erpName =
-                            item["name"]?.ToString();
-
-                        if (string.IsNullOrWhiteSpace(
-                            erpName))
-                        {
-                            continue;
-                        }
-
-                        var response =
-                            await _erpNextService.GetAsync(
-                                "/api/resource/Appraisal/" +
-                                Uri.EscapeDataString(erpName)
-                            );
-
-                        var json =
-                            JObject.Parse(response);
-
-                        var doc = json["data"];
-
-                        if (doc == null)
-                            continue;
-
-                        Appraisal appraisal =
-                            MapErpAppraisal(doc);
-
-                        _appraisalService
-                            .InsertOrUpdate(appraisal);
-
-                        synced++;
-                    }
-                }
-
-                TempData["Success"] =
-                    synced +
-                    " Appraisal(s) synchronized from ERPNext.";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "ERPNext synchronization failed: " +
-                    ex.Message;
-            }
-
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
             return RedirectToAction("Appraisal");
         }
 
 
-        [HttpPost]
-        public async Task<ActionResult>
-    CancelAppraisal(int id)
-        {
-            var local =
-                _appraisalService.GetById(id);
-
-            if (local == null)
-                return NotFound();
-
-            if (string.IsNullOrWhiteSpace(
-                local.ErpNextId))
-            {
-                TempData["ErpNextError"] =
-                    "ERPNext Appraisal ID is missing.";
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id }
-                );
-            }
-
-            try
-            {
-                var payload = new JObject
-                {
-                    ["doctype"] = "Appraisal",
-                    ["name"] = local.ErpNextId
-                };
-
-                await _erpNextService.PostMethodAsync(
-                    "/api/method/frappe.client.cancel",
-                    payload
-                );
-
-                var response =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal/" +
-                        Uri.EscapeDataString(
-                            local.ErpNextId
-                        )
-                    );
-
-                var json =
-                    JObject.Parse(response);
-
-                var updated =
-                    MapErpAppraisal(json["data"]);
-
-                _appraisalService
-                    .InsertOrUpdate(updated);
-
-                TempData["Success"] =
-                    "Appraisal cancelled successfully.";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "Cancel failed: " + ex.Message;
-            }
-
-            return RedirectToAction(
-                "AppraisalDetails",
-                new { id }
-            );
-        }
 
 
-        [HttpPost]
-        public async Task<ActionResult>
-    SubmitAppraisal(int id)
-        {
-            var local =
-                _appraisalService.GetById(id);
 
-            if (local == null)
-                return NotFound();
 
-            if (string.IsNullOrWhiteSpace(
-                local.ErpNextId))
-            {
-                TempData["ErpNextError"] =
-                    "ERPNext Appraisal ID is missing.";
-
-                return RedirectToAction(
-                    "AppraisalDetails",
-                    new { id }
-                );
-            }
-
-            try
-            {
-                var response =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal/" +
-                        Uri.EscapeDataString(
-                            local.ErpNextId
-                        )
-                    );
-
-                var json =
-                    JObject.Parse(response);
-
-                var doc = json["data"];
-
-                var submitPayload =
-                    new JObject
-                    {
-                        ["doc"] = doc
-                    };
-
-                await _erpNextService.PostMethodAsync(
-                    "/api/method/frappe.client.submit",
-                    submitPayload
-                );
-
-                // Reload final submitted document
-                response =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Appraisal/" +
-                        Uri.EscapeDataString(
-                            local.ErpNextId
-                        )
-                    );
-
-                json = JObject.Parse(response);
-
-                var updated =
-                    MapErpAppraisal(json["data"]);
-
-                _appraisalService
-                    .InsertOrUpdate(updated);
-
-                TempData["Success"] =
-                    "Appraisal submitted successfully.";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "Submit failed: " + ex.Message;
-            }
-
-            return RedirectToAction(
-                "AppraisalDetails",
-                new { id }
-            );
-        }
 
 
 
@@ -35842,35 +34607,7 @@ VALUES
         }
 
 
-        [HttpGet]
-        [Route("HR/Goal")]
-        public async Task<ActionResult> Goal(string id, string goalName, string status, string employee, DateTime? startDate, DateTime? endDate, string appraisalCycle)
-        {
-            if (ShouldRefreshFromErpNext())
-            {
-                try
-                {
-                    await SyncGoalsFromErpNextInternal();
-                }
-                catch (Exception ex)
-                {
-                    TempData["ErpNextError"] =
-                        "ERPNext refresh failed: " +
-                        CleanGoalErpError(ex.Message);
-                }
-            }
 
-            ViewBag.IdFilter = id;
-            ViewBag.GoalNameFilter = goalName;
-            ViewBag.StatusFilter = status;
-            ViewBag.EmployeeFilter = employee;
-            ViewBag.StartDateFilter = startDate;
-            ViewBag.EndDateFilter = endDate;
-            ViewBag.AppraisalCycleFilter = appraisalCycle;
-
-            var list = _goalService.GetAll(id, goalName, status, employee, startDate, endDate, appraisalCycle);
-            return View("~/Views/HR/Goal.cshtml", list);
-        }
 
         // GET: HR/CreateGoal
         [HttpGet]
@@ -35885,7 +34622,7 @@ VALUES
                 // ============================================================
 
                 var empJson =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Employee" +
                         "?fields=[\"name\",\"employee_name\",\"company\",\"status\"]" +
                         "&filters=[[\"status\",\"=\",\"Active\"]]" +
@@ -35909,7 +34646,7 @@ VALUES
                 // ============================================================
 
                 var goalJson =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Goal" +
                         "?fields=[\"name\",\"goal_name\",\"employee\",\"kra\",\"appraisal_cycle\",\"is_group\",\"status\"]" +
                         "&filters=[[\"status\",\"!=\",\"Archived\"]]" +
@@ -35932,7 +34669,7 @@ VALUES
                 // ============================================================
 
                 var cycleJson =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal%20Cycle" +
                         "?fields=[\"name\",\"cycle_name\",\"start_date\",\"end_date\",\"status\"]" +
                         "&limit_page_length=5000"
@@ -35954,7 +34691,7 @@ VALUES
                 // ============================================================
 
                 var kraJson =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/KRA" +
                         "?fields=[\"name\",\"title\"]" +
                         "&limit_page_length=5000"
@@ -35999,30 +34736,9 @@ VALUES
         public async Task<ActionResult>
             SyncGoalsFromErpNext()
         {
-            try
-            {
-                var result = await SyncGoalsFromErpNextInternal();
-
-                TempData["Success"] =
-                    "Goal sync completed. New: "
-                    + result.inserted
-                    + ", Updated: "
-                    + result.updated
-                    + ", Failed: "
-                    + result.failed
-                    + ".";
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "Goal sync failed: "
-                    + CleanGoalErpError(ex.Message);
-            }
-
-
-            return RedirectToAction(
-                "Goal"
-            );
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
+            return RedirectToAction("Goal");
         }
 
         private async Task<(int inserted, int updated, int failed)> SyncGoalsFromErpNextInternal()
@@ -36101,92 +34817,8 @@ VALUES
         [Route("HR/SyncGoalsToServerToErpNext")]
         public async Task<ActionResult> SyncGoalsToServerToErpNext()
         {
-            int successCount = 0;
-            int failCount = 0;
-
-            try
-            {
-                var unsynced = _goalService.GetUnsynced();
-
-                foreach (var model in unsynced)
-                {
-                    try
-                    {
-                        if (!string.IsNullOrWhiteSpace(model.Employee))
-                        {
-                            await EnsureDocExistsAsync("Employee", model.Employee);
-                        }
-
-                        string goalNameVal = string.IsNullOrWhiteSpace(model.GoalName) ? "New Goal" : model.GoalName;
-
-                        string parentGoalVal = null;
-                        if (!string.IsNullOrWhiteSpace(model.ParentGoal))
-                        {
-                            try
-                            {
-                                var parentCheck = await _erpNextService.GetAsync($"/api/resource/Goal/{Uri.EscapeDataString(model.ParentGoal)}");
-                                dynamic parentParsed = JsonConvert.DeserializeObject(parentCheck);
-                                if (parentParsed?.data != null) parentGoalVal = model.ParentGoal.Trim();
-                            }
-                            catch { parentGoalVal = null; }
-                        }
-
-                        var payload = new Dictionary<string, object>
-                {
-                    { "goal_name", goalNameVal },
-                    { "title", goalNameVal },
-                    { "progress", model.Progress ?? 0 },
-                    { "status", string.IsNullOrWhiteSpace(model.Status) ? "Pending" : model.Status },
-                    { "is_group", model.IsGroup ? 1 : 0 },
-                    { "employee", model.Employee },
-                    { "employee_name", model.EmployeeName },
-                    { "company", model.Company },
-                    { "start_date", model.StartDate?.ToString("yyyy-MM-dd") },
-                    { "end_date", model.EndDate?.ToString("yyyy-MM-dd") },
-                    { "appraisal_cycle", string.IsNullOrWhiteSpace(model.AppraisalCycle) ? null : model.AppraisalCycle },
-                    { "kra", string.IsNullOrWhiteSpace(model.Kra) ? null : model.Kra },
-                    { "description", model.Description }
-                };
-
-                        if (!string.IsNullOrWhiteSpace(parentGoalVal))
-                        {
-                            payload.Add("parent_goal", parentGoalVal);
-                        }
-
-                        var responseJson = await _erpNextService.PostAsync("/api/resource/Goal", payload);
-                        dynamic responseParsed = JsonConvert.DeserializeObject(responseJson);
-                        string erpNextId = responseParsed?.data?.name;
-
-                        if (!string.IsNullOrEmpty(erpNextId))
-                        {
-                            _goalService.UpdateErpNextId(model.Id, erpNextId);
-                            successCount++;
-                        }
-                    }
-                    catch
-                    {
-                        failCount++;
-                    }
-                }
-
-                if (successCount > 0)
-                {
-                    TempData["Success"] = $"Pushed {successCount} local goal(s) to ERPNext successfully!";
-                }
-                else if (failCount > 0)
-                {
-                    TempData["ErpNextError"] = $"Failed to push {failCount} goal(s) to ERPNext.";
-                }
-                else
-                {
-                    TempData["Success"] = "All local goals are already in sync with ERPNext!";
-                }
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = "Push error: " + ex.Message;
-            }
-
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
             return RedirectToAction("Goal");
         }
 
@@ -36195,477 +34827,7 @@ VALUES
         // POST: HR/CreateGoal
         // POST: HR/CreateGoal
         // POST: HR/CreateGoal
-        [HttpPost]
-        [Route("HR/CreateGoal")]
-        public async Task<ActionResult> CreateGoal(
-    Goal model)
-        {
-            try
-            {
-                // ============================================================
-                // BASIC VALIDATION
-                // ============================================================
 
-                if (string.IsNullOrWhiteSpace(
-                    model.GoalName))
-                {
-                    throw new Exception(
-                        "Goal is required."
-                    );
-                }
-
-
-                if (string.IsNullOrWhiteSpace(
-                    model.Employee))
-                {
-                    throw new Exception(
-                        "Employee is required."
-                    );
-                }
-
-
-                if (
-                    model.Progress.HasValue &&
-                    (
-                        model.Progress.Value < 0 ||
-                        model.Progress.Value > 100
-                    )
-                )
-                {
-                    throw new Exception(
-                        "Goal progress percentage cannot be more than 100."
-                    );
-                }
-
-
-                // ============================================================
-                // GET EMPLOYEE FROM ERP
-                // Do not trust browser employee_name/company
-                // ============================================================
-
-                string employeeJson =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Employee/" +
-                        Uri.EscapeDataString(
-                            model.Employee
-                        )
-                    );
-
-
-                JObject employeeObject =
-                    JObject.Parse(
-                        employeeJson
-                    );
-
-
-                JToken employeeDoc =
-                    employeeObject["data"];
-
-
-                if (employeeDoc == null)
-                {
-                    throw new Exception(
-                        "Employee does not exist in ERPNext."
-                    );
-                }
-
-
-                model.EmployeeName =
-                    employeeDoc["employee_name"]
-                        ?.ToString()
-                    ?? "";
-
-
-                model.Company =
-                    employeeDoc["company"]
-                        ?.ToString()
-                    ?? "";
-
-
-                // ============================================================
-                // PARENT GOAL VALIDATION
-                // ERP also validates these rules.
-                // ============================================================
-
-                if (!string.IsNullOrWhiteSpace(
-                    model.ParentGoal))
-                {
-                    string parentJson =
-                        await _erpNextService.GetAsync(
-                            "/api/resource/Goal/" +
-                            Uri.EscapeDataString(
-                                model.ParentGoal
-                            )
-                        );
-
-
-                    JObject parentObject =
-                        JObject.Parse(
-                            parentJson
-                        );
-
-
-                    JToken parent =
-                        parentObject["data"];
-
-
-                    if (parent == null)
-                    {
-                        throw new Exception(
-                            "Parent Goal does not exist."
-                        );
-                    }
-
-
-                    string parentEmployee =
-                        parent["employee"]
-                            ?.ToString()
-                        ?? "";
-
-
-                    if (!string.Equals(
-                        parentEmployee,
-                        model.Employee,
-                        StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new Exception(
-                            "Goal should be owned by the same employee as its parent goal."
-                        );
-                    }
-
-
-                    // ERP fields inherit from parent
-                    model.Kra =
-                        parent["kra"]
-                            ?.ToString()
-                        ?? "";
-
-
-                    model.AppraisalCycle =
-                        parent["appraisal_cycle"]
-                            ?.ToString()
-                        ?? "";
-                }
-
-
-                // ============================================================
-                // APPRAISAL CYCLE VALIDATION
-                // ============================================================
-
-                if (!string.IsNullOrWhiteSpace(
-                    model.AppraisalCycle))
-                {
-                    string cycleJson =
-                        await _erpNextService.GetAsync(
-                            "/api/resource/Appraisal%20Cycle/" +
-                            Uri.EscapeDataString(
-                                model.AppraisalCycle
-                            )
-                        );
-
-
-                    JObject cycleObject =
-                        JObject.Parse(
-                            cycleJson
-                        );
-
-
-                    JToken cycle =
-                        cycleObject["data"];
-
-
-                    if (cycle == null)
-                    {
-                        throw new Exception(
-                            "Selected Appraisal Cycle does not exist."
-                        );
-                    }
-
-
-                    // ERP Goal fetches dates from cycle if empty
-                    if (!model.StartDate.HasValue)
-                    {
-                        DateTime startDate;
-
-                        if (
-                            DateTime.TryParse(
-                                cycle["start_date"]
-                                    ?.ToString(),
-                                out startDate
-                            )
-                        )
-                        {
-                            model.StartDate =
-                                startDate;
-                        }
-                    }
-
-
-                    if (!model.EndDate.HasValue)
-                    {
-                        DateTime endDate;
-
-                        if (
-                            DateTime.TryParse(
-                                cycle["end_date"]
-                                    ?.ToString(),
-                                out endDate
-                            )
-                        )
-                        {
-                            model.EndDate =
-                                endDate;
-                        }
-                    }
-                }
-
-
-                // ============================================================
-                // KRA RULE
-                //
-                // Current ERP schema:
-                // if appraisal_cycle exists and no parent_goal,
-                // KRA becomes mandatory.
-                // ============================================================
-
-                if (
-                    !string.IsNullOrWhiteSpace(
-                        model.AppraisalCycle
-                    ) &&
-                    string.IsNullOrWhiteSpace(
-                        model.ParentGoal
-                    ) &&
-                    string.IsNullOrWhiteSpace(
-                        model.Kra
-                    )
-                )
-                {
-                    throw new Exception(
-                        "KRA is required when Appraisal Cycle is selected."
-                    );
-                }
-
-
-                // ============================================================
-                // DATE VALIDATION
-                // ============================================================
-
-                if (
-                    model.StartDate.HasValue &&
-                    model.EndDate.HasValue &&
-                    model.EndDate.Value <
-                    model.StartDate.Value
-                )
-                {
-                    throw new Exception(
-                        "End Date cannot be before Start Date."
-                    );
-                }
-
-
-                // ============================================================
-                // STATUS IS ERP CONTROLLED
-                // ============================================================
-
-                decimal progress =
-                    model.Progress ?? 0;
-
-
-                if (progress == 0)
-                {
-                    model.Status =
-                        "Pending";
-                }
-                else if (progress >= 100)
-                {
-                    model.Status =
-                        "Completed";
-                }
-                else
-                {
-                    model.Status =
-                        "In Progress";
-                }
-
-
-                // Group Goals start with 0 progress in ERP
-                if (model.IsGroup)
-                {
-                    model.Progress = 0;
-                    model.Status = "Pending";
-                }
-
-
-                // ============================================================
-                // ERP PAYLOAD
-                // ============================================================
-
-                var payload =
-                    new Dictionary<string, object>
-                    {
-                {
-                    "goal_name",
-                    model.GoalName
-                },
-
-                {
-                    "progress",
-                    model.Progress ?? 0
-                },
-
-                {
-                    "is_group",
-                    model.IsGroup ? 1 : 0
-                },
-
-                {
-                    "employee",
-                    model.Employee
-                },
-
-                {
-                    "start_date",
-                    model.StartDate.HasValue
-                        ? model.StartDate.Value
-                            .ToString("yyyy-MM-dd")
-                        : null
-                },
-
-                {
-                    "end_date",
-                    model.EndDate.HasValue
-                        ? model.EndDate.Value
-                            .ToString("yyyy-MM-dd")
-                        : null
-                },
-
-                {
-                    "appraisal_cycle",
-                    string.IsNullOrWhiteSpace(
-                        model.AppraisalCycle
-                    )
-                        ? null
-                        : model.AppraisalCycle
-                },
-
-                {
-                    "kra",
-                    string.IsNullOrWhiteSpace(
-                        model.Kra
-                    )
-                        ? null
-                        : model.Kra
-                },
-
-                {
-                    "description",
-                    string.IsNullOrWhiteSpace(
-                        model.Description
-                    )
-                        ? null
-                        : model.Description
-                }
-                    };
-
-
-                if (!string.IsNullOrWhiteSpace(
-                    model.ParentGoal))
-                {
-                    payload.Add(
-                        "parent_goal",
-                        model.ParentGoal
-                    );
-                }
-
-
-                // ============================================================
-                // ERP FIRST
-                // ============================================================
-
-                string createResponse =
-                    await _erpNextService.PostAsync(
-                        "/api/resource/Goal",
-                        payload
-                    );
-
-
-                JObject createObject =
-                    JObject.Parse(
-                        createResponse
-                    );
-
-
-                string erpId =
-                    createObject["data"]?["name"]
-                        ?.ToString();
-
-
-                if (string.IsNullOrWhiteSpace(
-                    erpId))
-                {
-                    throw new Exception(
-                        "ERPNext did not return Goal ID."
-                    );
-                }
-
-
-                // ============================================================
-                // RELOAD FULL ERP DOCUMENT
-                // ============================================================
-
-                string fullResponse =
-                    await _erpNextService.GetAsync(
-                        "/api/resource/Goal/" +
-                        Uri.EscapeDataString(
-                            erpId
-                        )
-                    );
-
-
-                JObject fullObject =
-                    JObject.Parse(
-                        fullResponse
-                    );
-
-
-                Goal localGoal =
-                    MapErpGoal(
-                        fullObject["data"]
-                    );
-
-
-                int localId =
-                    _goalService.InsertOrUpdate(
-                        localGoal
-                    );
-
-
-                TempData["Success"] =
-                    "Goal created successfully. ERPNext Ref: "
-                    + erpId;
-
-
-                return RedirectToAction(
-                    "GoalDetails",
-                    new
-                    {
-                        id = localId
-                    }
-                );
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    CleanGoalErpError(
-                        ex.Message
-                    );
-
-
-                return RedirectToAction(
-                    "CreateGoal"
-                );
-            }
-        }
 
 
 
@@ -36816,79 +34978,11 @@ VALUES
         //    return RedirectToAction("GoalDetails", new { id = newId });
         //}
 
-        public ActionResult GoalDetails(int id)
-        {
-            var goal = _goalService.GetById(id);
-            if (goal == null) return NotFound();
-            return View(goal);
-        }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Route("HR/UpdateGoal/{id:int}")]
-        public async Task<ActionResult> UpdateGoal(int id, Goal model)
-        {
-            var existing = _goalService.GetById(id);
 
-            if (existing == null)
-                return NotFound();
 
-            try
-            {
-                if (string.IsNullOrWhiteSpace(existing.ErpNextId))
-                    throw new Exception("ERPNext document ID is missing.");
 
-                model.ErpNextId = existing.ErpNextId;
 
-                var payload = BuildGoalPayload(model);
-
-                await _erpNextService.PutAsync(
-                    "/api/resource/Goal/" + Uri.EscapeDataString(existing.ErpNextId),
-                    payload
-                );
-
-                int localId = await SyncOneGoalFromErpNext(existing.ErpNextId);
-
-                TempData["Success"] = "Goal saved in ERPNext and HRMS.";
-                return RedirectToAction("GoalDetails", new { id = localId });
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = CleanGoalErpError(ex.Message);
-                return RedirectToAction("GoalDetails", new { id });
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Route("HR/DeleteGoal/{id:int}")]
-        public async Task<ActionResult> DeleteGoal(int id)
-        {
-            var goal = _goalService.GetById(id);
-
-            if (goal == null)
-                return NotFound();
-
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(goal.ErpNextId))
-                {
-                    await _erpNextService.DeleteAsync(
-                        "/api/resource/Goal/" + Uri.EscapeDataString(goal.ErpNextId)
-                    );
-                }
-
-                _goalService.MarkDeletedById(id);
-
-                TempData["Success"] = "Goal deleted from ERPNext and HRMS.";
-                return RedirectToAction("Goal");
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = CleanGoalErpError(ex.Message);
-                return RedirectToAction("GoalDetails", new { id });
-            }
-        }
 
         private Dictionary<string, object> BuildGoalPayload(Goal model)
         {
@@ -36951,154 +35045,15 @@ VALUES
         //    return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id = newId });
         //}
 
-        public ActionResult EmployeePerformanceFeedbackDetails(int id)
-        {
-            var feedback = _empPerfFeedbackService.GetById(id);
-            if (feedback == null) return NotFound();
-            return View(feedback);
-        }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Route("HR/UpdateEmployeePerformanceFeedback/{id:int}")]
-        public async Task<ActionResult> UpdateEmployeePerformanceFeedback(int id, EmployeePerformanceFeedback model)
-        {
-            var existing = _employeePerformanceFeedbackService.GetById(id);
 
-            if (existing == null)
-                return NotFound();
 
-            if (existing.DocStatus != 0)
-            {
-                TempData["ErpNextError"] = "You cannot edit submitted or cancelled Employee Performance Feedback.";
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id });
-            }
 
-            try
-            {
-                if (string.IsNullOrWhiteSpace(existing.ErpNextId))
-                    throw new Exception("ERPNext document ID is missing.");
 
-                model.ErpNextId = existing.ErpNextId;
-                model.DocStatus = existing.DocStatus;
 
-                var payload = BuildEmployeePerformanceFeedbackPayload(model);
 
-                await _erpNextService.PutAsync(
-                    "/api/resource/Employee%20Performance%20Feedback/" +
-                    Uri.EscapeDataString(existing.ErpNextId),
-                    payload
-                );
 
-                int localId = await SyncOneEmployeePerformanceFeedbackFromErpNext(existing.ErpNextId);
 
-                TempData["Success"] = "Employee Performance Feedback saved in ERPNext and HRMS.";
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id = localId });
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = CleanEmployeePerformanceFeedbackErpError(ex.Message);
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id });
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Route("HR/SubmitEmployeePerformanceFeedback/{id:int}")]
-        public async Task<ActionResult> SubmitEmployeePerformanceFeedback(int id)
-        {
-            var existing = _employeePerformanceFeedbackService.GetById(id);
-
-            if (existing == null)
-                return NotFound();
-
-            try
-            {
-                if (string.IsNullOrWhiteSpace(existing.ErpNextId))
-                    throw new Exception("ERPNext document ID is missing.");
-
-                await _erpNextService.PutAsync(
-                    "/api/resource/Employee%20Performance%20Feedback/" +
-                    Uri.EscapeDataString(existing.ErpNextId),
-                    new { docstatus = 1 }
-                );
-
-                int localId = await SyncOneEmployeePerformanceFeedbackFromErpNext(existing.ErpNextId);
-
-                TempData["Success"] = "Employee Performance Feedback submitted in ERPNext and HRMS.";
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id = localId });
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = "Submit failed: " + CleanEmployeePerformanceFeedbackErpError(ex.Message);
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id });
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Route("HR/CancelEmployeePerformanceFeedback/{id:int}")]
-        public async Task<ActionResult> CancelEmployeePerformanceFeedback(int id)
-        {
-            var existing = _employeePerformanceFeedbackService.GetById(id);
-
-            if (existing == null)
-                return NotFound();
-
-            try
-            {
-                if (string.IsNullOrWhiteSpace(existing.ErpNextId))
-                    throw new Exception("ERPNext document ID is missing.");
-
-                await _erpNextService.PutAsync(
-                    "/api/resource/Employee%20Performance%20Feedback/" +
-                    Uri.EscapeDataString(existing.ErpNextId),
-                    new { docstatus = 2 }
-                );
-
-                int localId = await SyncOneEmployeePerformanceFeedbackFromErpNext(existing.ErpNextId);
-
-                TempData["Success"] = "Employee Performance Feedback cancelled in ERPNext and HRMS.";
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id = localId });
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = "Cancel failed: " + CleanEmployeePerformanceFeedbackErpError(ex.Message);
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id });
-            }
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Route("HR/DeleteEmployeePerformanceFeedback/{id:int}")]
-        public async Task<ActionResult> DeleteEmployeePerformanceFeedback(int id)
-        {
-            var existing = _employeePerformanceFeedbackService.GetById(id);
-
-            if (existing == null)
-                return NotFound();
-
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(existing.ErpNextId))
-                {
-                    await _erpNextService.DeleteAsync(
-                        "/api/resource/Employee%20Performance%20Feedback/" +
-                        Uri.EscapeDataString(existing.ErpNextId)
-                    );
-                }
-
-                _employeePerformanceFeedbackService.MarkDeletedById(id);
-
-                TempData["Success"] = "Employee Performance Feedback deleted from ERPNext and HRMS.";
-                return RedirectToAction("EmployeePerformanceFeedback");
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] = "Delete failed: " + CleanEmployeePerformanceFeedbackErpError(ex.Message);
-                return RedirectToAction("EmployeePerformanceFeedbackDetails", new { id });
-            }
-        }
 
         private object BuildEmployeePerformanceFeedbackPayload(EmployeePerformanceFeedback model)
         {
@@ -37130,26 +35085,7 @@ VALUES
                 feedback_ratings = ratingsPayload
             };
         }
-        public async Task<ActionResult> Appraisal(string id, string employee, string employeeName, string appraisalCycle, string appraisalTemplate)
-        {
-            try
-            {
-                await PullAppraisalsFromErpNext();
-            }
-            catch (Exception ex)
-            {
-                TempData["ErpNextError"] =
-                    "ERPNext refresh failed: " + ExtractErpNextErrorMessage(ex.Message);
-            }
 
-            var list = _appraisalService.GetAll(id, employee, employeeName, appraisalCycle, appraisalTemplate);
-            ViewBag.IdFilter = id;
-            ViewBag.EmployeeFilter = employee;
-            ViewBag.EmployeeNameFilter = employeeName;
-            ViewBag.AppraisalCycleFilter = appraisalCycle;
-            ViewBag.AppraisalTemplateFilter = appraisalTemplate;
-            return View(list);
-        }
 
         //public ActionResult CreateAppraisal()
         //{
@@ -37169,7 +35105,7 @@ VALUES
                 // =====================================================
 
                 var empResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Employee" +
                         "?fields=[\"name\",\"employee_name\",\"company\",\"status\"]" +
                         "&limit_page_length=1000"
@@ -37230,7 +35166,7 @@ VALUES
                 // =====================================================
 
                 var companyResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Company" +
                         "?fields=[\"name\"]" +
                         "&limit_page_length=1000"
@@ -37275,7 +35211,7 @@ VALUES
                 // =====================================================
 
                 var cycleResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal%20Cycle" +
                         "?fields=[\"name\",\"company\",\"status\"]" +
                         "&limit_page_length=1000"
@@ -37320,7 +35256,7 @@ VALUES
                 // =====================================================
 
                 var templateResponse =
-                    await _erpNextService.GetAsync(
+                    await _performanceData.GetAsync(
                         "/api/resource/Appraisal%20Template" +
                         "?fields=[\"name\"]" +
                         "&limit_page_length=1000"
@@ -37460,26 +35396,19 @@ VALUES
 
         //    return RedirectToAction("Appraisal");
         //}
-        public async Task<ActionResult> AppraisalDetails(int id)
-        {
-            var appraisal = _appraisalService.GetById(id);
-            if (appraisal == null) return NotFound();
 
-            await LoadAppraisalDetailDropdownsAsync();
-            return View(appraisal);
-        }
 
         private async Task LoadAppraisalDetailDropdownsAsync()
         {
             try
             {
-                var employees = JObject.Parse(await _erpNextService.GetAsync(
+                var employees = JObject.Parse(await _performanceData.GetAsync(
                     "/api/resource/Employee?fields=[\"name\",\"employee_name\",\"status\"]&limit_page_length=1000"))["data"] as JArray ?? new JArray();
-                var companies = JObject.Parse(await _erpNextService.GetAsync(
+                var companies = JObject.Parse(await _performanceData.GetAsync(
                     "/api/resource/Company?fields=[\"name\"]&limit_page_length=1000"))["data"] as JArray ?? new JArray();
-                var cycles = JObject.Parse(await _erpNextService.GetAsync(
+                var cycles = JObject.Parse(await _performanceData.GetAsync(
                     "/api/resource/Appraisal%20Cycle?fields=[\"name\"]&limit_page_length=1000"))["data"] as JArray ?? new JArray();
-                var templates = JObject.Parse(await _erpNextService.GetAsync(
+                var templates = JObject.Parse(await _performanceData.GetAsync(
                     "/api/resource/Appraisal%20Template?fields=[\"name\"]&limit_page_length=1000"))["data"] as JArray ?? new JArray();
 
                 ViewBag.EmployeeList = employees
@@ -37511,10 +35440,7 @@ VALUES
                 .ToList();
         }
 
-        public ActionResult Performance()
-        {
-            return View();
-        }
+
         public async Task<ActionResult> AppointmentLetter(string id = null, string applicantName = null)
         {
             await SyncAppointmentLettersFromErpAsync();
@@ -38868,7 +36794,7 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         private async Task LoadInterviewDropdownsAsync()
         {
             ViewBag.InterviewFormRounds = await FetchErpNextDropdownOptionsAsync("Interview Round", "[\"name\",\"round_name\",\"designation\",\"expected_average_rating\"]", 1000);
-    ViewBag.InterviewFormApplicants = await FetchAllErpNextDropdownOptionsAsync("Job Applicant", "[\"name\",\"applicant_name\",\"designation\",\"job_title\",\"resume_link\"]");
+    ViewBag.InterviewFormApplicants = await FetchAllErpNextDropdownOptionsAsync("Job Applicant", "[\"name\",\"applicant_name\",\"designation\",\"job_title\",\"resume_link\",\"email_id\"]");
             ViewBag.InterviewFormUsers = await FetchErpNextDropdownOptionsAsync("User", "[\"name\",\"full_name\"]", 1000);
             ViewBag.InterviewFormDesignations = await FetchErpNextDropdownOptionsAsync("Designation", "[\"name\"]", 1000);
         }
@@ -39338,6 +37264,8 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         {
             if (file != null && file.Length > 0)
             {
+                if (file.Length > 20 * 1024 * 1024)
+                    return BadRequest(new { error = "Resume file must be smaller than 20 MB." });
                 var uploadsFolder = Path.Combine("wwwroot", "uploads", "job-applicant");
                 Directory.CreateDirectory(uploadsFolder);
                 var fileName = Guid.NewGuid() + Path.GetExtension(file.FileName);
@@ -39685,17 +37613,42 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             return View(rows);
         }
 
-        public ActionResult MonthlyAttendanceSheet(int? month, int? year, string employee, string company = "AITS")
+        public async Task<ActionResult> MonthlyAttendanceSheet(int? month, int? year, string? employee,
+            string? company, string? department, string? branch, string? groupBy,
+            bool includeCompanyDescendants = true, bool summarizedView = false)
         {
-            int m = month ?? DateTime.Now.Month;
-            int y = year ?? DateTime.Now.Year;
-
-            var vm = _monthlyAttendanceSheetService.GetMonthlyAttendanceSheet(m, y, employee, company);
-
-            ViewBag.Employee = employee;
-            ViewBag.Company = company;
-
-            return View(vm);
+            var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow,
+                TimeZoneInfo.FindSystemTimeZoneById("India Standard Time"));
+            var model = new AttendanceReportViewModel {
+                Month = month ?? today.Month, Year = year ?? today.Year,
+                Employee = employee?.Trim() ?? "", Company = company?.Trim() ?? "",
+                Department = department?.Trim() ?? "", Branch = branch?.Trim() ?? "", GroupBy = groupBy ?? "",
+                IncludeCompanyDescendants = includeCompanyDescendants, SummarizedView = summarizedView
+            };
+            var report = new ErpNextAttendanceReport(_erpNextService.GetAsync);
+            try
+            {
+                model.Companies = await report.LinksAsync("Company");
+                if (string.IsNullOrWhiteSpace(model.Company))
+                {
+                    var sessionCompany = HttpContext.Session.GetString("CompanyName");
+                    model.Company = model.Companies.Contains(sessionCompany ?? "") ? sessionCompany!
+                        : model.Companies.Count == 1 ? model.Companies[0] : "";
+                }
+                if (model.Company.Length > 0 && !model.Companies.Contains(model.Company))
+                    throw new InvalidOperationException("Select a company available in ERPNext.");
+                if (model.Company.Length > 0) await report.ReadAsync(model);
+                try { model.Departments = await report.LinksAsync("Department"); }
+                catch { model.FilterWarning = "Some filter suggestions are unavailable. You can still enter exact Department or Branch IDs."; }
+                try { model.Branches = await report.LinksAsync("Branch"); }
+                catch { model.FilterWarning = "Some filter suggestions are unavailable. You can still enter exact Department or Branch IDs."; }
+            }
+            catch (Exception ex)
+            {
+                model.Error = "Attendance report could not load: " + ShortErpNextError(ex.Message);
+                model.Loaded = false;
+            }
+            return View(model);
         }
 
         // GET: HR/TravelRequest (List view with filters)
@@ -40171,6 +38124,19 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
             if (checkin == null)
                 return NotFound();
+
+            try
+            {
+                var erpDoc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee%20Checkin/" + Uri.EscapeDataString(checkin.EmployeeCheckinCode) + "?fields=[\"latitude\",\"longitude\"]"))["data"] as JObject;
+                if (double.TryParse(erpDoc?["latitude"]?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var latitude)
+                    && double.TryParse(erpDoc?["longitude"]?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var longitude))
+                {
+                    ViewBag.CheckinLatitude = latitude.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
+                    ViewBag.CheckinLongitude = longitude.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
+                    ViewBag.CheckinMapUrl = $"https://www.google.com/maps?q={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+                }
+            }
+            catch { /* Older or manually-created check-ins may not have coordinates. */ }
 
             await LoadEmployeeCheckinMasters();
 
@@ -41220,6 +39186,11 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
             try
             {
+                if (!await ValidateEmployeeMasterLinksAsync(model))
+                {
+                    await LoadEmployeeDropdownsAsync();
+                    return View(model);
+                }
                 var erpEmployeeFields = await GetErpNextEmployeeFieldnamesAsync();
                 var payload = FilterEmployeePayload(BuildEmployeeErpNextPayload(model), erpEmployeeFields);
 
@@ -41832,6 +39803,23 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
 
 
+        private async Task<bool> ValidateEmployeeMasterLinksAsync(Employee model)
+        {
+            try
+            {
+                var errors = await new EmployeeMasterConnection(_erpNextService.GetAsync).ValidateAsync(model);
+                foreach (var error in errors) ModelState.AddModelError(error.Key, error.Value);
+                if (errors.Count == 0) return true;
+                TempData["ErpNextError"] = string.Join(" ", errors.Values);
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = "Employee links could not be verified. No employee changes were saved. "
+                    + ShortErpNextError(ex.Message);
+            }
+            return false;
+        }
+
         private async Task LoadEmployeeDropdownsAsync()
         {
             var employeeFields = await GetEmployeeDocFieldsForDropdownsAsync();
@@ -41862,7 +39850,8 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
             // Link fields needing extra display text
             ViewBag.Users = await FetchErpNextDropdownOptionsAsync("User", "[\"name\",\"full_name\"]", 1000);
-            ViewBag.ReportsToEmployees = await FetchErpNextDropdownOptionsAsync("Employee", "[\"name\",\"employee_name\",\"reports_to\",\"user_id\"]", 1000);
+            ViewBag.ReportsToEmployees = await LoadEmployeeMasterOptionsAsync("Employee",
+                new[] { "name", "employee_name", "reports_to", "user_id" }, "Reports To");
             ViewBag.JobApplicants = await FetchErpNextDropdownOptionsAsync("Job Applicant", "[\"name\",\"applicant_name\"]", 1000);
 
             // Used in Profile child table if Level is dropdown/link
@@ -41893,6 +39882,22 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             }
         }
 
+        private async Task<JArray> LoadEmployeeMasterOptionsAsync(string doctype, string[]? fields = null, string? label = null)
+        {
+            try
+            {
+                return await new EmployeeMasterConnection(_erpNextService.GetAsync).LoadOptionsAsync(doctype, fields);
+            }
+            catch (Exception ex)
+            {
+                var warnings = ViewBag.EmployeeMasterWarnings as List<string> ?? new List<string>();
+                warnings.Add((label ?? doctype) + " options could not be loaded from ERPNext. "
+                    + ShortErpNextError(ex.Message));
+                ViewBag.EmployeeMasterWarnings = warnings;
+                return new JArray();
+            }
+        }
+
         private async Task<JArray> LoadEmployeeLinkOptionsAsync(JArray employeeFields, string fieldName, string fallbackDoctype, int limit)
         {
             var field = FindEmployeeField(employeeFields, fieldName);
@@ -41901,6 +39906,11 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             if (string.IsNullOrWhiteSpace(linkedDoctype))
             {
                 linkedDoctype = fallbackDoctype;
+            }
+
+            if (fieldName is "company" or "department" or "designation" or "branch" or "grade" or "employment_type")
+            {
+                return await LoadEmployeeMasterOptionsAsync(linkedDoctype, label: fallbackDoctype);
             }
 
             return await FetchErpNextDropdownOptionsAsync(linkedDoctype, "[\"name\"]", limit);
@@ -42781,7 +40791,6 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                         var latestFromErpNext = MapEmployeeFromErpNext(doc);
 
                         latestFromErpNext.Id = model.Id;
-                        latestFromErpNext.Branch = FirstNonEmpty(latestFromErpNext.Branch, model.Branch);
                         latestFromErpNext.EmployeeCode = string.IsNullOrWhiteSpace(latestFromErpNext.EmployeeCode)
                             ? model.EmployeeCode
                             : latestFromErpNext.EmployeeCode;
@@ -42809,6 +40818,21 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         {
             var model = _employeeService.GetById(id);
             if (model == null) return NotFound();
+
+            if (int.TryParse(HttpContext.Session.GetString("CompanyId"), out var appCompanyId)
+                && (HttpContext.Session.GetString("LoginType") == "Company" || HttpContext.Session.GetString("UserRole") == "Admin"))
+            {
+                try
+                {
+                    var appAccess = new EmployeeAppAccessStore(_configuration);
+                    appAccess.CheckCompany(model, appCompanyId);
+                    ViewBag.EmployeeAppUser = appAccess.Get(model.Id, appCompanyId);
+                }
+                catch (Exception ex)
+                {
+                    ViewBag.EmployeeAppAccessError = ex.Message;
+                }
+            }
 
             await LoadEmployeeDropdownsAsync();
 
@@ -42916,10 +40940,17 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                     doctype = "Journal Entry";
                     documentName = recordId?.Trim() ?? string.Empty;
                     return !string.IsNullOrWhiteSpace(documentName);
+                case "Salary Slip":
+                    doctype = "Salary Slip";
+                    documentName = recordId?.Trim() ?? string.Empty;
+                    return !string.IsNullOrWhiteSpace(documentName);
                 case "Additional Salary":
                     doctype = "Additional Salary";
                     documentName = recordId?.Trim() ?? string.Empty;
                     return !string.IsNullOrWhiteSpace(documentName);
+                case "Goal":
+                case "Appraisal":
+                case "Employee Performance Feedback":
                 case "Salary Component":
                 case "Salary Structure":
                 case "Income Tax Slab":
@@ -43280,6 +41311,11 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                     doctype = "Activity Type";
                     documentName = activityType?.Name?.Trim() ?? string.Empty;
                     break;
+                case "Activity Cost":
+                    var activityCost = _activityCostService.GetById(recordId);
+                    doctype = "Activity Cost";
+                    documentName = activityCost?.ErpNextId?.Trim() ?? string.Empty;
+                    break;
                 default:
                     return false;
             }
@@ -43403,6 +41439,16 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         {
             var existingEmployee = _employeeService.GetById(model.Id);
             if (existingEmployee == null) return NotFound();
+            try
+            {
+                await EnsureWorkflowActionAllowedAsync("Employee", existingEmployee.ErpNextId, "edit");
+            }
+            catch (Exception ex)
+            {
+                TempData["ErpNextError"] = ex is InvalidOperationException ? ex.Message : "Approval status could not be verified. Check ERPNext before editing.";
+                return RedirectToAction(nameof(EmployeeDetails), new { id = model.Id });
+            }
+
 
             string FormText(string key, string fallback)
             {
@@ -43550,6 +41596,12 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
 
             ApplyEmployeeChildTablesFromRequest(model);
             model.FullName = BuildEmployeeFullName(model);
+
+            if (!await ValidateEmployeeMasterLinksAsync(model))
+            {
+                await LoadEmployeeDropdownsAsync();
+                return View(model);
+            }
 
             var erpEmployeeFields = await GetErpNextEmployeeFieldnamesAsync();
             var payload = FilterEmployeePayload(BuildEmployeeErpNextPayload(model), erpEmployeeFields);
@@ -43829,6 +41881,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
 
             try
             {
+                await EnsureWorkflowActionAllowedAsync("Employee", erpEmployeeId, "delete");
                 if (!string.IsNullOrWhiteSpace(erpEmployeeId))
                 {
                     await DeleteEmployeeDependenciesInErpNextAsync(erpEmployeeId);
@@ -44945,7 +42998,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                         Uri.EscapeDataString("Appraisal Template") +
                     "&page_length=100";
 
-                string response = await _erpNextService.GetAsync(url);
+                string response = await _performanceData.GetAsync(url);
 
                 var json = Newtonsoft.Json.Linq.JObject.Parse(response);
 
@@ -48525,6 +46578,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                     description = model.Reason,
                     leave_approver = model.LeaveApprover,
                     posting_date = model.PostingDate?.ToString("yyyy-MM-dd"),
+                    follow_via_email = model.FollowViaEmail ? 1 : 0,
                     status = model.Status ?? "Open"
                 };
 
@@ -48775,6 +46829,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                     half_day = model.HalfDay ? 1 : 0,
                     description = model.Reason,        // Reason maps to ERPNext description field
                     leave_approver = model.LeaveApprover, // Approver maps to ERPNext leave_approver field
+                    follow_via_email = model.FollowViaEmail ? 1 : 0,
                     status = model.Status
                 };
 
@@ -48939,43 +46994,8 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         [Route("HR/SyncAppraisalsFromErpNext")]
         public async Task<ActionResult> SyncAppraisalsFromErpNext()
         {
-            try
-            {
-                var service = new AppraisalService(_connectionString);
-                var response = await _erpNextService.GetAsync("/api/resource/Appraisal?fields=[\"name\",\"employee\",\"employee_name\",\"appraisal_cycle\",\"appraisal_template\"]&limit_page_length=500");
-                dynamic parsed = JsonConvert.DeserializeObject(response);
-
-                int newSyncCount = 0;
-
-                if (parsed?.data != null && parsed.data.Count > 0)
-                {
-                    foreach (var item in parsed.data)
-                    {
-                        string erpId = item.name?.ToString();
-                        string employee = item.employee?.ToString();
-                        string employeeName = item.employee_name?.ToString();
-                        string appraisalCycle = item.appraisal_cycle?.ToString();
-                        string appraisalTemplate = item.appraisal_template?.ToString();
-
-                        if (!string.IsNullOrEmpty(erpId))
-                        {
-                            service.SyncRecordFromErpNext(erpId, employee, employeeName, appraisalCycle, appraisalTemplate);
-                            newSyncCount++;
-                        }
-                    }
-
-                    TempData["SuccessMessage"] = "Successfully synced records from ERPNext!";
-                }
-                else
-                {
-                    TempData["ErrorMessage"] = "No Appraisal records found in ERPNext to sync.";
-                }
-            }
-            catch (Exception ex)
-            {
-                TempData["ErrorMessage"] = "Failed to sync from ERPNext: " + ex.Message;
-            }
-
+            _performanceData.Invalidate();
+            TempData["Success"] = "Performance data is read directly from ERPNext. The cached data has been refreshed.";
             return RedirectToAction("Appraisal");
         }
 
@@ -50743,17 +48763,15 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                         int docStatus = row.docstatus != null ? (int)row.docstatus : 0;
                         string currentStatus = (string)row.status;
 
-                        if (docStatus == 1)
-                        {
-                            currentStatus = "Submitted";
-                        }
-                        else if (docStatus == 2)
+                        // Preserve ERPNext's approval status (Open/Approved/Rejected).
+                        // Document submission state is separate from leave approval state.
+                        if (docStatus == 2)
                         {
                             currentStatus = "Cancelled";
                         }
-                        else if (docStatus == 0 && (string.IsNullOrWhiteSpace(currentStatus) || currentStatus == "Open"))
+                        else if (string.IsNullOrWhiteSpace(currentStatus))
                         {
-                            currentStatus = "Draft";
+                            currentStatus = docStatus == 0 ? "Draft" : "Submitted";
                         }
 
                         var leave = new LeaveApplication

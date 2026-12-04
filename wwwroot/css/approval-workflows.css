@@ -1,0 +1,31 @@
+.wf-panel { margin: 18px 0; color: #21495e; }
+.wf-badge { display: inline-block; vertical-align: middle; margin-left: 12px; padding: 4px 10px; border-radius: 20px; background: #edf1f3; color: #375d72; font-size: 12px; font-weight: 600; line-height: 1.5; letter-spacing: 0; white-space: nowrap; }
+.employee-workflow-header .wf-badge,.employee-details-header .wf-badge,.expense-claim-detail__header .wf-badge { background: #ffffff24; color: white; border: 1px solid #ffffff38; }
+.wf-toolbar { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.wf-toolbar .wf-menu-trigger { display: inline-flex; align-items: center; gap: 12px; min-height: 38px; padding: 8px 14px; border: 1px solid #153b5b; border-radius: 6px; background: #153b5b; color: white; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.wf-toolbar .wf-menu-trigger i { font-size: 10px; }
+.wf-toolbar .wf-refresh { padding: 7px; border: 0; background: transparent; color: #087f7b; }
+.employee-workflow-header .wf-refresh,.employee-details-header .wf-refresh,.expense-claim-detail__header .wf-refresh { color: white; }
+.wf-menu { position: fixed; z-index: 10000; min-width: 205px; max-width: min(320px,calc(100vw - 16px)); padding: 5px; overflow: auto; border: 1px solid #d7e5ea; border-radius: 7px; background: white; color: #24495e; box-shadow: 0 8px 24px #153b5b25; }
+.wf-menu button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 4px; background: transparent; color: #24495e; text-align: left; font: inherit; font-size: 13px; cursor: pointer; }
+.wf-menu button:hover,.wf-menu button:focus-visible { background: #edf8f6; color: #087f7b; }
+.wf-menu .wf-help { margin-top: 4px; border-top: 1px solid #e1ebef; border-radius: 0; }
+.wf-panel [hidden],.wf-toolbar [hidden],.wf-menu[hidden] { display: none !important; }
+.wf-message,.wf-dialog-error { margin: 10px 0; color: #ac3434; font-size: 13px; }
+.wf-history-details { padding: 15px 18px; border-top: 1px solid #d5e6ec; border-radius: 0 0 7px 7px; background: #ffffff80; font-size: 13px; }
+.wf-history-details summary { cursor: pointer; color: #315d72; }
+.wf-history-details p { margin: 12px 0; font-size: 13px; }
+.wf-history { margin-top: 12px; padding-left: 20px; }
+.wf-history li { padding: 7px 0; white-space: pre-wrap; overflow-wrap: anywhere; border-bottom: 1px solid #edf3f5; }
+.wf-history small { display: block; color: #718b99; }
+.wf-dialog { width: min(480px,calc(100vw - 32px)); max-height: calc(100dvh - 40px); box-sizing: border-box; padding: 24px; border: 1px solid #cde1e8; border-radius: 10px; background: white; color: #21495e; box-shadow: 0 20px 60px #153b5b30; }
+.wf-dialog::backdrop { background: #102d4666; }
+.wf-dialog-title { font-size: 19px; margin: 0 0 20px; }
+.wf-dialog label { display: block; font-size: 13px; }
+.wf-note { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 11px; border: 1px solid #c8dce5; border-radius: 6px; color: #21495e; background: white; font: inherit; font-size: 13px; resize: vertical; }
+.wf-dialog-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 18px; }
+.wf-button,.wf-dialog-cancel { padding: 9px 15px; border: 1px solid #008980; border-radius: 6px; background: #008980; color: white; font: inherit; font-size: 13px; cursor: pointer; }
+.wf-dialog-cancel { border-color: #c8dce5; background: white; color: #375d72; }
+.wf-button:disabled,.wf-toolbar button:disabled { opacity: .55; cursor: default; }
+.wf-toolbar button:focus-visible,.wf-dialog button:focus-visible,.wf-note:focus-visible { outline: 2px solid #4abdb5; outline-offset: 2px; }
+@media(max-width:650px) { .wf-toolbar { flex-wrap: wrap; } .wf-badge { margin-left: 8px; } .wf-dialog { padding: 20px; } }

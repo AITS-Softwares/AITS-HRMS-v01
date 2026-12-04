@@ -1,0 +1,29 @@
+@model Erp_Aits.Models.WorkflowPanelTarget
+<link rel="stylesheet" href="~/css/approval-workflows.css" asp-append-version="true" />
+<section class="wf-panel" data-module="@Model.Module" data-record-id="@Model.Id" data-panel-url="@Url.Action("Panel", "Workflow")" data-apply-url="@Url.Action("Apply", "Workflow")">
+    <span class="wf-badge wf-state" role="status">Loading…</span>
+    <div class="wf-toolbar">
+        <button type="button" class="wf-refresh" aria-label="Refresh approval status"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></button>
+        <button type="button" class="wf-menu-trigger" aria-haspopup="menu" aria-expanded="false">Actions <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+    </div>
+    <div class="wf-menu" role="menu" hidden><div class="wf-actions"></div><button type="button" class="wf-help" role="menuitem">Workflow details</button></div>
+    <p class="wf-message" role="alert" hidden></p>
+    <dialog class="wf-dialog" aria-label="Workflow action">
+        <form class="wf-action-form" method="post">
+            @Html.AntiForgeryToken()
+            <h2 class="wf-dialog-title">Approval action</h2>
+            <label>Comment / reason<textarea class="wf-note" rows="3" maxlength="2000" placeholder="Add a comment. A reason is required for rejection."></textarea></label>
+            <p class="wf-dialog-error" role="alert"></p>
+            <div class="wf-dialog-actions"><button type="button" class="wf-dialog-cancel">Cancel</button><button type="submit" class="wf-button wf-confirm">Confirm</button></div>
+        </form>
+    </dialog>
+    @if (Model.Module == "Payroll Entry")
+    {
+        <div class="wf-payroll-processing" hidden>
+            <form asp-controller="HR" asp-action="SubmitPayrollEntrySalarySlips" asp-route-id="@Model.Id" method="post"><button type="submit" class="wf-button">Submit Salary Slips</button></form>
+            <form asp-controller="PayrollEntryActions" asp-action="Execute" method="post"><input type="hidden" name="action" value="payout" /><input type="hidden" name="ids" value="@Model.Id" /><button type="submit" class="wf-button">Prepare Payout</button></form>
+        </div>
+    }
+    <details class="wf-history-details"><summary>Approval history</summary><p class="wf-pending"></p><p class="wf-history-warning"></p><ol class="wf-history"></ol></details>
+</section>
+<script src="~/js/approval-workflows.js" asp-append-version="true"></script>

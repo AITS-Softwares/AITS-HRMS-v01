@@ -1,0 +1,14 @@
+@model Erp_Aits.Models.PayrollEntryActionBatch
+@{ ViewBag.Title = "Payroll action results"; }
+<div class="card p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3"><h2>Payroll action results</h2><a asp-controller="HR" asp-action="PayrollEntry" class="btn btn-outline-secondary">Back to Payroll Entries</a></div>
+    <p>@Model.Results.Count(x => x.Success) completed or accepted · @Model.Results.Count(x => !x.Success) require attention</p>
+    <div class="table-responsive"><table class="table"><thead><tr><th>Payroll Entry</th><th>Result</th><th>Details</th></tr></thead><tbody>
+    @foreach (var result in Model.Results)
+    {
+        <tr><td>@if (Model.Action != "delete" || !result.Success) { <a asp-controller="HR" asp-action="PayrollEntryDetails" asp-route-id="@result.Id">@result.Id</a> } else { @result.Id }</td>
+        <td><span class="badge @(result.Success ? "bg-success" : "bg-warning text-dark")">@(result.Success ? "Accepted" : "Not completed")</span></td>
+        <td>@result.Message @if (result.JournalEntry != null) { <a asp-controller="HR" asp-action="JournalEntryDetails" asp-route-id="@result.JournalEntry">Review @result.JournalEntry</a> }</td></tr>
+    }
+    </tbody></table></div>
+</div>

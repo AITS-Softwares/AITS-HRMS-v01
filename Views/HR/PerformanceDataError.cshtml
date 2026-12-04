@@ -1,0 +1,11 @@
+@model string
+@{
+    ViewBag.Title = "Performance data unavailable";
+}
+<div class="alert alert-danger" role="alert">
+    <h4>Performance data unavailable</h4>
+    <p>@Model</p>
+    <p>Check the ERPNext connection and document permissions, then try again.</p>
+    <a href="@(Context.Request.Path + Context.Request.QueryString)" class="btn btn-outline-danger">Try again</a>
+    <a asp-controller="HR" asp-action="Performance" class="btn btn-outline-secondary">Performance overview</a>
+</div>

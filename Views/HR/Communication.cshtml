@@ -1,0 +1,31 @@
+@using Newtonsoft.Json.Linq
+@{
+    ViewBag.Title = "HRMS Communication";
+    var accounts = ViewBag.EmailAccounts as JArray ?? new JArray();
+    var notifications = ViewBag.Notifications as JArray ?? new JArray();
+    var error = ViewBag.ErpError as string;
+}
+<div class="hrms-communication-page">
+    <header class="hrms-communication-hero"><div><span>HRMS / Settings</span><h1>Communication</h1><p>Use ERPNext email and notification settings for HR messages.</p></div><a class="btn btn-light" asp-controller="HR" asp-action="PayrollSettings">Payroll email settings</a></header>
+    @if (!string.IsNullOrWhiteSpace(error)) { <div class="alert alert-warning mt-3"><strong>ERPNext configuration could not be loaded.</strong><div class="small mt-1">@error</div></div> }
+    <section class="hrms-communication-grid">
+        <article class="hrms-communication-panel"><div class="panel-heading"><i class="fas fa-envelope"></i><h2>Outgoing email accounts</h2></div>
+            @if (accounts.Count == 0) { <p class="text-muted mb-0">No outgoing ERPNext Email Account was returned. Configure an outgoing account in ERPNext to enable sending.</p> }
+            else { <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Account</th><th>Email</th><th>Default</th></tr></thead><tbody>@foreach (var a in accounts) { <tr><td>@a["name"]</td><td>@a["email_id"]</td><td>@(a["default_outgoing"]?.ToString() == "1" ? "Yes" : "No")</td></tr> }</tbody></table></div> }
+        </article>
+        <article class="hrms-communication-panel"><div class="panel-heading"><i class="fas fa-bell"></i><h2>HR notification rules</h2></div>
+            @if (notifications.Count == 0) { <p class="text-muted mb-0">No ERPNext Notification rules were found for the HR doctypes checked.</p> }
+            else { <div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>Rule</th><th>Document</th><th>Channel</th><th>Event</th><th>Status</th></tr></thead><tbody>@foreach (var n in notifications) { <tr><td>@n["name"]</td><td>@n["document_type"]</td><td>@n["channel"]</td><td>@n["event"]</td><td>@(n["enabled"]?.ToString() == "1" ? "Enabled" : "Disabled")</td></tr> }</tbody></table></div> }
+            <p class="text-muted small mt-3 mb-0">These rules are owned by ERPNext. Email rules use the outgoing Email Account; WhatsApp rules require an enabled provider and approved message templates.</p>
+        </article>
+    </section>
+    <section class="hrms-communication-panel hrms-communication-guide"><div class="panel-heading"><i class="fas fa-diagram-project"></i><h2>HRMS email behavior</h2></div>
+        <div class="guide-row"><div><strong>Salary slips</strong><p>ERPNext can email a salary slip on submission.</p></div><a asp-controller="HR" asp-action="PayrollSettings">Manage in Payroll Settings <i class="fas fa-arrow-right"></i></a></div>
+        <div class="guide-row"><div><strong>Leave applications</strong><p>The leave form’s “Follow via Email” option enables approver and status emails.</p></div><span>Set on each leave application</span></div>
+        <div class="guide-row"><div><strong>Expenses, recruitment, and approval updates</strong><p>Use ERPNext Notification rules for event-based emails or WhatsApp messages.</p></div><span>Rules listed above</span></div>
+        <div class="guide-row"><div><strong>Direct HR messages</strong><p>Send from a supported record page; ERPNext sends and logs the message on that record.</p></div><span>Employee, leave, expense, interview, and salary slip</span></div>
+    </section>
+</div>
+<style>
+    .hrms-communication-page{max-width:1320px;margin:0 auto;padding:20px;color:#174b69}.hrms-communication-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:25px 30px;border-radius:10px;background:linear-gradient(110deg,#194d6c,#008f87);color:white}.hrms-communication-hero span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}.hrms-communication-hero h1{margin:5px 0;font-size:28px}.hrms-communication-hero p{margin:0}.hrms-communication-grid{display:grid;grid-template-columns:1fr 1.5fr;gap:16px;margin:18px 0}.hrms-communication-panel{background:white;border:1px solid #c9deea;border-radius:10px;padding:20px;margin-bottom:16px}.panel-heading{display:flex;align-items:center;gap:10px;margin-bottom:15px}.panel-heading i{color:#008e89}.panel-heading h2{font-size:18px;margin:0}.guide-row{display:flex;justify-content:space-between;gap:20px;padding:13px 0;border-top:1px solid #e5edf2}.guide-row p{margin:4px 0 0;color:#658096}.guide-row a,.guide-row span{align-self:center;color:#008780;font-size:13px}@@media(max-width:850px){.hrms-communication-grid{grid-template-columns:1fr}.hrms-communication-hero{align-items:flex-start;flex-direction:column}.guide-row{align-items:flex-start;flex-direction:column;gap:5px}}
+</style>

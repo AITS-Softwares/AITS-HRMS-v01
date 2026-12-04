@@ -9,7 +9,16 @@ var builder = WebApplication.CreateBuilder(args);
 System.Net.ServicePointManager.Expect100Continue = false;
 
 // Add services
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options => options.Filters.AddService<ErpConnectionsResultFilter>());
+builder.Services.AddSingleton<ErpConnectionsCatalog>();
+builder.Services.AddScoped<ErpConnectionsResultFilter>();
+builder.Services.AddScoped<ErpConnectionsService>();
+builder.Services.AddSingleton<AppSearchCatalog>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<ErpNextReadCache>();
+builder.Services.AddScoped<PerformanceErpNextData>(services => new PerformanceErpNextData(
+    services.GetRequiredService<ErpNextService>(), services.GetRequiredService<ErpNextReadCache>(),
+    services.GetRequiredService<ErpNextConnectionResolver>()));
 
 // Keep API Config encryption keys in the application data folder.  Without a
 // stable key ring, a restart or deployment can make database-stored API
@@ -52,6 +61,9 @@ builder.Services.AddHttpClient<Erp_Aits.Services.ErpNextService>();
 // REGISTER PAGE ACCESS SERVICE - ADD THIS
 // ============================================
 builder.Services.AddScoped<IPageAccessService, PageAccessService>();
+builder.Services.AddScoped<PayrollEntryPermissions>();
+builder.Services.AddScoped<WorkflowAppAccess>();
+builder.Services.AddScoped<ErpNextApprovalWorkflows>();
 
 // Add HttpContextAccessor
 builder.Services.AddHttpContextAccessor();

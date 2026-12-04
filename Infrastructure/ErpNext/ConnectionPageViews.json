@@ -1,0 +1,611 @@
+{
+  "Account/CompanyLogin": [
+    "/Views/Account/Login.cshtml"
+  ],
+  "Account/UserLogin": [
+    "/Views/Account/Login.cshtml"
+  ],
+  "ApiConfiguration/Save": [
+    "/Views/ApiConfiguration/Index.cshtml"
+  ],
+  "Company/Company": [
+    "/Views/HR/Company.cshtml"
+  ],
+  "Company/CreateCompany": [
+    "/Views/HR/CreateCompany.cshtml"
+  ],
+  "Company/CompanyDetails": [
+    "/Views/HR/CreateCompany.cshtml"
+  ],
+  "Company/UpdateCompany": [
+    "/Views/HR/CreateCompany.cshtml"
+  ],
+  "HR/Payroll": [
+    "/Views/HR/Payroll.cshtml"
+  ],
+  "HR/PayrollEntry": [
+    "/Views/HR/SalaryRegister.cshtml"
+  ],
+  "HR/SalaryRegister": [
+    "/Views/HR/SalaryRegisterReport.cshtml"
+  ],
+  "HR/CreatePayrollEntry": [
+    "/Views/HR/CreateSalaryRegister.cshtml"
+  ],
+  "HR/PayrollEntryDetails": [
+    "/Views/HR/CreateSalaryRegister.cshtml"
+  ],
+  "HR/PayrollSettings": [
+    "/Views/HR/PayrollSettings.cshtml"
+  ],
+  "HR/SalaryComponent": [
+    "/Views/HR/SalaryComponent.cshtml"
+  ],
+  "HR/CreateSalaryComponent": [
+    "/Views/HR/CreateSalaryComponent.cshtml"
+  ],
+  "HR/PayrollPeriod": [
+    "/Views/HR/PayrollPeriod.cshtml"
+  ],
+  "HR/CreatePayrollPeriod": [
+    "/Views/HR/CreatePayrollPeriod.cshtml"
+  ],
+  "HR/PayrollPeriodDetails": [
+    "/Views/HR/PayrollPeriodDetails.cshtml"
+  ],
+  "HR/IncomeTaxSlab": [
+    "/Views/HR/IncomeTaxSlab.cshtml"
+  ],
+  "HR/CreateIncomeTaxSlab": [
+    "/Views/HR/CreateIncomeTaxSlab.cshtml"
+  ],
+  "HR/IncomeTaxSlabDetails": [
+    "/Views/HR/IncomeTaxSlabDetails.cshtml"
+  ],
+  "HR/SalaryStructure": [
+    "/Views/HR/SalaryStructure.cshtml"
+  ],
+  "HR/CreateSalaryStructure": [
+    "/Views/HR/CreateSalaryStructure.cshtml"
+  ],
+  "HR/SalaryStructureDetails": [
+    "/Views/HR/SalaryStructureDetails.cshtml"
+  ],
+  "HR/SalaryComponentDetails": [
+    "/Views/HR/SalaryComponentDetails.cshtml"
+  ],
+  "HR/SalaryWithholding": [
+    "/Views/HR/SalaryWithholding.cshtml"
+  ],
+  "HR/CreateSalaryWithholding": [
+    "/Views/HR/CreateSalaryWithholding.cshtml"
+  ],
+  "HR/SalaryWithholdingDetails": [
+    "/Views/HR/SalaryWithholdingDetails.cshtml"
+  ],
+  "HR/EmployeeIncentive": [
+    "/Views/HR/EmployeeIncentive.cshtml"
+  ],
+  "HR/CreateEmployeeIncentive": [
+    "/Views/HR/CreateEmployeeIncentive.cshtml"
+  ],
+  "HR/EmployeeIncentiveDetails": [
+    "/Views/HR/EmployeeIncentiveDetails.cshtml"
+  ],
+  "HR/RetentionBonus": [
+    "/Views/HR/RetentionBonus.cshtml"
+  ],
+  "HR/CreateRetentionBonus": [
+    "/Views/HR/CreateRetentionBonus.cshtml"
+  ],
+  "HR/RetentionBonusDetails": [
+    "/Views/HR/RetentionBonusDetails.cshtml"
+  ],
+  "HR/Account": [
+    "/Views/HR/Account.cshtml"
+  ],
+  "HR/CreateAccount": [
+    "/Views/HR/CreateAccount.cshtml"
+  ],
+  "HR/AccountDetails": [
+    "/Views/HR/AccountDetails.cshtml"
+  ],
+  "HR/CostCenter": [
+    "/Views/HR/CostCenter.cshtml"
+  ],
+  "HR/CreateCostCenter": [
+    "/Views/HR/CreateCostCenter.cshtml"
+  ],
+  "HR/CostCenterDetails": [
+    "/Views/HR/CostCenterDetails.cshtml"
+  ],
+  "HR/Currency": [
+    "/Views/HR/Currency.cshtml"
+  ],
+  "HR/CreateCurrency": [
+    "/Views/HR/CreateCurrency.cshtml"
+  ],
+  "HR/CurrencyDetails": [
+    "/Views/HR/CurrencyDetails.cshtml"
+  ],
+  "HR/AccountingDimension": [
+    "/Views/HR/AccountingDimension.cshtml"
+  ],
+  "HR/CreateAccountingDimension": [
+    "/Views/HR/CreateAccountingDimension.cshtml"
+  ],
+  "HR/AccountingDimensionDetails": [
+    "/Views/HR/AccountingDimensionDetails.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionDeclaration": [
+    "/Views/HR/EmployeeTaxExemptionDeclaration.cshtml"
+  ],
+  "HR/CreateEmployeeTaxExemptionDeclaration": [
+    "/Views/HR/CreateEmployeeTaxExemptionDeclaration.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionDeclarationDetails": [
+    "/Views/HR/EmployeeTaxExemptionDeclarationDetails.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionProofSubmission": [
+    "/Views/HR/EmployeeTaxExemptionProofSubmission.cshtml"
+  ],
+  "HR/CreateEmployeeTaxExemptionProofSubmission": [
+    "/Views/HR/CreateEmployeeTaxExemptionProofSubmission.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionProofSubmissionDetails": [
+    "/Views/HR/EmployeeTaxExemptionProofSubmissionDetails.cshtml"
+  ],
+  "HR/EmployeeBenefitApplication": [
+    "/Views/HR/EmployeeBenefitApplication.cshtml"
+  ],
+  "HR/CreateEmployeeBenefitApplication": [
+    "/Views/HR/CreateEmployeeBenefitApplication.cshtml"
+  ],
+  "HR/EmployeeBenefitApplicationDetails": [
+    "/Views/HR/EmployeeBenefitApplicationDetails.cshtml"
+  ],
+  "HR/EmployeeBenefitClaim": [
+    "/Views/HR/EmployeeBenefitClaim.cshtml"
+  ],
+  "HR/CreateEmployeeBenefitClaim": [
+    "/Views/HR/CreateEmployeeBenefitClaim.cshtml"
+  ],
+  "HR/EmployeeBenefitClaimDetails": [
+    "/Views/HR/EmployeeBenefitClaimDetails.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionCategory": [
+    "/Views/HR/EmployeeTaxExemptionCategory.cshtml"
+  ],
+  "HR/CreateEmployeeTaxExemptionCategory": [
+    "/Views/HR/CreateEmployeeTaxExemptionCategory.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionCategoryDetails": [
+    "/Views/HR/EmployeeTaxExemptionCategoryDetails.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionSubCategory": [
+    "/Views/HR/EmployeeTaxExemptionSubCategory.cshtml"
+  ],
+  "HR/CreateEmployeeTaxExemptionSubCategory": [
+    "/Views/HR/CreateEmployeeTaxExemptionSubCategory.cshtml"
+  ],
+  "HR/EmployeeTaxExemptionSubCategoryDetails": [
+    "/Views/HR/EmployeeTaxExemptionSubCategoryDetails.cshtml"
+  ],
+  "HR/JournalEntry": [
+    "/Views/HR/JournalEntry.cshtml"
+  ],
+  "HR/CreateJournalEntry": [
+    "/Views/HR/CreateJournalEntry.cshtml"
+  ],
+  "HR/JournalEntryDetails": [
+    "/Views/HR/JournalEntryDetails.cshtml"
+  ],
+  "HR/SalaryStructureAssignment": [
+    "/Views/HR/SalaryStructureAssignment.cshtml"
+  ],
+  "HR/CreateSalaryStructureAssignment": [
+    "/Views/HR/CreateSalaryStructureAssignment.cshtml"
+  ],
+  "HR/SalaryStructureAssignmentDetails": [
+    "/Views/HR/SalaryStructureAssignmentDetails.cshtml"
+  ],
+  "HR/BulkSalaryStructureAssignment": [
+    "/Views/HR/BulkSalaryStructureAssignment.cshtml"
+  ],
+  "HR/SalarySlip": [
+    "/Views/HR/SalarySlip.cshtml"
+  ],
+  "HR/SalarySlipDetails": [
+    "/Views/HR/SalarySlipDetails.cshtml"
+  ],
+  "HR/CreateSalarySlip": [
+    "/Views/HR/CreateSalarySlip.cshtml"
+  ],
+  "HR/IncomeTaxDeductions": [
+    "/Views/HR/PayrollReport.cshtml"
+  ],
+  "HR/SalaryPayout": [
+    "/Views/HR/SalaryPayout.cshtml"
+  ],
+  "HR/TaxBenefits": [
+    "/Views/HR/TaxBenefits.cshtml"
+  ],
+  "HR/GrievanceType": [
+    "/Views/HR/GrievanceType.cshtml"
+  ],
+  "HR/CreateGrievanceType": [
+    "/Views/HR/CreateGrievanceType.cshtml"
+  ],
+  "HR/GrievanceTypeDetails": [
+    "/Views/HR/GrievanceTypeDetails.cshtml"
+  ],
+  "HR/CreateEmployeePerformanceFeedback": [
+    "/Views/HR/CreateEmployeePerformanceFeedback.cshtml"
+  ],
+  "HR/CreateLeaveBlockList": [
+    "/Views/HR/CreateLeaveBlockList.cshtml"
+  ],
+  "HR/SyncFromErpNext": [
+    "/Views/HR/CreateLeaveBlockList.cshtml"
+  ],
+  "HR/AddBlockDateRow": [
+    "/Views/HR/CreateLeaveBlockList.cshtml"
+  ],
+  "HR/RemoveBlockDateRow": [
+    "/Views/HR/CreateLeaveBlockList.cshtml"
+  ],
+  "HR/AddAllowedUserRow": [
+    "/Views/HR/CreateLeaveBlockList.cshtml"
+  ],
+  "HR/RemoveAllowedUserRow": [
+    "/Views/HR/CreateLeaveBlockList.cshtml"
+  ],
+  "HR/CreateEmployeeOnboardingTemplate": [
+    "/Views/HR/CreateEmployeeOnboardingTemplate.cshtml"
+  ],
+  "HR/Designation": [
+    "/Views/HR/Designation.cshtml"
+  ],
+  "HR/CreateDesignation": [
+    "/Views/HR/CreateDesignation.cshtml"
+  ],
+  "HR/DesignationDetails": [
+    "/Views/HR/DesignationDetails.cshtml"
+  ],
+  "HR/DepartmentDetails": [
+    "/Views/HR/DepartmentDetails.cshtml"
+  ],
+  "HR/Department": [
+    "/Views/HR/Department.cshtml"
+  ],
+  "HR/CreateEmployeeSeparation": [
+    "/Views/HR/CreateEmployeeSeparation.cshtml"
+  ],
+  "HR/EmployeeSeparation": [
+    "/Views/HR/EmployeeSeparation.cshtml"
+  ],
+  "HR/EmployeeCheckin": [
+    "/Views/HR/EmployeeCheckin.cshtml"
+  ],
+  "HR/EmployeeAdvance": [
+    "/Views/HR/EmployeeAdvanceList.cshtml"
+  ],
+  "HR/ExpenseClaimDetails": [
+    "/Views/HR/ExpenseClaimDetails.cshtml"
+  ],
+  "HR/CreateExpenseClaim": [
+    "/Views/HR/CreateExpenseClaim.cshtml"
+  ],
+  "HR/UpdateExpenseClaim": [
+    "/Views/HR/ExpenseClaimDetails.cshtml"
+  ],
+  "HR/EmployeeGroups": [
+    "/Views/HR/EmployeeGroups.cshtml"
+  ],
+  "HR/CreateEmployeeAdvance": [
+    "/Views/HR/CreateEmployeeAdvance.cshtml"
+  ],
+  "HR/UpdateEmployeeAdvance": [
+    "/Views/HR/EmployeeAdvanceDetails.cshtml"
+  ],
+  "HR/CreateEmployeeOnboarding": [
+    "/Views/HR/CreateEmployeeOnboarding.cshtml"
+  ],
+  "HR/EmployeeOnboardingTemplate": [
+    "/Views/HR/EmployeeOnboardingTemplate.cshtml"
+  ],
+  "HR/Attendance": [
+    "/Views/HR/Attendance.cshtml"
+  ],
+  "HR/CreateAttendance": [
+    "/Views/HR/CreateAttendance.cshtml"
+  ],
+  "HR/EmployeeSkillMap": [
+    "/Views/HR/EmployeeSkillMap.cshtml"
+  ],
+  "HR/CreateEmployeeSkillMap": [
+    "/Views/HR/CreateEmployeeSkillMap.cshtml"
+  ],
+  "HR/EmployeeSkillMapDetails": [
+    "/Views/HR/EmployeeSkillMapDetails.cshtml"
+  ],
+  "HR/EmployeeOnboardingTemplateDetails": [
+    "/Views/HR/EmployeeOnboardingTemplateDetails.cshtml"
+  ],
+  "HR/EmployeeGrievance": [
+    "/Views/HR/EmployeeGrievance.cshtml"
+  ],
+  "HR/EmployeeGrievanceDetails": [
+    "/Views/HR/EmployeeGrievanceDetails.cshtml"
+  ],
+  "HR/LeavePolicyAssignment": [
+    "/Views/HR/LeavePolicyAssignment.cshtml"
+  ],
+  "HR/UpdateLeaveBlockList": [
+    "/Views/HR/LeaveBlockListDetails.cshtml"
+  ],
+  "HR/UpdateLeavePolicy": [
+    "/Views/HR/LeavePolicyDetails.cshtml"
+  ],
+  "HR/SubmitLeavePolicy": [
+    "/Views/HR/LeavePolicyDetails.cshtml"
+  ],
+  "HR/CreateLeavePeriod": [
+    "/Views/HR/CreateLeavePeriod.cshtml"
+  ],
+  "HR/UpdateLeavePeriod": [
+    "/Views/HR/LeavePeriodDetails.cshtml"
+  ],
+  "HR/UpdateLeaveType": [
+    "/Views/HR/LeaveTypeDetails.cshtml"
+  ],
+  "HR/HolidayListDetails": [
+    "/Views/HR/HolidayListDetails.cshtml"
+  ],
+  "HR/CreateLeaveAllocation": [
+    "/Views/HR/CreateLeaveAllocation.cshtml"
+  ],
+  "HR/CreateHolidayList": [
+    "/Views/HR/CreateHolidayList.cshtml"
+  ],
+  "HR/FetchHolidaysBySubdivision": [
+    "/Views/HR/CreateHolidayList.cshtml"
+  ],
+  "HR/FetchWeeklyHolidays": [
+    "/Views/HR/CreateHolidayList.cshtml"
+  ],
+  "HR/HolidayList": [
+    "/Views/HR/HolidayList.cshtml"
+  ],
+  "HR/UpdateLeaveAllocation": [
+    "/Views/HR/LeaveAllocationDetails.cshtml"
+  ],
+  "HR/SubmitLeaveAllocation": [
+    "/Views/HR/LeaveAllocationDetails.cshtml"
+  ],
+  "HR/Leaves": [
+    "/Views/HR/LeavesWorkspace.cshtml"
+  ],
+  "HR/PaymentEntry": [
+    "/Views/HR/PaymentEntry.cshtml"
+  ],
+  "HR/OpenErpPaymentEntry": [
+    "/Views/HR/PaymentEntryDetails.cshtml"
+  ],
+  "HR/CreatePaymentEntry": [
+    "/Views/HR/CreatePaymentEntry.cshtml"
+  ],
+  "HR/AttendanceDetails": [
+    "/Views/HR/AttendanceDetails.cshtml"
+  ],
+  "HR/CreatePurposeOfTravel": [
+    "/Views/HR/CreatePurposeOfTravel.cshtml"
+  ],
+  "HR/CreateIdentificationDocumentTypeForm": [
+    "/Views/HR/CreateIdentificationDocumentType.cshtml"
+  ],
+  "HR/NewIdTypeForm": [
+    "/Views/HR/CreateIdentificationDocumentType.cshtml"
+  ],
+  "HR/ExpenseClaimType": [
+    "/Views/HR/ExpenseClaimType.cshtml"
+  ],
+  "HR/CreateExpenseClaimType": [
+    "/Views/HR/CreateExpenseClaimType.cshtml"
+  ],
+  "HR/CreateIdentificationDocumentType": [
+    "/Views/HR/CreateIdentificationDocumentType.cshtml"
+  ],
+  "HR/CreateEmployeeGrievance": [
+    "/Views/HR/CreateEmployeeGrievance.cshtml"
+  ],
+  "HR/ExpenseClaimTypeDetails": [
+    "/Views/HR/ExpenseClaimTypeDetails.cshtml"
+  ],
+  "HR/Timesheet": [
+    "/Views/HR/TimesheetList.cshtml"
+  ],
+  "HR/UpdateTimesheet": [
+    "/Views/HR/TimesheetDetails.cshtml"
+  ],
+  "HR/EmployeeAttendanceTool": [
+    "/Views/HR/EmployeeAttendanceTool.cshtml"
+  ],
+  "HR/HRShiftScheduleAssignmentList": [
+    "/Views/HR/HRShiftScheduleAssignmentList.cshtml"
+  ],
+  "HR/HRShiftScheduleAssignmentDetails": [
+    "/Views/HR/HRShiftScheduleAssignmentDetails.cshtml"
+  ],
+  "HR/UpdateShiftScheduleAssignment": [
+    "/Views/HR/HRShiftScheduleAssignmentDetails.cshtml"
+  ],
+  "HR/ShiftAssignmentTool": [
+    "/Views/HR/ShiftAssignmentTool.cshtml"
+  ],
+  "HR/HRShiftScheduleList": [
+    "/Views/HR/HRShiftScheduleList.cshtml"
+  ],
+  "HR/HRShiftScheduleDetails": [
+    "/Views/HR/HRShiftScheduleDetails.cshtml"
+  ],
+  "HR/UpdateShiftSchedule": [
+    "/Views/HR/HRShiftScheduleDetails.cshtml"
+  ],
+  "HR/HRShiftAssignmentList": [
+    "/Views/HR/HRShiftAssignmentList.cshtml"
+  ],
+  "HR/CreateShiftAssignment": [
+    "/Views/HR/CreateShiftAssignment.cshtml"
+  ],
+  "HR/HRShiftAssignmentDetails": [
+    "/Views/HR/HRShiftAssignmentDetails.cshtml"
+  ],
+  "HR/UpdateShiftAssignment": [
+    "/Views/HR/HRShiftAssignmentDetails.cshtml"
+  ],
+  "HR/ShiftType": [
+    "/Views/HR/ShiftType.cshtml"
+  ],
+  "HR/ShiftTypeDetails": [
+    "/Views/HR/ShiftTypeDetails.cshtml"
+  ],
+  "HR/ShiftRequest": [
+    "/Views/HR/ShiftRequest.cshtml"
+  ],
+  "HR/UpdateShiftRequest": [
+    "/Views/HR/ShiftRequestDetails.cshtml"
+  ],
+  "HR/CreateKRA": [
+    "/Views/HR/CreateKRA.cshtml"
+  ],
+  "HR/NewShiftRequest": [
+    "/Views/HR/NewShiftRequest.cshtml"
+  ],
+  "HR/CreateAppraisalTemplate": [
+    "/Views/HR/CreateAppraisalTemplate.cshtml"
+  ],
+  "HR/CreateGoal": [
+    "/Views/HR/CreateGoal.cshtml"
+  ],
+  "HR/AppointmentLetterDetails": [
+    "/Views/HR/CreateAppointmentLetter.cshtml"
+  ],
+  "HR/EditAppointmentLetter": [
+    "/Views/HR/CreateAppointmentLetter.cshtml"
+  ],
+  "HR/UpdateAppointmentLetter": [
+    "/Views/HR/CreateAppointmentLetter.cshtml"
+  ],
+  "HR/AppointmentLetterTemplateDetails": [
+    "/Views/HR/CreateAppointmentLetterTemplate.cshtml"
+  ],
+  "HR/EditAppointmentLetterTemplate": [
+    "/Views/HR/CreateAppointmentLetterTemplate.cshtml"
+  ],
+  "HR/UpdateAppointmentLetterTemplate": [
+    "/Views/HR/CreateAppointmentLetterTemplate.cshtml"
+  ],
+  "HR/UpdateEmployeeReferral": [
+    "/Views/HR/CreateEmployeeReferral.cshtml"
+  ],
+  "HR/UpdateJobRequisition": [
+    "/Views/HR/CreateJobRequisition.cshtml"
+  ],
+  "HR/UpdateStaffingPlan": [
+    "/Views/HR/CreateStaffingPlan.cshtml"
+  ],
+  "HR/JobOfferDetails": [
+    "/Views/HR/CreateJobOffer.cshtml"
+  ],
+  "HR/JobApplicantDetails": [
+    "/Views/HR/CreateJobApplicant.cshtml"
+  ],
+  "HR/UpdateJobApplicant": [
+    "/Views/HR/CreateJobApplicant.cshtml"
+  ],
+  "HR/JobOpeningDetails": [
+    "/Views/HR/CreateJobOpening.cshtml"
+  ],
+  "HR/UpdateJobOpening": [
+    "/Views/HR/CreateJobOpening.cshtml"
+  ],
+  "HR/CreateShiftSchedule": [
+    "/Views/HR/CreateHRShiftSchedule.cshtml"
+  ],
+  "HR/CreateShiftScheduleAssignment": [
+    "/Views/HR/CreateHRShiftScheduleAssignment.cshtml"
+  ],
+  "HR/EmployeeCheckinDetails": [
+    "/Views/HR/EmployeeCheckinDetails.cshtml"
+  ],
+  "HR/CreateAttendanceRequest": [
+    "/Views/HR/CreateAttendanceRequest.cshtml"
+  ],
+  "HR/AttendanceRequestDetails": [
+    "/Views/HR/AttendanceRequestDetails.cshtml"
+  ],
+  "HR/LeaveControlPanel": [
+    "/Views/HR/LeaveControlPanel.cshtml"
+  ],
+  "HR/LeaveApplicationList": [
+    "/Views/HR/LeaveApplicationList.cshtml"
+  ],
+  "HR/CompensatoryLeaveRequestList": [
+    "/Views/HR/CompensatoryLeaveRequest.cshtml"
+  ],
+  "HR/CreateTravelRequest": [
+    "/Views/HR/CreateTravelRequest.cshtml"
+  ],
+  "HR/CreateLeavePolicyAssignment": [
+    "/Views/HR/CreateLeavePolicyAssignment.cshtml"
+  ],
+  "HR/UpdateLeavePolicyAssignment": [
+    "/Views/HR/LeavePolicyAssignmentDetails.cshtml"
+  ],
+  "HR/NewPurposeForm": [
+    "/Views/HR/CreatePurposeOfTravel.cshtml"
+  ],
+  "HR/Branches": [
+    "/Views/HR/Branches.cshtml"
+  ],
+  "HR/BranchDetails": [
+    "/Views/HR/BranchDetails.cshtml"
+  ],
+  "HR/CreateLeave": [
+    "/Views/HR/CreateLeave.cshtml"
+  ],
+  "HR/ExpenseClaims": [
+    "/Views/HR/ExpenseClaimsWorkspace.cshtml"
+  ],
+  "HR/ExpenseClaimList": [
+    "/Views/HR/ExpenseClaims.cshtml"
+  ],
+  "HR/LeaveApplicationDetails": [
+    "/Views/HR/LeaveApplicationDetails.cshtml"
+  ],
+  "HR/UpdateLeaveApplication": [
+    "/Views/HR/LeaveApplicationDetails.cshtml"
+  ],
+  "HR/CompensatoryLeaveRequestDetails": [
+    "/Views/HR/CompensatoryLeaveRequestDetails.cshtml"
+  ],
+  "HR/NewGrievanceTypeForm": [
+    "/Views/HR/CreateGrievanceType.cshtml"
+  ],
+  "HR/CreateLeaveEncashment": [
+    "/Views/HR/CreateLeaveEncashment.cshtml"
+  ],
+  "HR/CreateShiftType": [
+    "/Views/HR/CreateShiftType.cshtml"
+  ],
+  "HR/EmployeeGrades": [
+    "/Views/HR/EmployeeGrades.cshtml"
+  ],
+  "HR/LeaveApplications": [
+    "/Views/HR/LeaveApplicationList.cshtml"
+  ],
+  "PayrollEntryActions/Results": [
+    "/Views/HR/PayrollEntryActionResults.cshtml"
+  ]
+}

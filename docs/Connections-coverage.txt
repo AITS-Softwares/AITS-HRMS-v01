@@ -1,0 +1,178 @@
+Connections tab coverage
+Research date: 2026-12-03
+
+Scope: existing controller-backed app forms; only saved ERPNext-linked records.
+The live site form metadata decides whether Connections is displayed.
+Related types without an existing app page are excluded. SQL-only/unlinked
+records and unsaved create forms do not receive a Connections tab.
+
+Official implementation sources:
+https://github.com/frappe/frappe/blob/version-15/frappe/model/meta.py
+https://github.com/frappe/frappe/blob/version-15/frappe/desk/form/meta.py
+https://github.com/frappe/frappe/blob/version-15/frappe/public/js/frappe/form/dashboard.js
+https://github.com/frappe/frappe/blob/version-15/frappe/desk/notifications.py
+
+Native connection candidates found in official version-15 definitions and
+matched to existing app pages (runtime route/record/permission checks still apply):
+
+Appraisal Cycle
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appraisal_cycle/appraisal_cycle.json
+  Views\HR\AppraisalCycleDetails.cshtml
+Appraisal Template
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appraisal_template/appraisal_template.json
+  Views\HR\AppraisalTemplateDetails.cshtml
+Attendance
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance/attendance.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance/attendance_dashboard.py
+  Views\HR\AttendanceDetails.cshtml
+Attendance Request
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance_request/attendance_request.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance_request/attendance_request_dashboard.py
+  Views\HR\AttendanceRequestDetails.cshtml
+Company
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/company/company.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/company/company_dashboard.py
+Customer
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/selling/doctype/customer/customer.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/selling/doctype/customer/customer_dashboard.py
+  Views\Customers\Details.cshtml
+Employee
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/employee/employee.json
+  Views\HR\EditEmployee.cshtml
+  Views\HR\EmployeeDetails.cshtml
+Employee Advance
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_advance/employee_advance.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_advance/employee_advance_dashboard.py
+  Views\HR\EmployeeAdvanceDetails.cshtml
+Employee Grade
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_grade/employee_grade.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_grade/employee_grade_dashboard.py
+  Views\HR\EmployeeGradeDetails.cshtml
+Employee Onboarding Template
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_onboarding_template/employee_onboarding_template.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_onboarding_template/employee_onboarding_template_dashboard.py
+  Views\HR\EmployeeOnboardingTemplateDetails.cshtml
+Employee Referral
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_referral/employee_referral.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_referral/employee_referral_dashboard.py
+  Views\HR\EmployeeReferralDetails.cshtml
+Expense Claim
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/expense_claim/expense_claim.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/expense_claim/expense_claim_dashboard.py
+  Views\HR\ExpenseClaimDetails.cshtml
+Holiday List
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/holiday_list/holiday_list.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/holiday_list/holiday_list_dashboard.py
+  Views\HR\HolidayListDetails.cshtml
+Interview
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/interview/interview.json
+  Views\HR\InterviewDetails.cshtml
+Interview Type
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/interview_type/interview_type.json
+  Views\HR\InterviewTypeDetails.cshtml
+Job Applicant
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_applicant/job_applicant.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_applicant/job_applicant_dashboard.py
+Job Opening
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_opening/job_opening.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_opening/job_opening_dashboard.py
+Job Requisition
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_requisition/job_requisition.json
+  Views\HR\JobRequisitionDetails.cshtml
+Journal Entry
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/journal_entry/journal_entry.json
+  Views\HR\JournalEntryDetails.cshtml
+Lead
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/lead/lead.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/lead/lead_dashboard.py
+  Views\Leads\Details.cshtml
+Leave Allocation
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_allocation/leave_allocation.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_allocation/leave_allocation_dashboard.py
+  Views\HR\LeaveAllocationDetails.cshtml
+Leave Application
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_application/leave_application.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_application/leave_application_dashboard.py
+  Views\HR\LeaveApplicationDetails.cshtml
+Leave Block List
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_block_list/leave_block_list.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_block_list/leave_block_list_dashboard.py
+  Views\HR\LeaveBlockListDetails.cshtml
+Leave Period
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_period/leave_period.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_period/leave_period_dashboard.py
+  Views\HR\LeavePeriodDetails.cshtml
+Leave Policy
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy/leave_policy.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy/leave_policy_dashboard.py
+  Views\HR\LeavePolicyDetails.cshtml
+Leave Policy Assignment
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy_assignment/leave_policy_assignment.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy_assignment/leave_policy_assignment_dashboard.py
+  Views\HR\LeavePolicyAssignmentDetails.cshtml
+Leave Type
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_type/leave_type.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_type/leave_type_dashboard.py
+  Views\HR\LeaveTypeDetails.cshtml
+Opportunity
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/opportunity/opportunity.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/opportunity/opportunity_dashboard.py
+  Views\Opportunities\Details.cshtml
+Payment Entry
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/payment_entry/payment_entry.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/payment_entry/payment_entry_dashboard.py
+  Views\HR\PaymentEntryDetails.cshtml
+Payroll Entry
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_entry/payroll_entry.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_entry/payroll_entry_dashboard.py
+  Views\HR\PayrollEntryDetails.cshtml
+Payroll Period
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_period/payroll_period.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_period/payroll_period_dashboard.py
+  Views\HR\PayrollPeriodDetails.cshtml
+Salary Structure
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_structure/salary_structure.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_structure/salary_structure_dashboard.py
+  Views\HR\SalaryStructureDetails.cshtml
+Salary Withholding
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_withholding/salary_withholding.json
+  Views\HR\SalaryWithholdingDetails.cshtml
+Shift Request
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_request/shift_request.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_request/shift_request_dashboard.py
+  Views\HR\ShiftRequestDetails.cshtml
+Shift Type
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_type/shift_type.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_type/shift_type_dashboard.py
+  Views\HR\ShiftTypeDetails.cshtml
+Staffing Plan
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/staffing_plan/staffing_plan.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/staffing_plan/staffing_plan_dashboard.py
+  Views\HR\StaffingPlanDetails.cshtml
+Timesheet
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/projects/doctype/timesheet/timesheet.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/projects/doctype/timesheet/timesheet_dashboard.py
+  Views\HR\TimesheetDetails.cshtml
+Training Event
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_event/training_event.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_event/training_event_dashboard.py
+  Views\HR\TrainingEventDetails.cshtml
+Training Program
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_program/training_program.json
+  https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_program/training_program_dashboard.py
+  Views\HR\TrainingProgramDetails.cshtml
+Vehicle
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/vehicle/vehicle.json
+  https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/vehicle/vehicle_dashboard.py
+  Views\HR\VehicleDetails.cshtml
+
+Implementation behavior:
+- Uses live __dashboard transactions, native linked-document counts and activity.
+- Existing MVC routes determine available linked pages and create-form shortcuts.
+- Connection names navigate to existing module pages; records are not shown in
+  an inline data table. Supported employee/company filters are carried in URLs.
+- The + shortcut opens the existing create form and prefills supported links.
+- Metadata is cached for 15 minutes and counts for 60 seconds. Refresh requests
+  fresh counts for the current source record.
+- Cards and row links follow the app Payroll workspace theme.
+- Build and runtime testing are deferred at the user's request.

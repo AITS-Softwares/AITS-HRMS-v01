@@ -1,0 +1,8 @@
+@model Erp_Aits.Models.ErpConnectionsTarget
+<section class="erp-connections" hidden data-token="@Model.Token" data-doctype="@Model.Doctype" data-name="@Model.Name" data-baseline="@Model.BaselineConnections.ToString().ToLowerInvariant()"
+         data-load-url="@Url.Action("Data", "Connections")">
+    <div class="connections-heading connections-hero"><div><span class="connections-eyebrow">RELATED RECORDS</span><h2>Connections</h2><p>@Model.Doctype · @Model.Name</p></div><button type="button" class="connections-refresh" aria-label="Refresh connections"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i></button></div>
+    <p class="connections-message" role="status">Open Connections to load linked records.</p>
+    <section class="connections-activity" hidden><h3>Activity</h3><div class="connections-heatmap-wrap"><div class="connections-heatmap"></div></div><p class="connections-activity-caption"></p></section>
+    <div class="connections-groups"></div>
+</section>

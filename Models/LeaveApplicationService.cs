@@ -25,7 +25,7 @@ namespace Erp_Aits.Services
                 // This is the list screen only.  Read-uncommitted prevents a long-running
                 // save/sync transaction from blocking the whole Leave Application list.
                 string query = @"SELECT Id, LeaveApplicationCode, LeaveType, Employee, EmployeeName, Company, 
-                         FromDate, ToDate, HalfDay, Reason, LeaveApprover, PostingDate, Status, ErpNextId 
+                         FromDate, ToDate, HalfDay, Reason, LeaveApprover, PostingDate, FollowViaEmail, Status, ErpNextId 
                          FROM LeaveApplications WITH (READUNCOMMITTED) WHERE IsDeleted = 0";
 
                 if (!string.IsNullOrEmpty(statusFilter))
@@ -64,6 +64,7 @@ namespace Erp_Aits.Services
                                 Reason = reader["Reason"]?.ToString() ?? string.Empty,
                                 LeaveApprover = reader["LeaveApprover"]?.ToString() ?? string.Empty,
                                 PostingDate = reader["PostingDate"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(reader["PostingDate"]),
+                                FollowViaEmail = reader["FollowViaEmail"] != DBNull.Value && Convert.ToBoolean(reader["FollowViaEmail"]),
                                 Status = reader["Status"]?.ToString() ?? "Open",
                                 ErpNextId = reader["ErpNextId"] == DBNull.Value ? null : reader["ErpNextId"].ToString()
                             });
@@ -220,6 +221,7 @@ SalarySlip, LetterHead, Color, ErpNextId, IsDeleted)
                              HalfDay = @HalfDay,
                              Reason = @Reason,
                              LeaveApprover = @LeaveApprover,
+                             FollowViaEmail = @FollowViaEmail,
                              Status = @Status,
                              IsDeleted = 0
                          WHERE Id = @Id";
@@ -292,6 +294,7 @@ SalarySlip, LetterHead, Color, ErpNextId, IsDeleted)
                     cmd.Parameters.AddWithValue("@HalfDay", model.HalfDay);
                     cmd.Parameters.AddWithValue("@Reason", string.IsNullOrEmpty(model.Reason) ? (object)DBNull.Value : model.Reason);
                     cmd.Parameters.AddWithValue("@LeaveApprover", string.IsNullOrEmpty(model.LeaveApprover) ? (object)DBNull.Value : model.LeaveApprover);
+                    cmd.Parameters.AddWithValue("@FollowViaEmail", model.FollowViaEmail);
                     cmd.Parameters.AddWithValue("@Status", string.IsNullOrEmpty(model.Status) ? "Open" : model.Status);
 
                     conn.Open();

@@ -1,0 +1,55 @@
+Project decision: ERPNext owns HRMS business data
+Recorded: 2026-12-03
+Status: Agreed direction for future implementation. Migration has not started.
+
+The user approved the following architecture and asked that it be remembered:
+
+    HRMS app -> backend cache -> ERPNext API
+
+1. ERPNext will be the only persistent store and source of truth for HRMS
+   business data, including employees, attendance, leave, payroll, recruitment,
+   and ATS. Avoid maintaining duplicate business records in MSSQL.
+2. Read business data through ERPNext APIs, using short-lived backend caching
+   to reduce repeated requests. Start with in-memory caching for a single
+   application server. The cache is temporary, not a second business database.
+3. Save business changes to ERPNext first. After successful writes, invalidate
+   affected cached data.
+4. Use ERPNext report APIs for reports that must match ERPNext results.
+5. Keep MSSQL for app-specific dependencies such as login, permissions, API
+   configuration, and integration logs where currently needed. Preserve these
+   functions during migration.
+6. Migrate module by module. First identify and reconcile local SQL business
+   records or fields missing from ERPNext, then replace SQL business reads and
+   writes. Remove obsolete business tables only after reconciliation and
+   verification.
+7. Do not silently fall back to independent local SQL business records when
+   ERPNext is unavailable; surface the connection issue or clearly identify
+   any permitted cached results and their freshness.
+
+The user's latest instruction was to remember this direction for later work.
+It does not request starting the migration or deleting any tables now.
+
+Workflow direction (updated 2026-12-03):
+- Configure Employee, Payroll Entry and Expense Claim workflows in ERPNext.
+- The user requested removing the app's Settings > Approval Workflows page.
+  The sidebar link, setup routes, setup view and workflow-creation code are
+  removed. Do not recreate ERP workflows automatically from the app.
+- Keep workflow status, permitted approval actions, comments/reasons and
+  history on Employee, Payroll and Expense record pages.
+- Read existing active workflows and use native ERPNext apply_workflow.
+  Existing ERPNext configurations are preserved.
+- The app delegates through its configured API identity, validates app roles
+  and record access, and records the acting app user in ERPNext comments.
+- Existing submission/cancellation and payroll processing guards remain.
+  Approval is separate from actual payment status.
+- Build and runtime testing remain deferred at the user's request.
+
+Connections (2026-12-03):
+- Add Connections only to existing saved ERPNext-linked app forms when live
+  ERPNext dashboard metadata has related types with existing app pages.
+- Use this project's navy/teal theme, not ERPNext's visual styling.
+- Employee uses its existing tab strip; Bootstrap-tab forms add a native tab;
+  other saved forms get Details/Connections navigation.
+- Data, relationships, counts and activity come from ERPNext. Do not add
+  links to ERP-only modules that have no page in this app.
+- Build and runtime testing remain deferred. Research: docs/Connections-coverage.txt.

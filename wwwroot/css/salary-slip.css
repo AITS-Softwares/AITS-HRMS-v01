@@ -1,0 +1,47 @@
+.salary-slips{max-width:1600px;margin:0 auto;color:#16374d;font-size:14px;line-height:1.5;min-width:0}
+.salary-slips *{box-sizing:border-box}
+.salary-slips__header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:26px 28px;margin-bottom:20px;border-radius:12px;background:linear-gradient(110deg,#174861,#008980);color:#fff;box-shadow:0 8px 24px #173e5412}
+.salary-slips__eyebrow{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#b6efed}
+.salary-slips__header h1{font-size:28px;line-height:1.25;font-weight:750;margin:5px 0 6px;color:#fff}
+.salary-slips__header p{margin:0;color:#e0f0f4;font-size:13px}
+.salary-slips__actions{display:flex;flex-wrap:wrap;gap:10px}
+.salary-slips .salary-slips__button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 16px;border:1px solid #078a83;background:#078a83;border-radius:7px;color:white;font-size:13px;font-weight:700;line-height:1.5;text-decoration:none;white-space:nowrap;cursor:pointer}
+.salary-slips__header .salary-slips__button{background:white;color:#08696d;border-color:white}
+.salary-slips__header .salary-slips__button--secondary{background:transparent;color:white;border-color:#ffffff70}
+.salary-slips .salary-slips__button:hover{filter:brightness(.95)}
+.salary-slips a:focus-visible,.salary-slips button:focus-visible,.salary-slips__table-wrap:focus-visible{outline:3px solid #40b8bb;outline-offset:3px}
+.salary-slips__panel{margin-bottom:20px;background:white;border:1px solid #cde1e8;border-radius:10px;overflow:hidden}
+.salary-slips__section-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid #e1ebef;background:#f7fbfd}
+.salary-slips__section-heading h2{display:flex;align-items:center;gap:10px;margin:0;color:#17465f;font-size:16px;font-weight:750;line-height:1.5}
+.salary-slips__section-heading p{margin:4px 0 0;font-size:12px;color:#617b8b}
+.salary-slips__section-heading a{color:#007e80;font-size:13px;font-weight:650;text-decoration:none;white-space:nowrap}
+.salary-slips__filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px 18px;padding:20px}
+.salary-slips__filters label{display:flex;flex-direction:column;gap:7px;min-width:0;font-size:12px;font-weight:650;color:#375d72;margin:0}
+.salary-slips__filters input{width:100%;height:40px;padding:8px 11px;border:1px solid #c8dce5;border-radius:6px;background:#fff;color:#1e465b;line-height:1.5;font-family:inherit;font-size:13px;font-weight:400}
+.salary-slips__filters input::placeholder{color:#7c929f;opacity:1}
+.salary-slips__filters input:focus{outline:2px solid #20a7a233;border-color:#109f9b}
+.salary-slips__filter-action{display:flex;align-items:end}
+.salary-slips__count{padding:2px 9px;border-radius:20px;background:#dfefef;color:#007c7b;font-size:12px}
+.salary-slips__table-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.salary-slips .salary-slips__table{width:100%;min-width:1220px;table-layout:auto;border-collapse:collapse;margin:0;font-size:13px;line-height:1.5}
+.salary-slips .salary-slips__table th{padding:13px 18px;background:#eaf4f8;border-bottom:1px solid #d4e5ed;text-align:left;font-size:11px;font-weight:750;letter-spacing:.025em;text-transform:uppercase;white-space:nowrap;color:#365c71}
+.salary-slips .salary-slips__table td{padding:16px 18px;border-bottom:1px solid #e4edf1;vertical-align:middle;font-size:13px;line-height:1.55;color:#274b60;overflow-wrap:normal;word-break:normal}
+.salary-slips__table tbody tr:hover{background:#f4fbfc}
+.salary-slips__table tbody tr:last-child td{border-bottom:0}
+.salary-slips .salary-slips__id{color:#007b80;font-size:13px;font-weight:700;white-space:nowrap;text-decoration:none}
+.salary-slips .salary-slips__id:hover{text-decoration:underline}
+.salary-slips__employee{display:block;min-width:160px;font-weight:650}
+.salary-slips__employee-id{display:block;color:#718b99;font-size:11px;margin-top:4px;white-space:nowrap}
+.salary-slips__company{min-width:220px;max-width:280px}
+.salary-slips__date{white-space:nowrap;font-variant-numeric:tabular-nums}
+.salary-slips__badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;background:#edf1f6;color:#526477}
+.salary-slips__badge--submitted{background:#daf3e9;color:#087655}
+.salary-slips__badge--draft{background:#fff0cd;color:#936500}
+.salary-slips__badge--cancelled{background:#fde5e6;color:#b4374c}
+.salary-slips__footer{padding:13px 20px;border-top:1px solid #e1ebef;font-size:12px;color:#6b8392;background:#fafcfd}
+.salary-slips__empty{padding:60px 20px;text-align:center;color:#668190}
+.salary-slips__empty>span{font-size:36px;color:#149594}
+.salary-slips__empty h3{margin:12px 0 8px;color:#254e64;font-size:18px}
+.salary-slips__empty p{margin:0 0 20px;font-size:13px}
+@media(max-width:1050px){.salary-slips__filters{grid-template-columns:repeat(2,minmax(0,1fr))}.salary-slips__header{align-items:flex-start;flex-direction:column}}
+@media(max-width:540px){.salary-slips__filters{grid-template-columns:1fr;padding:16px}.salary-slips__header{padding:20px}.salary-slips__header h1{font-size:24px}.salary-slips__section-heading{padding:16px}.salary-slips__actions{width:100%}.salary-slips__actions a{flex:1}}

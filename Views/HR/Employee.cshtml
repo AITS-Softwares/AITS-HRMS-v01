@@ -252,11 +252,12 @@
            href="@Url.Action("Employee", "HR", new { status = "Active" })">Active</a>
         <a class="employee-status-tab @(ViewBag.StatusFilter == "Inactive" ? "active" : "")"
            href="@Url.Action("Employee", "HR", new { status = "Inactive" })">Inactive</a>
-        <a class="employee-status-tab @(string.IsNullOrEmpty(ViewBag.StatusFilter as string) ? "active" : "")"
-           href="@Url.Action("Employee", "HR", new { status = "" })">All</a>
+        <a class="employee-status-tab @(string.Equals(ViewBag.StatusFilter as string, "All", StringComparison.OrdinalIgnoreCase) ? "active" : "")"
+           href="@Url.Action("Employee", "HR", new { status = "All" })">All</a>
     </div>
 </div>
-<form class="employee-filter-bar mb-3" method="get">
+<form class="employee-filter-bar mb-3" method="get" data-live-filter data-results="#employeeResults">
+    <input type="hidden" name="sort" value="@ViewBag.Sort" />
     <input type="hidden" name="status" value="@ViewBag.StatusFilter" />
     <input class="form-control employee-search-input" name="employeeId" value="@ViewBag.EmployeeIdFilter" placeholder="Search employee ID" />
     <input class="form-control employee-search-input" name="name" value="@ViewBag.NameFilter" placeholder="Search employee name" />
@@ -265,39 +266,13 @@
         <a class="employee-sort-button @(ViewBag.Sort == "newest" ? "active" : "")" title="Latest created" aria-label="Latest created" href="@Url.Action("Employee", "HR", new { status = ViewBag.StatusFilter, employeeId = ViewBag.EmployeeIdFilter, name = ViewBag.NameFilter, department = ViewBag.DepartmentFilter, sort = "newest" })">↓</a>
         <a class="employee-sort-button @(ViewBag.Sort == "oldest" ? "active" : "")" title="Last created" aria-label="Last created" href="@Url.Action("Employee", "HR", new { status = ViewBag.StatusFilter, employeeId = ViewBag.EmployeeIdFilter, name = ViewBag.NameFilter, department = ViewBag.DepartmentFilter, sort = "oldest" })">↑</a>
     </div>
-    <button class="employee-add-button border-0">Apply</button>
+    <button class="employee-add-button border-0" data-filter-fallback>Apply</button>
+    <span class="live-filter-status" role="status" aria-live="polite"></span>
 </form>
 
-<section class="employee-table-panel"><table class="table employee-table align-middle mb-0">
-    <thead>
-        <tr>
-            <th>Full Name</th>
-            <th>Status</th>
-            <th>Designation</th>
-            <th>ID</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var emp in Model)
-        {
-            <tr onclick="location.href='@Url.Action("EditEmployee", "HR", new { id = emp.Id })'">
-                <td><span class="employee-name">@(string.IsNullOrWhiteSpace(emp.FullName) ? $"{emp.FirstName} {emp.LastName}".Trim() : emp.FullName)</span></td>
-                <td>
-                    <span class="employee-status-badge @(emp.Status == "Active" ? "is-active" : "is-inactive")">
-                        @emp.Status
-                    </span>
-                </td>
-                <td>@(string.IsNullOrEmpty(emp.Designation) ? "-" : emp.Designation)</td>
-                <td><span class="employee-id">@(string.IsNullOrEmpty(emp.EmployeeCode) ? emp.ErpNextId : emp.EmployeeCode)</span></td>
-            </tr>
-        }
-    </tbody>
-</table></section>
-
-@if (!Model.Any())
-{
-    <div class="employee-empty-state">No employees found for this status.</div>
-}
+<div id="employeeResults" aria-live="polite" aria-label="Employee search results">
+    <partial name="_EmployeeResults" model="Model" />
+</div>
 
 <style>
     .employee-page{max-width:1480px;margin:0 auto;padding:8px 6px 38px;color:#17486c}.employee-page .alert{border-radius:8px;border:1px solid #cbe5ed;box-shadow:0 8px 18px rgba(26,85,107,.06)}.employee-page-header{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 26px;margin-bottom:18px;background:linear-gradient(110deg,#17486c,#008d88);border:1px solid #087d79;border-radius:8px;box-shadow:0 14px 28px rgba(26,85,107,.14)}.employee-page-eyebrow{margin-bottom:5px;color:#a7e7e2;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.employee-page-title{margin:0;color:#fff;font-size:28px;font-weight:780}.employee-header-actions{display:flex;align-items:center}.employee-add-button{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 15px;border:1px solid #fff;border-radius:7px;background:#fff;color:#0b5065;text-decoration:none;font-size:13px;font-weight:750;box-shadow:0 5px 14px rgba(0,0,0,.12)}.employee-add-button:hover{background:#e9fbfa;color:#075d66}.employee-filter-bar{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:12px 15px;border:1px solid #cbe5ed;border-radius:8px;background:#f1fbfd}.employee-filter-label{color:#24546a;font-size:13px;font-weight:740}.employee-status-tabs{display:flex;gap:5px;padding:3px;border-radius:7px;background:#dff3f2}.employee-status-tab{padding:7px 13px;border-radius:5px;color:#35677a;text-decoration:none;font-size:13px;font-weight:700}.employee-status-tab:hover{color:#075d66}.employee-status-tab.active{background:#fff;color:#008d88;box-shadow:0 2px 7px rgba(26,85,107,.14)}.employee-search-input{min-width:0;flex:1}.employee-sort-actions{display:flex;gap:7px;margin-left:auto}.employee-sort-button{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border:1px solid #c4e1e6;border-radius:7px;background:#fff;color:#0b5065;text-decoration:none;font-size:20px;font-weight:800}.employee-sort-button:hover,.employee-sort-button.active{background:#dff3f2;color:#008d88}.employee-table-panel{overflow:hidden;border:1px solid #c9e1e9;border-radius:8px;background:#fff;box-shadow:0 10px 22px rgba(26,85,107,.06)}.employee-table{color:#28556a}.employee-table thead th{padding:14px 18px;border:0;background:#e7f5f8;color:#17486c;font-size:12px;font-weight:750;letter-spacing:.04em;text-transform:uppercase}.employee-table tbody tr{cursor:pointer;transition:background-color 160ms ease}.employee-table tbody tr:nth-child(even){background:#f7fcfd}.employee-table tbody tr:hover{background:#e5f7f5}.employee-table tbody td{padding:15px 18px;border-color:#e0eef1;vertical-align:middle}.employee-name{color:#17486c;font-size:14px;font-weight:740}.employee-id,.employee-age{display:inline-block;padding:4px 8px;border-radius:5px;background:#e7f5f8;color:#17667a;font-size:12px;font-weight:760}.employee-status-badge{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:750}.employee-status-badge.is-active{background:#d9f4ea;color:#08715c}.employee-status-badge.is-inactive{background:#fff0df;color:#a55a0a}.employee-empty-state{padding:28px;border:1px dashed #b7dce3;border-radius:8px;background:#f1fbfd;color:#4f7888;text-align:center}@@media(max-width:800px){.employee-page{padding:0 2px 24px}.employee-page-header,.employee-filter-bar{align-items:stretch;flex-direction:column}.employee-page-header{padding:20px}.employee-status-tabs{width:100%}.employee-status-tab{flex:1;text-align:center}.employee-sort-actions{margin-left:0}.employee-table-panel{overflow-x:auto}.employee-table{min-width:720px}}

@@ -569,158 +569,16 @@
     ViewBag.Title = "New Leave Application";
 }
 
-<!-- Searchable Dropdowns with ERPNext Employee Master & Leave Types -->
-<datalist id="employeeList">
-    @if (ViewBag.Employees != null)
-    {
-        foreach (var emp in ViewBag.Employees)
-        {
-            <option value="@emp.name" data-name="@emp.employee_name">@emp.employee_name</option>
-        }
-    }
-</datalist>
+<link rel="stylesheet" href="~/css/payroll-leave-pages.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/create-leave.css" asp-append-version="true" />
 
-<datalist id="leaveTypeList">
-    <option value="+ Create New Leave Type" label="-- Click to Create New Leave Type --" style="color: blue; font-weight: bold;"></option>
-    @if (ViewBag.LeaveTypes != null)
-    {
-        foreach (var lt in ViewBag.LeaveTypes)
-        {
-            <option value="@lt">@lt</option>
-        }
-    }
-</datalist>
-
-<datalist id="leaveApproverList">
-    @if (ViewBag.LeaveApprovers != null)
-    {
-        foreach (var app in ViewBag.LeaveApprovers)
-        {
-            <option value="@app.name"></option>
-        }
-    }
-</datalist>
-
-<datalist id="companyList">
-    @if (ViewBag.Companies != null)
-    {
-        foreach (var c in ViewBag.Companies)
-        {
-            <option value="@c.name"></option>
-        }
-    }
-</datalist>
-
-<style>
-    :root {
-        --accent: #3b4b8c;
-        --accent-light: #eef0fa;
-    }
-
-    body {
-        background: linear-gradient(160deg, #eef1f8 0%, #e3e9f7 45%, #eef4f2 100%);
-        min-height: 100vh;
-    }
-
-    .leave-form-wrapper {
-        max-width: 1100px;
-        margin: 0 auto;
-        padding-top: 4px;
-    }
-
-        .leave-form-wrapper .form-header {
-            background: linear-gradient(120deg, #1f2a44 0%, #34437a 55%, var(--accent) 100%);
-            padding: 1.1rem 1.6rem;
-            border-radius: 14px 14px 0 0;
-            box-shadow: 0 8px 22px rgba(31, 42, 68, 0.28);
-        }
-
-        .leave-form-wrapper h4 {
-            font-weight: 650;
-            color: #ffffff;
-            letter-spacing: 0.4px;
-            margin: 0;
-        }
-
-        .leave-form-wrapper .btn-dark {
-            background: linear-gradient(135deg, #f7b733 0%, #e8912a 100%);
-            color: #1f2a44;
-            border: none;
-            padding: 0.5rem 1.6rem;
-            font-weight: 600;
-            letter-spacing: 0.3px;
-            border-radius: 8px;
-            box-shadow: 0 3px 10px rgba(232, 145, 42, 0.45);
-            transition: all 0.2s ease-in-out;
-        }
-
-            .leave-form-wrapper .btn-dark:hover {
-                background: linear-gradient(135deg, #ffc94d 0%, #f39d33 100%);
-                box-shadow: 0 5px 14px rgba(232, 145, 42, 0.6);
-                transform: translateY(-2px);
-                color: #16203a;
-            }
-
-        .leave-form-wrapper .form-body {
-            background: #ffffff;
-            border-radius: 0 0 14px 14px;
-            box-shadow: 0 10px 28px rgba(31, 42, 68, 0.12);
-            overflow: hidden;
-        }
-
-        .leave-form-wrapper .section {
-            padding: 1.75rem 2rem;
-            border-left: 5px solid var(--accent);
-            border-right: 5px solid var(--accent);
-            border-bottom: 1px solid #eef0f6;
-        }
-
-            .leave-form-wrapper .section:last-child {
-                border-bottom: none;
-            }
-
-            .leave-form-wrapper .section h6 {
-                color: var(--accent);
-                font-weight: 650;
-                font-size: 1rem;
-                letter-spacing: 0.2px;
-                margin-bottom: 1.1rem;
-            }
-
-        .leave-form-wrapper .form-label {
-            color: var(--accent);
-            font-weight: 650;
-            font-size: 0.85rem;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 0.4px;
-            display: inline-block;
-        }
-
-        .leave-form-wrapper .form-control,
-        .leave-form-wrapper .form-select {
-            border: 1.5px solid #dfe3f0;
-            border-radius: 9px;
-            background-color: var(--accent-light);
-            padding: 0.6rem 0.9rem;
-            font-size: 0.95rem;
-            color: #26314f;
-        }
-
-        .leave-form-wrapper .form-control-color {
-            border-radius: 9px;
-            border: 1.5px solid #dfe3f0;
-            height: 42px;
-        }
-</style>
-
-<div class="leave-form-wrapper">
+<div class="leave-form-wrapper leave-create-page">
     <form action="/HR/CreateLeave" method="post">
         <div class="form-header d-flex justify-content-between align-items-center">
-            <h4 class="mb-0">New Leave Application</h4>
-            <div class="d-flex gap-2">
-                <a href="@Url.Action("LeaveApplications", "HR")" class="btn btn-outline-light btn-sm" style="border:1.5px solid rgba(255,255,255,0.7); color:#fff; font-weight:600;">Back</a>
-                <button type="submit" class="btn btn-dark btn-sm">Save</button>
+            <div class="leave-detail-heading"><span class="workspace-eyebrow">HRMS / Leaves</span><h1>New Leave Application</h1><p class="workspace-description">Enter employee details, leave dates, and approval information.</p></div>
+            <div class="leave-detail-actions d-flex gap-2">
+                <a href="@Url.Action("LeaveApplications", "HR")" class="btn btn-outline-light btn-sm"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a>
+                <button type="submit" class="btn btn-dark btn-sm"><i class="fa-solid fa-check" aria-hidden="true"></i> Save</button>
             </div>
         </div>
 
@@ -731,10 +589,11 @@
             }
 
             <div class="section">
+                <h6><i class="fa-solid fa-user" aria-hidden="true"></i> Employee details</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Leave Type *</label>
-                        <select asp-for="LeaveType" id="leaveTypeInput" class="form-control" required>
+                        <label for="leaveTypeInput" class="form-label">Leave Type *</label>
+                        <select asp-for="LeaveType" id="leaveTypeInput" class="form-select" required>
                             <option value="">Select leave type...</option>
                             @if (ViewBag.LeaveTypes != null)
                             {
@@ -747,63 +606,90 @@
                         </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Employee *</label>
-                        <input asp-for="Employee" id="employeeInput" list="employeeList" class="form-control" placeholder="Select or type employee code..." required />
+                        <label for="employeeInput" class="form-label">Employee *</label>
+                        <select asp-for="Employee" id="employeeInput" class="form-select" required>
+                            <option value="">Select employee...</option>
+                            @if (ViewBag.Employees != null)
+                            {
+                                foreach (var emp in ViewBag.Employees)
+                                {
+                                    <option value="@emp.name" data-name="@emp.employee_name">@emp.name — @emp.employee_name</option>
+                                }
+                            }
+                        </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Employee Name</label>
+                        <label for="employeeNameInput" class="form-label">Employee Name</label>
                         <input asp-for="EmployeeName" id="employeeNameInput" class="form-control" placeholder="Employee Name" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Company *</label>
-                        <input asp-for="Company" list="companyList" class="form-control" placeholder="Select or type company..." required />
+                        <label asp-for="Company" class="form-label">Company *</label>
+                        <select asp-for="Company" class="form-select" required>
+                            <option value="">Select company...</option>
+                            @if (ViewBag.Companies != null)
+                            {
+                                foreach (var company in ViewBag.Companies)
+                                {
+                                    <option value="@company.name">@company.name</option>
+                                }
+                            }
+                        </select>
                     </div>
                 </div>
             </div>
 
             <div class="section">
-                <h6 class="mb-3">Dates &amp; Reason</h6>
+                <h6><i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Dates &amp; reason</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">From Date *</label>
+                        <label asp-for="FromDate" class="form-label">From Date *</label>
                         <input asp-for="FromDate" type="date" class="form-control" required />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Reason</label>
+                        <label asp-for="Reason" class="form-label">Reason</label>
                         <textarea asp-for="Reason" class="form-control" rows="4"></textarea>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">To Date *</label>
+                        <label asp-for="ToDate" class="form-label">To Date *</label>
                         <input asp-for="ToDate" type="date" class="form-control" required />
                     </div>
                     <div class="col-md-6 d-flex align-items-end">
                         <div class="form-check">
                             <input asp-for="HalfDay" class="form-check-input" type="checkbox" />
-                            <label class="form-check-label">Half Day</label>
+                            <label asp-for="HalfDay" class="form-check-label">Half Day</label>
                         </div>
                     </div>
                 </div>
             </div>
 
             <div class="section">
-                <h6 class="mb-3">Approval</h6>
+                <h6><i class="fa-solid fa-user-check" aria-hidden="true"></i> Approval</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Leave Approver *</label>
-                        <input asp-for="LeaveApprover" list="leaveApproverList" class="form-control" placeholder="Select or type approver email..." required />
+                        <label asp-for="LeaveApprover" class="form-label">Leave Approver *</label>
+                        <select asp-for="LeaveApprover" class="form-select" required>
+                            <option value="">Select approver...</option>
+                            @if (ViewBag.LeaveApprovers != null)
+                            {
+                                foreach (var approver in ViewBag.LeaveApprovers)
+                                {
+                                    <option value="@approver.name">@approver.name</option>
+                                }
+                            }
+                        </select>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Posting Date *</label>
+                        <label asp-for="PostingDate" class="form-label">Posting Date *</label>
                         <input asp-for="PostingDate" type="date" class="form-control" value="@DateTime.Now.ToString("yyyy-MM-dd")" required />
                     </div>
                     <div class="col-md-6 d-flex align-items-end">
                         <div class="form-check">
                             <input asp-for="FollowViaEmail" class="form-check-input" type="checkbox" checked />
-                            <label class="form-check-label">Follow via Email</label>
+                            <label asp-for="FollowViaEmail" class="form-check-label">Follow via Email</label>
                         </div>
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Status *</label>
+                        <label asp-for="Status" class="form-label">Status *</label>
                         <select asp-for="Status" class="form-select">
                             <option>Open</option>
                             <option>Approved</option>
@@ -815,18 +701,18 @@
             </div>
 
             <div class="section">
-                <h6 class="mb-3">Other Details</h6>
+                <h6><i class="fa-solid fa-file-lines" aria-hidden="true"></i> Additional details</h6>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Salary Slip</label>
+                        <label asp-for="SalarySlip" class="form-label">Salary Slip</label>
                         <input asp-for="SalarySlip" class="form-control" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Letter Head</label>
+                        <label asp-for="LetterHead" class="form-label">Letter Head</label>
                         <input asp-for="LetterHead" class="form-control" />
                     </div>
                     <div class="col-md-6">
-                        <label class="form-label">Color</label>
+                        <label asp-for="Color" class="form-label">Color</label>
                         <input asp-for="Color" type="color" class="form-control form-control-color" />
                     </div>
                 </div>
@@ -837,29 +723,15 @@
 
 @section Scripts {
     <script>
-        // Auto-fill Employee Name when employee code is matched from datalist
-        document.getElementById('employeeInput').addEventListener('input', function() {
-            let val = this.value;
-            let options = document.querySelectorAll('#employeeList option');
-            let nameField = document.getElementById('employeeNameInput');
-
-            for (let opt of options) {
-                if (opt.value === val) {
-                    nameField.value = opt.getAttribute('data-name') || opt.innerText;
-                    break;
-                }
-            }
+        document.getElementById('employeeInput').addEventListener('change', function () {
+            document.getElementById('employeeNameInput').value = this.selectedOptions[0]?.dataset.name || '';
         });
-
-              
-
-        
-        // Intercept selecting "+ Create New Leave Type" from dropdown list
-        document.getElementById('leaveTypeInput').addEventListener('change', function() {
-          if (this.value === "__CREATE_NEW__") {
-                this.value = "";
+        document.getElementById('leaveTypeInput').addEventListener('change', function () {
+            if (this.value === '__CREATE_NEW__') {
+                this.value = '';
                 window.location.href = '@Url.Action("CreateLeaveType", "HR")';
             }
         });
     </script>
+    <script src="~/js/create-leave.js" asp-append-version="true"></script>
 }

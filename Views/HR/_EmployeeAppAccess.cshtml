@@ -1,0 +1,26 @@
+@model Erp_Aits.Models.Employee
+@if (Context.Session.GetString("LoginType") == "Company" || Context.Session.GetString("UserRole") == "Admin")
+{
+    var appUser = ViewBag.EmployeeAppUser as Erp_Aits.Services.EmployeeAppAccessStore.LoginLink;
+    if (appUser != null)
+    {
+        <div class="employee-help">App login linked: <strong>@appUser.Email</strong>. <a asp-controller="Users" asp-action="Edit" asp-route-id="@appUser.UserId">Manage account</a></div>
+    }
+    else if (Model.Id > 0 && !string.IsNullOrWhiteSpace(Model.UserId))
+    {
+        <a class="employee-small-btn employee-app-open" asp-controller="Users" asp-action="Create" asp-route-employeeId="@Model.Id">Create User</a>
+        <div class="employee-help">Opens the user form with this employee’s name and ERPNext login prefilled.</div>
+    }
+    else if (Model.Id <= 0)
+    {
+        <div class="employee-help">Save the employee and select an ERPNext User ID before creating app access.</div>
+    }
+    else
+    {
+        <div class="employee-help">Select and save an ERPNext User ID before creating app access.</div>
+    }
+    @if (ViewBag.EmployeeAppAccessError != null)
+    {
+        <div class="employee-help text-danger">@ViewBag.EmployeeAppAccessError</div>
+    }
+}

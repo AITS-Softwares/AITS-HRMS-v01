@@ -1,0 +1,38 @@
+@model Erp_Aits.Models.HrmsEmailRequest
+<div class="modal fade hrms-communication-modal" id="hrmsCommunicationModal" tabindex="-1" aria-labelledby="hrmsCommunicationModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+        <div class="modal-header"><div><div class="hrms-communication-eyebrow">HRMS / ERPNext</div><h5 class="modal-title" id="hrmsCommunicationModalTitle">Send Email</h5></div><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <form asp-controller="HrmsCommunication" asp-action="SendEmail" method="post" class="hrms-communication-form" data-hrms-form="Email">
+            @Html.AntiForgeryToken()<input type="hidden" asp-for="DocType" /><input type="hidden" asp-for="DocumentName" /><input type="hidden" asp-for="ReturnUrl" />
+            <div class="modal-body"><div class="row g-3"><div class="col-md-6"><label asp-for="Recipient" class="form-label">To</label><input asp-for="Recipient" type="email" class="form-control" required placeholder="name@company.com" /></div><div class="col-md-6"><label asp-for="Subject" class="form-label">Subject</label><input asp-for="Subject" class="form-control" required maxlength="200" /></div><div class="col-12"><label asp-for="Message" class="form-label">Message</label><textarea asp-for="Message" class="form-control" rows="5" required maxlength="10000" placeholder="Write your message"></textarea></div></div><div class="small text-muted mt-2">Email is sent and logged by ERPNext on this record.</div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary"><i class="fas fa-paper-plane me-1"></i> Send email</button></div>
+        </form>
+        <form asp-controller="HrmsCommunication" asp-action="SendWhatsApp" method="post" class="hrms-communication-form d-none" data-hrms-form="WhatsApp">
+            @Html.AntiForgeryToken()<input type="hidden" asp-for="DocType" /><input type="hidden" asp-for="DocumentName" /><input type="hidden" asp-for="ReturnUrl" />
+            <div class="modal-body"><div class="mb-3"><label asp-for="PhoneNumber" class="form-label">WhatsApp number</label><input asp-for="PhoneNumber" type="tel" class="form-control" required maxlength="24" placeholder="+91 98765 43210" /><div class="form-text">Enter the recipient’s full number with country code.</div></div><div><label asp-for="Message" class="form-label">Message</label><textarea asp-for="Message" class="form-control" rows="5" required maxlength="4096" placeholder="Write your message"></textarea></div><div class="small text-muted mt-2">ERPNext’s WhatsApp integration sends free-form messages only during the 24-hour reply window. Outside it, use an approved template notification.</div></div>
+            <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-success"><i class="fab fa-whatsapp me-1"></i> Send WhatsApp</button></div>
+        </form>
+    </div></div>
+</div>
+<style>
+    .hrms-communication-modal{z-index:1090}.hrms-communication-modal .modal-content{border:1px solid #c9deea;border-radius:13px;box-shadow:0 22px 70px rgba(13,49,68,.25);overflow:hidden}.hrms-communication-modal .modal-header{background:linear-gradient(110deg,#174d6b,#008f87);color:#fff;border:0;padding:18px 22px}.hrms-communication-modal .modal-header .btn-close{filter:brightness(0) invert(1)}.hrms-communication-eyebrow{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#a7e5e3;font-weight:700}.hrms-communication-modal .modal-title{font-weight:700;margin-top:3px}.hrms-communication-modal .modal-body{padding:22px}.hrms-communication-modal .modal-footer{border-top:1px solid #e3edf2;padding:14px 22px}.hrms-communication-modal .form-control{border-color:#bed6e1;min-height:42px}.hrms-communication-modal textarea.form-control{min-height:120px}.hrms-communication-modal [data-hrms-form="WhatsApp"] .btn-success{background:#008e75;border-color:#008e75}
+</style>
+<script>
+    (() => {
+        const initialize = () => {
+        const modalElement = document.getElementById('hrmsCommunicationModal');
+        if (!modalElement) return;
+        const BootstrapModal = window.bootstrap?.Modal;
+        if (!BootstrapModal) return;
+        const modal = BootstrapModal.getOrCreateInstance(modalElement);
+        document.querySelectorAll('[data-hrms-communication]').forEach(button => button.addEventListener('click', () => {
+            const channel = button.dataset.hrmsCommunication;
+            modalElement.querySelectorAll('[data-hrms-form]').forEach(form => form.classList.toggle('d-none', form.dataset.hrmsForm !== channel));
+            document.getElementById('hrmsCommunicationModalTitle').textContent = channel === 'WhatsApp' ? 'Send WhatsApp' : 'Send Email';
+            modal.show();
+        }));
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true });
+        else initialize();
+    })();
+</script>

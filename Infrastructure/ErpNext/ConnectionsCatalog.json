@@ -1,0 +1,943 @@
+[
+  {
+    "doctype": "Account",
+    "aliases": [
+      "account"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/account/account.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Accounting Dimension",
+    "aliases": [
+      "accountingdimension"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/accounting_dimension/accounting_dimension.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Activity Cost",
+    "aliases": [
+      "activitycost"
+    ],
+    "table": "ActivityCosts",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/projects/doctype/activity_cost/activity_cost.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Activity Type",
+    "aliases": [
+      "activitytype"
+    ],
+    "table": "ActivityTypes",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/projects/doctype/activity_type/activity_type.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Additional Salary",
+    "aliases": [
+      "additionalsalary"
+    ],
+    "table": "AdditionalSalaries",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/additional_salary/additional_salary.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Appointment Letter",
+    "aliases": [
+      "appointmentletter"
+    ],
+    "table": "AppointmentLetters",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appointment_letter/appointment_letter.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Appointment Letter Template",
+    "aliases": [
+      "appointmentlettertemplate"
+    ],
+    "table": "AppointmentLetterTemplates",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appointment_letter_template/appointment_letter_template.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Appraisal",
+    "aliases": [
+      "appraisal"
+    ],
+    "table": "Appraisals",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appraisal/appraisal.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Appraisal Cycle",
+    "aliases": [
+      "appraisalcycle"
+    ],
+    "table": "AppraisalCycles",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appraisal_cycle/appraisal_cycle.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Appraisal Template",
+    "aliases": [
+      "appraisaltemplate"
+    ],
+    "table": "AppraisalTemplates",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/appraisal_template/appraisal_template.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Attendance",
+    "aliases": [
+      "attendance"
+    ],
+    "table": "Attendances",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance/attendance.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance/attendance_dashboard.py"
+  },
+  {
+    "doctype": "Attendance Request",
+    "aliases": [
+      "attendancerequest"
+    ],
+    "table": "AttendanceRequests",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance_request/attendance_request.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/attendance_request/attendance_request_dashboard.py"
+  },
+  {
+    "doctype": "Branch",
+    "aliases": [
+      "branch"
+    ],
+    "table": "Branches",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/branch/branch.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Campaign",
+    "aliases": [
+      "campaign"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/campaign/campaign.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Company",
+    "aliases": [
+      "company"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/company/company.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/company/company_dashboard.py"
+  },
+  {
+    "doctype": "Compensatory Leave Request",
+    "aliases": [
+      "compensatoryleaverequest"
+    ],
+    "table": "CompensatoryLeaveRequests",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/compensatory_leave_request/compensatory_leave_request.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Cost Center",
+    "aliases": [
+      "costcenter"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/cost_center/cost_center.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/cost_center/cost_center_dashboard.py"
+  },
+  {
+    "doctype": "Customer",
+    "aliases": [
+      "customer"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/selling/doctype/customer/customer.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/selling/doctype/customer/customer_dashboard.py"
+  },
+  {
+    "doctype": "Daily Work Summary Group",
+    "aliases": [
+      "dailyworksummarygroup"
+    ],
+    "table": "DailyWorkSummaryGroups",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/daily_work_summary_group/daily_work_summary_group.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Department",
+    "aliases": [
+      "department"
+    ],
+    "table": "Departments",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/department/department.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Designation",
+    "aliases": [
+      "designation"
+    ],
+    "table": "Designations",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/designation/designation.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Driver",
+    "aliases": [
+      "driver"
+    ],
+    "table": "Drivers",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/driver/driver.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee",
+    "aliases": [
+      "employee"
+    ],
+    "table": "Employees",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/employee/employee.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Advance",
+    "aliases": [
+      "employeeadvance"
+    ],
+    "table": "EmployeeAdvances",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_advance/employee_advance.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_advance/employee_advance_dashboard.py"
+  },
+  {
+    "doctype": "Employee Benefit Application",
+    "aliases": [
+      "employeebenefitapplication"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_benefit_application/employee_benefit_application.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Benefit Claim",
+    "aliases": [
+      "employeebenefitclaim"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_benefit_claim/employee_benefit_claim.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Checkin",
+    "aliases": [
+      "employeecheckin"
+    ],
+    "table": "EmployeeCheckins",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_checkin/employee_checkin.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Feedback Criteria",
+    "aliases": [
+      "employeefeedbackcriteria"
+    ],
+    "table": "EmployeeFeedbackCriteria",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_feedback_criteria/employee_feedback_criteria.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Grade",
+    "aliases": [
+      "employeegrade"
+    ],
+    "table": "EmployeeGrades",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_grade/employee_grade.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_grade/employee_grade_dashboard.py"
+  },
+  {
+    "doctype": "Employee Grievance",
+    "aliases": [
+      "employeegrievance"
+    ],
+    "table": "EmployeeGrievances",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_grievance/employee_grievance.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Group",
+    "aliases": [
+      "employeegroup"
+    ],
+    "table": "EmployeeGroups",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/employee_group/employee_group.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Health Insurance",
+    "aliases": [
+      "employeehealthinsurance"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_health_insurance/employee_health_insurance.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Incentive",
+    "aliases": [
+      "employeeincentive"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_incentive/employee_incentive.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Onboarding",
+    "aliases": [
+      "employeeonboarding"
+    ],
+    "table": "EmployeeOnboardings",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_onboarding/employee_onboarding.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Onboarding Template",
+    "aliases": [
+      "employeeonboardingtemplate"
+    ],
+    "table": "EmployeeOnboardingTemplates",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_onboarding_template/employee_onboarding_template.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_onboarding_template/employee_onboarding_template_dashboard.py"
+  },
+  {
+    "doctype": "Employee Performance Feedback",
+    "aliases": [
+      "employeeperformancefeedback"
+    ],
+    "table": "EmployeePerformanceFeedbacks",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_performance_feedback/employee_performance_feedback.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Promotion",
+    "aliases": [
+      "employeepromotion"
+    ],
+    "table": "EmployeePromotions",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_promotion/employee_promotion.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Referral",
+    "aliases": [
+      "employeereferral"
+    ],
+    "table": "EmployeeReferrals",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_referral/employee_referral.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_referral/employee_referral_dashboard.py"
+  },
+  {
+    "doctype": "Employee Separation",
+    "aliases": [
+      "employeeseparation"
+    ],
+    "table": "EmployeeSeparations",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_separation/employee_separation.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Skill Map",
+    "aliases": [
+      "employeeskillmap"
+    ],
+    "table": "EmployeeSkillMaps",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/employee_skill_map/employee_skill_map.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Tax Exemption Category",
+    "aliases": [
+      "employeetaxexemptioncategory"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_tax_exemption_category/employee_tax_exemption_category.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Tax Exemption Declaration",
+    "aliases": [
+      "employeetaxexemptiondeclaration"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_tax_exemption_declaration/employee_tax_exemption_declaration.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Tax Exemption Proof Submission",
+    "aliases": [
+      "employeetaxexemptionproofsubmission"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_tax_exemption_proof_submission/employee_tax_exemption_proof_submission.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Employee Tax Exemption Sub Category",
+    "aliases": [
+      "employeetaxexemptionsubcategory"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/employee_tax_exemption_sub_category/employee_tax_exemption_sub_category.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Expense Claim",
+    "aliases": [
+      "expenseclaim"
+    ],
+    "table": "ExpenseClaims",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/expense_claim/expense_claim.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/expense_claim/expense_claim_dashboard.py"
+  },
+  {
+    "doctype": "Expense Claim Type",
+    "aliases": [
+      "expenseclaimtype"
+    ],
+    "table": "ExpenseClaimTypes",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/expense_claim_type/expense_claim_type.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Goal",
+    "aliases": [
+      "goal"
+    ],
+    "table": "Goals",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/goal/goal.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Grievance Type",
+    "aliases": [
+      "grievancetype"
+    ],
+    "table": "GrievanceTypes",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/grievance_type/grievance_type.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Holiday List",
+    "aliases": [
+      "holidaylist"
+    ],
+    "table": "HolidayLists",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/holiday_list/holiday_list.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/holiday_list/holiday_list_dashboard.py"
+  },
+  {
+    "doctype": "Identification Document Type",
+    "aliases": [
+      "identificationdocumenttype"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/identification_document_type/identification_document_type.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Income Tax Slab",
+    "aliases": [
+      "incometaxslab"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/income_tax_slab/income_tax_slab.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Interview",
+    "aliases": [
+      "interview"
+    ],
+    "table": "Interviews",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/interview/interview.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Interview Feedback",
+    "aliases": [
+      "interviewfeedback"
+    ],
+    "table": "InterviewFeedbacks",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/interview_feedback/interview_feedback.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Interview Round",
+    "aliases": [
+      "interviewround"
+    ],
+    "table": "InterviewRounds",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/interview_round/interview_round.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Interview Type",
+    "aliases": [
+      "interviewtype"
+    ],
+    "table": "InterviewTypes",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/interview_type/interview_type.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Job Applicant",
+    "aliases": [
+      "jobapplicant"
+    ],
+    "table": "JobApplicants",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_applicant/job_applicant.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_applicant/job_applicant_dashboard.py"
+  },
+  {
+    "doctype": "Job Offer",
+    "aliases": [
+      "joboffer"
+    ],
+    "table": "JobOffers",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_offer/job_offer.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Job Opening",
+    "aliases": [
+      "jobopening"
+    ],
+    "table": "JobOpenings",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_opening/job_opening.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_opening/job_opening_dashboard.py"
+  },
+  {
+    "doctype": "Job Requisition",
+    "aliases": [
+      "jobrequisition"
+    ],
+    "table": "JobRequisitions",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/job_requisition/job_requisition.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Journal Entry",
+    "aliases": [
+      "journalentry"
+    ],
+    "table": "JournalEntries",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/journal_entry/journal_entry.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "KRA",
+    "aliases": [
+      "kra"
+    ],
+    "table": "KRAs",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/kra/kra.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Lead",
+    "aliases": [
+      "lead"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/lead/lead.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/lead/lead_dashboard.py"
+  },
+  {
+    "doctype": "Leave Allocation",
+    "aliases": [
+      "leaveallocation"
+    ],
+    "table": "LeaveAllocations",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_allocation/leave_allocation.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_allocation/leave_allocation_dashboard.py"
+  },
+  {
+    "doctype": "Leave Application",
+    "aliases": [
+      "leaveapplication"
+    ],
+    "table": "LeaveApplications",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_application/leave_application.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_application/leave_application_dashboard.py"
+  },
+  {
+    "doctype": "Leave Block List",
+    "aliases": [
+      "leaveblocklist"
+    ],
+    "table": "LeaveBlockLists",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_block_list/leave_block_list.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_block_list/leave_block_list_dashboard.py"
+  },
+  {
+    "doctype": "Leave Encashment",
+    "aliases": [
+      "leaveencashment"
+    ],
+    "table": "LeaveEncashments",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_encashment/leave_encashment.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Leave Period",
+    "aliases": [
+      "leaveperiod"
+    ],
+    "table": "LeavePeriods",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_period/leave_period.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_period/leave_period_dashboard.py"
+  },
+  {
+    "doctype": "Leave Policy",
+    "aliases": [
+      "leavepolicy"
+    ],
+    "table": "LeavePolicies",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy/leave_policy.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy/leave_policy_dashboard.py"
+  },
+  {
+    "doctype": "Leave Policy Assignment",
+    "aliases": [
+      "leavepolicyassignment"
+    ],
+    "table": "LeavePolicyAssignments",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy_assignment/leave_policy_assignment.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_policy_assignment/leave_policy_assignment_dashboard.py"
+  },
+  {
+    "doctype": "Leave Type",
+    "aliases": [
+      "leavetype"
+    ],
+    "table": "LeaveTypes",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_type/leave_type.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/leave_type/leave_type_dashboard.py"
+  },
+  {
+    "doctype": "Opportunity",
+    "aliases": [
+      "opportunity"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/opportunity/opportunity.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/crm/doctype/opportunity/opportunity_dashboard.py"
+  },
+  {
+    "doctype": "Payment Entry",
+    "aliases": [
+      "paymententry"
+    ],
+    "table": "PaymentEntries",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/payment_entry/payment_entry.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/accounts/doctype/payment_entry/payment_entry_dashboard.py"
+  },
+  {
+    "doctype": "Payroll Entry",
+    "aliases": [
+      "payrollentry",
+      "salaryregister"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_entry/payroll_entry.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_entry/payroll_entry_dashboard.py"
+  },
+  {
+    "doctype": "Payroll Period",
+    "aliases": [
+      "payrollperiod"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_period/payroll_period.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/payroll_period/payroll_period_dashboard.py"
+  },
+  {
+    "doctype": "Purpose of Travel",
+    "aliases": [
+      "purposeoftravel"
+    ],
+    "table": "PurposeOfTravels",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/purpose_of_travel/purpose_of_travel.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Retention Bonus",
+    "aliases": [
+      "retentionbonus"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/retention_bonus/retention_bonus.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Salary Component",
+    "aliases": [
+      "salarycomponent"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_component/salary_component.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Salary Slip",
+    "aliases": [
+      "salaryslip"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_slip/salary_slip.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Salary Structure",
+    "aliases": [
+      "salarystructure"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_structure/salary_structure.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_structure/salary_structure_dashboard.py"
+  },
+  {
+    "doctype": "Salary Structure Assignment",
+    "aliases": [
+      "salarystructureassignment"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_structure_assignment/salary_structure_assignment.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Salary Withholding",
+    "aliases": [
+      "salarywithholding"
+    ],
+    "table": null,
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/payroll/doctype/salary_withholding/salary_withholding.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Shift Assignment",
+    "aliases": [
+      "shiftassignment"
+    ],
+    "table": null,
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_assignment/shift_assignment.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Shift Request",
+    "aliases": [
+      "shiftrequest"
+    ],
+    "table": "ShiftRequests",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_request/shift_request.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_request/shift_request_dashboard.py"
+  },
+  {
+    "doctype": "Shift Type",
+    "aliases": [
+      "shifttype"
+    ],
+    "table": "ShiftTypes",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_type/shift_type.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/shift_type/shift_type_dashboard.py"
+  },
+  {
+    "doctype": "Staffing Plan",
+    "aliases": [
+      "staffingplan"
+    ],
+    "table": "StaffingPlans",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/staffing_plan/staffing_plan.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/staffing_plan/staffing_plan_dashboard.py"
+  },
+  {
+    "doctype": "Timesheet",
+    "aliases": [
+      "timesheet"
+    ],
+    "table": "TimeSheets",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/projects/doctype/timesheet/timesheet.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/projects/doctype/timesheet/timesheet_dashboard.py"
+  },
+  {
+    "doctype": "Training Event",
+    "aliases": [
+      "trainingevent"
+    ],
+    "table": "TrainingEvents",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_event/training_event.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_event/training_event_dashboard.py"
+  },
+  {
+    "doctype": "Training Feedback",
+    "aliases": [
+      "trainingfeedback"
+    ],
+    "table": "TrainingFeedbacks",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_feedback/training_feedback.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Training Program",
+    "aliases": [
+      "trainingprogram"
+    ],
+    "table": "TrainingPrograms",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_program/training_program.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_program/training_program_dashboard.py"
+  },
+  {
+    "doctype": "Training Result",
+    "aliases": [
+      "trainingresult"
+    ],
+    "table": "TrainingResults",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/training_result/training_result.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Travel Request",
+    "aliases": [
+      "travelrequest"
+    ],
+    "table": "TravelRequests",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/travel_request/travel_request.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Vehicle",
+    "aliases": [
+      "vehicle"
+    ],
+    "table": "Vehicles",
+    "baselineConnections": true,
+    "source": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/vehicle/vehicle.json",
+    "dashboardSource": "https://raw.githubusercontent.com/frappe/erpnext/version-15/erpnext/setup/doctype/vehicle/vehicle_dashboard.py"
+  },
+  {
+    "doctype": "Vehicle Log",
+    "aliases": [
+      "vehiclelog"
+    ],
+    "table": "VehicleLogs",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/vehicle_log/vehicle_log.json",
+    "dashboardSource": null
+  },
+  {
+    "doctype": "Vehicle Service Item",
+    "aliases": [
+      "vehicleserviceitem"
+    ],
+    "table": "VehicleServiceItems",
+    "baselineConnections": false,
+    "source": "https://raw.githubusercontent.com/frappe/hrms/version-15/hrms/hr/doctype/vehicle_service_item/vehicle_service_item.json",
+    "dashboardSource": null
+  }
+]

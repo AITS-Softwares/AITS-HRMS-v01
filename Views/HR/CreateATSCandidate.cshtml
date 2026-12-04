@@ -66,9 +66,10 @@
                 <label class="form-label">Resume Attachment</label>
                 <div>
                     <input type="hidden" asp-for="ResumeAttachment" id="ResumeAttachmentHidden" />
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('resumeFileInput').click()">Attach</button>
-                    <input type="file" id="resumeFileInput" class="d-none" onchange="document.getElementById('ResumeAttachmentHidden').value=this.files[0]?.name || ''" />
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="attachCandidateResume">Attach</button>
+                    <input type="file" id="resumeFileInput" class="d-none" accept=".pdf,.doc,.docx" />
                     <span id="resumeFileName" class="ms-2 small text-muted"></span>
+                    <span id="resumeUploadStatus" class="d-block small mt-1" role="status" aria-live="polite"></span>
                 </div>
             </div>
         </div>
@@ -143,6 +144,61 @@
         </div>
     </div>
 </form>
+
+<script>
+    (() => {
+        const picker = document.getElementById('resumeFileInput');
+        const attach = document.getElementById('attachCandidateResume');
+        const stored = document.getElementById('ResumeAttachmentHidden');
+        const fileLabel = document.getElementById('resumeFileName');
+        const status = document.getElementById('resumeUploadStatus');
+        const form = picker?.closest('form');
+        if (!picker || !attach || !stored || !form) return;
+        attach.addEventListener('click', () => picker.click());
+        picker.addEventListener('change', async () => {
+            const file = picker.files?.[0];
+            if (!file) return;
+            if (file.size > 20 * 1024 * 1024) {
+                status.textContent = 'Choose a resume smaller than 20 MB.';
+                status.className = 'd-block small mt-1 text-danger';
+                picker.value = '';
+                return;
+            }
+            const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
+            const data = new FormData();
+            data.append('file', file);
+            attach.disabled = true;
+            status.textContent = 'Uploading resume…';
+            status.className = 'd-block small mt-1 text-muted';
+            try {
+                const response = await fetch('@Url.Action("UploadResumeAttachment", "HR")', {
+                    method: 'POST',
+                    headers: token ? { RequestVerificationToken: token } : {},
+                    body: data
+                });
+                const result = await response.json();
+                if (!response.ok || !result.fileUrl) throw new Error(result.error || 'Resume upload failed.');
+                stored.value = result.fileUrl;
+                fileLabel.textContent = `Attached: ${result.fileName}`;
+                status.textContent = 'Resume uploaded and ready to save with this candidate.';
+                status.className = 'd-block small mt-1 text-success';
+            } catch (error) {
+                status.textContent = error.message || 'Resume upload failed.';
+                status.className = 'd-block small mt-1 text-danger';
+                picker.value = '';
+            } finally {
+                attach.disabled = false;
+            }
+        });
+        form.addEventListener('submit', event => {
+            if (attach.disabled) {
+                event.preventDefault();
+                status.textContent = 'Wait for the resume upload to finish before saving.';
+                status.className = 'd-block small mt-1 text-danger';
+            }
+        });
+    })();
+</script>
 
 @section Scripts {
     <script>

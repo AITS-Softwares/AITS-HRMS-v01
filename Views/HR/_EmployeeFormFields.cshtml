@@ -23,7 +23,7 @@
         return prop?.GetValue(row)?.ToString() ?? string.Empty;
     }
 
-    private static List<SelectListItem> DropOptions(object source, string valueField, string textField, string firstOption)
+    private static List<SelectListItem> DropOptions(object source, string valueField, string textField, string firstOption, string currentValue = null)
     {
         var items = new List<SelectListItem>
         {
@@ -50,6 +50,12 @@
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(currentValue)
+            && !items.Any(x => string.Equals(x.Value, currentValue, StringComparison.OrdinalIgnoreCase)))
+        {
+            items.Add(new SelectListItem { Value = currentValue, Text = currentValue });
+        }
+
         return items;
     }
 }
@@ -69,14 +75,14 @@
         ? Model.InternalWorkHistoryRows
         : new List<EmployeeInternalWorkHistoryRow> { new EmployeeInternalWorkHistoryRow() };
 
-    var companyOptions = DropOptions(ViewBag.Companies, "name", "name", "Select Company");
-    var userOptions = DropOptions(ViewBag.Users, "name", "name", "Select User");
-    var designationOptions = DropOptions(ViewBag.Designations, "name", "name", "Select Designation");
-    var departmentOptions = DropOptions(ViewBag.Departments, "name", "name", "Select Department");
-    var reportsToOptions = DropOptions(ViewBag.ReportsToEmployees, "name", "name", "Select Reports To");
-    var branchOptions = DropOptions(ViewBag.Branches, "name", "name", "Select Branch");
-    var gradeOptions = DropOptions(ViewBag.EmployeeGrades, "name", "name", "Select Grade");
-    var employmentTypeOptions = DropOptions(ViewBag.EmploymentTypes, "name", "name", "Select Employment Type");
+    var companyOptions = DropOptions(ViewBag.Companies, "name", "name", "Select Company", Model?.Company);
+    var userOptions = DropOptions(ViewBag.Users, "name", "name", "Select User", Model?.UserId);
+    var designationOptions = DropOptions(ViewBag.Designations, "name", "name", "Select Designation", Model?.Designation);
+    var departmentOptions = DropOptions(ViewBag.Departments, "name", "name", "Select Department", Model?.Department);
+    var reportsToOptions = DropOptions(ViewBag.ReportsToEmployees, "name", "employee_name", "Select Reports To", Model?.ReportsTo);
+    var branchOptions = DropOptions(ViewBag.Branches, "name", "name", "Select Branch", Model?.Branch);
+    var gradeOptions = DropOptions(ViewBag.EmployeeGrades, "name", "name", "Select Grade", Model?.Grade);
+    var employmentTypeOptions = DropOptions(ViewBag.EmploymentTypes, "name", "name", "Select Employment Type", Model?.EmploymentType);
     var jobApplicantOptions = DropOptions(ViewBag.JobApplicants, "name", "applicant_name", "Select Job Applicant");
     var holidayListOptions = DropOptions(ViewBag.HolidayLists, "name", "name", "Select Holiday List");
     var defaultShiftOptions = DropOptions(ViewBag.ShiftTypes, "name", "name", "Select Default Shift");
@@ -313,6 +319,7 @@
         }
 
     .employee-small-btn {
+        display: inline-block;
         margin-top: 8px;
         border: 1px solid #a7d9d8;
         background: #dff3f2;
@@ -321,6 +328,7 @@
         padding: 5px 10px;
         font-size: 13px;
         cursor: pointer;
+        text-decoration: none;
     }
 
     .employee-remove-btn {
@@ -356,7 +364,64 @@
             overflow-x: auto;
         }
     }
+    .employee-link-picker--reports-to input {
+    min-height: 42px;
+    background: #f3f3f3;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+}
+
+.employee-link-picker--reports-to .employee-link-picker-menu {
+    top: 100%;
+    max-height: 240px;
+    padding: 6px;
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, .12);
+}
+
+.employee-link-picker--reports-to .employee-link-picker-option {
+    padding: 10px 12px;
+    border-radius: 9px;
+    color: #111;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.employee-link-picker--reports-to .employee-link-picker-option:hover,
+.employee-link-picker--reports-to .employee-link-picker-option:focus-visible {
+    background: #f3f3f3;
+}
+
+.reports-to-id,
+.reports-to-name {
+    display: block;
+}
+
+.reports-to-id {
+    font-weight: 700;
+}
+
+.reports-to-name {
+    font-weight: 400;
+}
 </style>
+
+@if (ViewBag.EmployeeMasterWarnings is List<string> masterWarnings && masterWarnings.Count > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        @foreach (var warning in masterWarnings) { <div>@warning</div> }
+    </div>
+}
+@{
+    var departmentCompanies = (ViewBag.Departments as JArray ?? new JArray())
+        .OfType<JObject>()
+        .Where(row => !string.IsNullOrWhiteSpace(row["name"]?.ToString()))
+        .GroupBy(row => row["name"].ToString())
+        .ToDictionary(group => group.Key, group => group.First()["company"]?.ToString() ?? "");
+}
+<script type="application/json" id="employee-department-companies">@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(departmentCompanies, new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml }))</script>
 
 <div class="employee-form-card">
     <div class="employee-tabs">
@@ -452,7 +517,7 @@
                     <label asp-for="UserId">User ID</label>
                     <select asp-for="UserId" asp-items="userOptions"></select>
                     <div class="employee-help">System User login ID. If set, it will become default for all HR forms.</div>
-                    <button type="button" class="employee-small-btn">Create User</button>
+                    <partial name="_EmployeeAppAccess" model="Model" />
                 </div>
             </div>
         </div>
@@ -1272,61 +1337,4 @@
         renumberRows('internalWorkBody');
     }
 </script>
-<script>
-    (function () {
-        document.querySelectorAll('select[data-link-picker]').forEach(function (select) {
-            const options = Array.from(select.options).map(function (option) {
-                return { value: option.value, text: option.text };
-            }).filter(function (option) { return option.value; });
-            const shell = document.createElement('div');
-            shell.className = 'employee-link-picker';
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.autocomplete = 'off';
-            input.placeholder = select.options[0] ? select.options[0].text : 'Search';
-            input.value = select.selectedOptions[0] && select.selectedOptions[0].value ? select.selectedOptions[0].text : '';
-            const menu = document.createElement('div');
-            menu.className = 'employee-link-picker-menu';
-            shell.append(input, menu);
-            select.hidden = true;
-            select.parentNode.insertBefore(shell, select);
-
-            function draw() {
-                const query = input.value.trim().toLowerCase();
-                const matches = options.filter(function (option) {
-                    return option.text.toLowerCase().includes(query);
-                }).slice(0, 5);
-                menu.innerHTML = '';
-                matches.forEach(function (option) {
-                    const item = document.createElement('button');
-                    item.type = 'button';
-                    item.className = 'employee-link-picker-option';
-                    item.textContent = option.text;
-                    item.onclick = function () {
-                        select.value = option.value;
-                        input.value = option.text;
-                        select.dispatchEvent(new Event('change', { bubbles: true }));
-                        menu.classList.remove('show');
-                    };
-                    menu.appendChild(item);
-                });
-                const createUrl = select.dataset.createUrl;
-                if (createUrl) {
-                    const create = document.createElement('a');
-                    create.className = 'employee-link-picker-create';
-                    create.href = createUrl;
-                    create.textContent = '+ ' + select.dataset.createLabel;
-                    menu.appendChild(create);
-                }
-                if (!matches.length && !createUrl) {
-                    menu.textContent = 'No matching options found.';
-                }
-            }
-            input.addEventListener('focus', function () { draw(); menu.classList.add('show'); });
-            input.addEventListener('input', function () { draw(); menu.classList.add('show'); });
-            document.addEventListener('click', function (event) {
-                if (!shell.contains(event.target)) menu.classList.remove('show');
-            });
-        });
-    }());
-</script>
+<script src="~/js/employee-master-links.js" asp-append-version="true"></script>

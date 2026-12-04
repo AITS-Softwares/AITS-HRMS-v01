@@ -1,0 +1,72 @@
+    .btn-mark-att { background:#fff; border:1px solid #b9d7d3; color:#0b706b; font-weight:700; border-radius:9px; padding:9px 16px; }
+    .btn-mark-att:hover { background:#e3f5f2; color:#075d59; }
+    .bulk-date-list { max-height:260px; overflow-y:auto; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px 24px; padding:12px; background:#f8fbfc; border:1px solid #d8e8eb; border-radius:9px; }
+    .bulk-date-list .form-check { margin:0; }
+    .bulk-date-list label { font-weight:600; color:#28475b; }
+    .bulk-employee-picker { position: relative; }
+    .bulk-employee-value { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .bulk-employee-search { border: 1px solid #b9dce1; border-radius: 7px; color: #17486c; }
+    .bulk-employee-search:focus { border-color: #008d88; box-shadow: 0 0 0 3px rgba(0,141,136,.14); }
+    .bulk-employee-menu { position: absolute; z-index: 1080; top: calc(100% + 5px); left: 0; right: 0; max-height: 265px; overflow-y: auto; padding: 5px; border: 1px solid #b9dce1; border-radius: 7px; background: #fff; box-shadow: 0 14px 28px rgba(19,55,91,.20); }
+    .bulk-employee-option { display: block; width: 100%; padding: 9px 11px; border: 0; border-radius: 5px; background: transparent; color: #17486c; text-align: left; }
+    .bulk-employee-option:hover { background: #e7f5f8; }
+    .bulk-employee-option strong, .bulk-employee-option small { display: block; }
+    .bulk-employee-option small { color: #587788; }
+    .bulk-employee-create { display: block; margin-top: 4px; padding: 10px 11px; border-top: 1px solid #dbe9ee; color: #008d88; font-weight: 750; text-decoration: none; }
+    #markAttendanceModal .modal-dialog { max-width: 880px; }
+    #markAttendanceModal .modal-content { min-height: 650px; overflow: visible; border: 0; border-radius: 12px; box-shadow: 0 22px 55px rgba(12,47,70,.28); }
+    #markAttendanceModal .modal-header { padding: 20px 24px; border: 0; background: linear-gradient(110deg,#17486c,#008d88); border-radius: 12px 12px 0 0; }
+    #markAttendanceModal .modal-title { color: #fff; font-size: 22px; font-weight: 780; }
+    #markAttendanceModal .btn-close { filter: brightness(0) invert(1); opacity: .9; }
+    #markAttendanceModal .modal-body { min-height: 510px; padding: 26px 28px; background: #f4fbfc; }
+    #markAttendanceModal .modal-body > .mb-3 { padding: 18px; border: 1px solid #cce5e9; border-radius: 9px; background: #fff; }
+    #markAttendanceModal .form-label { color: #17486c; }
+    #markAttendanceModal .modal-footer { padding: 16px 24px; border-top: 1px solid #d5e8eb; background: #fff; border-radius: 0 0 12px 12px; }
+    #markAttendanceModal .modal-footer .btn-outline-secondary { border-color: #9bb9c6; color: #385c6c; }
+    #markAttendanceModal .modal-footer .btn-add-att { padding: 10px 18px; }
+    #markAttendanceModal .bulk-employee-menu { border-color: #8ecac5; box-shadow: 0 16px 30px rgba(0,100,101,.20); }
+
+
+.att-page{--att-navy:#174861;--att-teal:#008980;--att-line:#cde1e8;max-width:1600px;margin:0 auto 24px;padding:24px;border:1px solid #d3e3ed;border-radius:9px;background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9);color:#21495e;font-size:14px;min-width:0}
+.att-page .att-header{padding:24px;background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b);border-radius:9px;gap:20px;flex-wrap:wrap;box-shadow:0 8px 24px #173e5412}
+.att-eyebrow{color:#9bd5df;text-transform:uppercase;font-size:11px;letter-spacing:.07em;font-weight:750;margin-bottom:5px}
+.att-page .att-title{font-size:28px;font-weight:750;line-height:1.25;color:white;margin:0}
+.att-page .att-subtitle{font-size:13px;color:#d4edf1;margin-top:7px}
+.att-header-actions{flex-wrap:wrap;align-items:center}
+.att-page .btn-add-att{background:white;border:1px solid white;color:#087575;border-radius:7px;font-size:13px;font-weight:700;padding:10px 15px;white-space:nowrap}
+.att-page .btn-add-att:hover{background:#e5f6f2;color:#075d5b}
+.att-page .btn-mark-att{background:#ffffff15;border:1px solid #ffffff80;color:white;border-radius:7px;font-size:13px;padding:10px 15px}
+.att-page .btn-mark-att:hover{background:#ffffff2b}
+.att-header #bulkDeleteButton{color:white;background:#a73548;border-color:#bd5b6b;font-size:13px;border-radius:7px;padding:10px 15px}
+.att-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0}
+.att-stat{background:white;border:1px solid var(--att-line);border-top:3px solid #2a7eaa;border-radius:9px;padding:18px 20px}
+.att-stat:nth-child(2){border-top-color:#dfaa43}.att-stat:nth-child(3){border-top-color:#20a38d}.att-stat:nth-child(4){border-top-color:#cf7380}
+.att-stat-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.025em;color:#617f91}
+.att-stat-value{font-size:27px;line-height:1.25;font-weight:750;color:#174861;margin-top:9px}
+.att-toolbar{background:white;border:1px solid var(--att-line);border-radius:9px;padding:20px;margin-bottom:20px}
+.att-panel-title{font-size:15px;font-weight:750;color:#174861;margin:0 0 16px}
+.att-filter-label{display:block;font-size:12px;font-weight:650;color:#375d72;margin-bottom:7px}
+.att-page .filter-input,.att-page .filter-select{height:40px;padding:8px 11px;border:1px solid #bfd7e1;border-radius:6px;background-color:white;color:#21495e;font-size:13px}
+.att-page .filter-input:focus,.att-page .filter-select:focus{border-color:#008980;box-shadow:0 0 0 3px #00898018}
+.att-toolbar .btn-outline-secondary{height:40px;border:1px solid #bfd7e1;color:#087f7b;border-radius:6px;font-size:13px;font-weight:650;padding:8px 16px}
+.att-sort{width:40px;height:40px;border:1px solid #bfd7e1;border-radius:6px;background:#edf8f7;color:#087f7b;font-size:19px;font-weight:750}.att-sort.active{background:#008980;color:white;border-color:#008980}
+.att-card{background:white;border:1px solid var(--att-line);border-radius:9px;overflow:hidden}
+.att-list-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:18px 20px;border-bottom:1px solid #e1ebef;background:#f7fbfd}
+.att-list-heading .att-panel-title{margin:0}.att-list-heading>span{font-size:12px;color:#688391}
+.att-table-wrap{overflow-x:auto;width:100%}
+.att-page .att-table{width:100%;min-width:900px;border-collapse:collapse;margin:0;font-size:13px}
+.att-page .att-table thead th{padding:13px 18px;background:#eaf5fb;color:#375d72;border-color:#dceaf0;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.025em;white-space:nowrap}
+.att-page .att-table tbody td{padding:16px 18px;border-color:#e4edf1;color:#274b60;font-size:13px;vertical-align:middle;white-space:nowrap}
+.att-page .att-table tbody tr:hover td{background:#f1faf8}.att-row{cursor:pointer}
+.att-page .att-code{color:#087f7b;font-size:13px;font-weight:750;text-decoration:none}.att-page .att-code:hover{text-decoration:underline}
+.att-muted{font-size:11px;color:#7a919e;margin-top:4px}
+.att-page .att-badge{border-radius:20px;font-size:11px;padding:5px 10px;font-weight:700}
+.att-page .att-badge--draft{background:#fff0cd;color:#966a10}.att-page .att-badge--submitted{background:#daf3e9;color:#087655}.att-page .att-badge--cancelled{background:#fde5e6;color:#b4374c}
+.att-empty{text-align:center;padding:48px 20px!important;color:#6d8797!important}
+.att-page .form-check-input:checked{background-color:#008980;border-color:#008980}
+.att-pagination{background:white;border:1px solid var(--att-line);border-radius:8px;padding:14px 18px}
+.att-pagination .btn{font-size:12px;border-color:#c8dce5;color:#527487}.att-pagination .btn-primary{background:#008980;border-color:#008980;color:white}.att-pagination .btn-outline-primary:hover{background:#e2f3f0;color:#007d76}
+#markAttendanceModal .btn-add-att,#bulkConfirmModal .btn-add-att{background:#008980;border:1px solid #008980;border-radius:6px;color:white;padding:9px 15px;font-weight:700}
+.att-page a:focus-visible,.att-page button:focus-visible{outline:3px solid #39b3aa;outline-offset:3px}
+@media(max-width:1000px){.att-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.att-page{padding:14px}.att-page .att-header{padding:20px;flex-direction:column}.att-page .att-title{font-size:25px}.att-header-actions{width:100%}.att-header-actions .btn{flex:1}.att-stat-grid{gap:10px}.att-stat{padding:14px}.att-stat-label{font-size:10px}.att-toolbar{padding:16px}.att-pagination{align-items:flex-start!important;flex-direction:column}.bulk-date-list{grid-template-columns:1fr}}

@@ -71,6 +71,9 @@ namespace Erp_Aits.Models
     {
         public User User { get; set; } = new User();
         public List<string> RoleList { get; set; } = new List<string>();
+        public int? EmployeeId { get; set; }
+        public string? EmployeeErpNextId { get; set; }
+        public string? EmployeeErpUserId { get; set; }
     }
 
     // Search/Filter Model

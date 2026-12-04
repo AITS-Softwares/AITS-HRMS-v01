@@ -1,0 +1,17 @@
+.hrms-list-filter{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid #c7e5ed;border-radius:8px;background:#f1fbfd;color:#174969}
+.hrms-list-filter__search{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-width:180px;max-width:440px;height:40px;padding:0 11px;border:1px solid #bfdde6;border-radius:7px;background:#fff}
+.hrms-list-filter__search-icon{color:#087f80;font-size:21px;line-height:1}
+.hrms-list-filter__search input,.hrms-list-filter__field input,.hrms-list-filter__field select{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#174969;font:inherit}
+.hrms-list-filter__toggle,.hrms-list-filter__reset,.hrms-list-filter__add{min-height:38px;padding:8px 13px;border:1px solid #bddde4;border-radius:7px;background:#fff;color:#125b72;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.hrms-list-filter__toggle:hover,.hrms-list-filter__reset:hover{background:#e3f5f5;color:#08756f}
+.hrms-list-filter__panel{display:flex;align-items:end;gap:9px;flex:1 0 100%;flex-wrap:wrap;padding:12px;border-top:1px solid #d7ebf0}
+.hrms-list-filter__panel[hidden]{display:none}
+.hrms-list-filter__field{display:flex;flex-direction:column;gap:5px;min-width:180px;color:#527386;font-size:12px;font-weight:700}
+.hrms-list-filter__field input,.hrms-list-filter__field select{height:38px;padding:7px 10px;border:1px solid #bfdde6;border-radius:7px;background:#fff;color:#174969;font-size:13px;font-weight:400}
+.hrms-list-filter__add{border-color:#008e87;background:#008e87;color:#fff}
+.hrms-list-filter__add:hover{background:#08756f}
+.hrms-list-filter__chips{display:flex;flex:1 0 100%;gap:7px;flex-wrap:wrap}
+.hrms-list-filter__chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #c7e5ed;border-radius:999px;background:#e8f7f7;color:#174969;font-size:12px}
+.hrms-list-filter__chip button{border:0;background:transparent;color:#08756f;font-size:17px;line-height:1;cursor:pointer}
+.hrms-list-filter__count{margin-left:auto;color:#607f8e;font-size:12px}
+@media(max-width:640px){.hrms-list-filter__search{max-width:none}.hrms-list-filter__field{flex:1 1 100%}.hrms-list-filter__toggle,.hrms-list-filter__reset{flex:1}}

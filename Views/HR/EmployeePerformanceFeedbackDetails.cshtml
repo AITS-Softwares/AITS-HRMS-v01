@@ -1,4 +1,4 @@
-﻿@model Erp_Aits.Models.EmployeePerformanceFeedback
+@model Erp_Aits.Models.EmployeePerformanceFeedback
 
 @{
     ViewBag.Title =
@@ -71,7 +71,7 @@
         @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData)
         {
             ["AttachmentMasterType"] = "Employee Performance Feedback",
-            ["AttachmentRecordId"] = Model.Id
+            ["AttachmentRecordId"] = Model.ErpNextId
         })
         <a href="@Url.Action("EmployeePerformanceFeedback", "HR")"
            class="btn btn-outline-secondary btn-sm">
@@ -84,7 +84,7 @@
         {
             <form asp-action="SubmitEmployeePerformanceFeedback"
                   asp-controller="HR"
-                  asp-route-id="@Model.Id"
+                  asp-route-id="@Model.ErpNextId"
                   method="post"
                   class="d-inline">
                 @Html.AntiForgeryToken()
@@ -96,10 +96,10 @@
 
             <form asp-action="DeleteEmployeePerformanceFeedback"
                   asp-controller="HR"
-                  asp-route-id="@Model.Id"
+                  asp-route-id="@Model.ErpNextId"
                   method="post"
                   class="d-inline"
-                  onsubmit="return confirm('Delete this Employee Performance Feedback from ERPNext and HRMS?');">
+                  onsubmit="return confirm('Delete this Employee Performance Feedback from ERPNext?');">
                 @Html.AntiForgeryToken()
                 <button type="submit"
                         class="btn btn-outline-danger btn-sm">
@@ -111,10 +111,10 @@
         {
             <form asp-action="CancelEmployeePerformanceFeedback"
                   asp-controller="HR"
-                  asp-route-id="@Model.Id"
+                  asp-route-id="@Model.ErpNextId"
                   method="post"
                   class="d-inline"
-                  onsubmit="return confirm('Cancel this Employee Performance Feedback in ERPNext and HRMS?');">
+                  onsubmit="return confirm('Cancel this Employee Performance Feedback in ERPNext?');">
                 @Html.AntiForgeryToken()
                 <button type="submit"
                         class="btn btn-outline-danger btn-sm">

@@ -15,6 +15,7 @@
         <h4 class="mb-0">@(ViewBag.IsEdit == true ? "Job Applicant Details" : "New Job Applicant")</h4>
         <div class="d-flex gap-2">
             @if (ViewBag.IsEdit == true) { @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Job Applicant", ["AttachmentRecordId"] = Model.Id }) }
+            @if (ViewBag.IsEdit == true) { @await Html.PartialAsync("_HrmsCommunicationActions", new Erp_Aits.Models.HrmsEmailRequest { DocType = "Job Applicant", DocumentName = Model.ErpNextId ?? Model.Id.ToString(), Recipient = Model.EmailAddress ?? "", PhoneNumber = Model.PhoneNumber ?? "", Subject = $"Application update – {Model.ApplicantName}", ReturnUrl = Context.Request.Path }) }
             @if (ViewBag.IsEdit == true)
             {
                 <a class="btn btn-outline-primary btn-sm" href="@Url.Action("CreateInterview", "HR", new { selectedJobApplicant = Model.ErpNextId })">Create Interview</a>
@@ -142,6 +143,7 @@
         </div>
     </div>
 </form>
+@if (ViewBag.IsEdit == true) { @await Html.PartialAsync("_HrmsCommunicationModal", new Erp_Aits.Models.HrmsEmailRequest { DocType = "Job Applicant", DocumentName = Model.ErpNextId ?? Model.Id.ToString(), Recipient = Model.EmailAddress ?? "", PhoneNumber = Model.PhoneNumber ?? "", Subject = $"Application update – {Model.ApplicantName}", ReturnUrl = Context.Request.Path }) }
 
 <script>
     // Star rating: click sets rating, fills stars up to clicked one

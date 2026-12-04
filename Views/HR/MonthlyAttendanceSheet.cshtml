@@ -1,227 +1,73 @@
-﻿@model Erp_Aits.Models.MonthlyAttendanceSheetViewModel
+@model Erp_Aits.Models.AttendanceReportViewModel
 @{
     ViewBag.Title = "Monthly Attendance Sheet";
-    var monthNames = new[] { "", "January", "February", "March", "April", "May", "June",
-                              "July", "August", "September", "October", "November", "December" };
-    var dayAbbr = new[] { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+    var names = System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.MonthNames;
+    string StatusClass(string value) => value switch { "P" or "WFH" => "attendance-report__present", "A" => "attendance-report__absent", "L" => "attendance-report__leave", "HD/P" or "HD/A" => "attendance-report__half", _ => "" };
 }
-
-<h4 class="mb-3">Monthly Attendance Sheet</h4>
-
-<!-- Filters -->
-<form method="get" asp-action="MonthlyAttendanceSheet" class="card p-3 mb-3">
-    <div class="row g-2 align-items-center">
-        <div class="col-md-2">
-            <select name="month" class="form-select form-select-sm">
-                @for (int mo = 1; mo <= 12; mo++)
-                {
-                    <option value="@mo" selected="@(mo == Model.Month)">@monthNames[mo]</option>
-                }
-            </select>
+<link rel="stylesheet" href="~/css/attendance-report.css" asp-append-version="true" />
+<main class="attendance-report">
+    <header class="attendance-report__header"><div><small>HRMS / Attendance reports</small><h1>Monthly Attendance Sheet</h1><p>Attendance data from ERPNext for the selected company and period.</p></div><a asp-controller="HR" asp-action="ShiftAndAttendance">Back to Attendance</a></header>
+    <form method="get" asp-controller="HR" asp-action="MonthlyAttendanceSheet" class="attendance-report__filters">
+        <label>Month<select name="month">@for (var m = 1; m <= 12; m++) { <option value="@m" selected="@(m == Model.Month)">@names[m - 1]</option> }</select></label>
+        <label>Year<input name="year" type="number" min="1900" max="9999" value="@Model.Year" required /></label>
+        <label>Company *<select name="company" required><option value="">Select company</option>@foreach (var company in Model.Companies) { <option value="@company" selected="@(company == Model.Company)">@company</option> }</select></label>
+        <label>Employee ID<input name="employee" value="@Model.Employee" placeholder="All employees" /></label>
+        <label>Department<input name="department" list="attendanceDepartments" value="@Model.Department" placeholder="All departments" /></label>
+        <label>Branch<input name="branch" list="attendanceBranches" value="@Model.Branch" placeholder="All branches" /></label>
+        <label>Group by<select name="groupBy">@foreach (var group in new[] { "", "Branch", "Grade", "Department", "Designation" }) { <option value="@group" selected="@(group == Model.GroupBy)">@(group.Length == 0 ? "No grouping" : group)</option> }</select></label>
+        <div class="attendance-report__checks">
+            <label>@Html.CheckBox("includeCompanyDescendants", Model.IncludeCompanyDescendants) Include company descendants</label>
+            <label>@Html.CheckBox("summarizedView", Model.SummarizedView) Summarized view</label>
+            <button type="submit">Refresh report</button>
         </div>
-        <div class="col-md-2">
-            <select name="year" class="form-select form-select-sm">
-                @for (int yr = DateTime.Now.Year - 3; yr <= DateTime.Now.Year + 1; yr++)
-                {
-                    <option value="@yr" selected="@(yr == Model.Year)">@yr</option>
-                }
-            </select>
-        </div>
-        <div class="col-md-2">
-            <input type="text" name="employee" class="form-control form-control-sm" placeholder="Employee" value="@ViewBag.Employee" />
-        </div>
-        <div class="col-md-2">
-            <input type="text" name="company" class="form-control form-control-sm" placeholder="Company" value="@ViewBag.Company" />
-        </div>
-        <div class="col-md-2">
-            <input type="text" name="department" class="form-control form-control-sm" placeholder="Department" value="@ViewBag.Department" />
-        </div>
-        <div class="col-md-2">
-            <input type="text" name="branch" class="form-control form-control-sm" placeholder="Branch" value="@ViewBag.Branch" />
-        </div>
-    </div>
-    <div class="row g-2 align-items-center mt-2">
-        <div class="col-md-2">
-            <select class="form-select form-select-sm">
-                <option>Group By</option>
-                <option>Employee</option>
-                <option>Department</option>
-            </select>
-        </div>
-        <div class="col-md-3">
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" checked disabled id="includeDescendants" />
-                <label class="form-check-label small" for="includeDescendants">Include Company Descendants</label>
-            </div>
-        </div>
-        <div class="col-md-3">
-            <div class="form-check">
-                <input class="form-check-input" type="checkbox" id="summarizedView" />
-                <label class="form-check-label small" for="summarizedView">Summarized View</label>
-            </div>
-        </div>
-        <div class="col-md-2">
-            <button type="submit" class="btn btn-sm btn-dark">Apply</button>
-        </div>
-    </div>
-</form>
-
-<!-- Legend -->
-<div class="d-flex flex-wrap gap-3 small mb-3">
-    <span><span style="color:#e03131;">|</span> Present - P</span>
-    <span><span style="color:#e03131;">|</span> Absent - A</span>
-    <span><span style="color:#e03131;">|</span> Half Day/Other Half Absent - HD/A</span>
-    <span><span style="color:#e03131;">|</span> Half Day/Other Half Present - HD/P</span>
-    <span><span style="color:#1971c2;">|</span> Work From Home - WFH</span>
-    <span><span style="color:#1971c2;">|</span> On Leave - L</span>
-    <span><span style="color:#1971c2;">|</span> Holiday - H</span>
-    <span><span style="color:#1971c2;">|</span> Weekly Off - WO</span>
-</div>
-
-<!-- Chart -->
-<div class="card p-3 mb-3">
-    <canvas id="attendanceChart" height="90"></canvas>
-    <div class="d-flex gap-4 mt-2 small">
-        <span><span style="display:inline-block;width:10px;height:10px;background:#e8590c;border-radius:50%;"></span> Absent</span>
-        <span><span style="display:inline-block;width:10px;height:10px;background:#2f9e44;border-radius:50%;"></span> Present</span>
-        <span><span style="display:inline-block;width:10px;height:10px;background:#1971c2;border-radius:50%;"></span> Leave</span>
-    </div>
-</div>
-
-<!-- Grid -->
-<div class="card p-0" style="overflow-x:auto;">
-    <table class="table table-bordered table-sm mb-0" id="attendanceTable">
-        <thead>
-            <tr>
-                <th class="sortable-col" data-col="employee">Employee</th>
-                <th class="sortable-col" data-col="employeeName">Employee N...</th>
-                <th class="sortable-col" data-col="shift">Shift</th>
-                @for (int d = 1; d <= Model.DaysInMonth; d++)
-                {
-                    var date = new DateTime(Model.Year, Model.Month, d);
-                    <th class="sortable-col" data-col="day@(d)">@d @dayAbbr[(int)date.DayOfWeek]</th>
-                }
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var row in Model.Rows)
-            {
-                <tr>
-                    <td>@row.Employee</td>
-                    <td>@row.EmployeeName</td>
-                    <td>@row.Shift</td>
-                    @for (int d = 1; d <= Model.DaysInMonth; d++)
-                    {
-                        var status = row.DayStatus.ContainsKey(d) ? row.DayStatus[d] : "";
-                        <td class="text-center @(status == "P" || status == "WFH" ? "text-success" : status == "A" ? "text-danger" : "")">@status</td>
-                    }
-                </tr>
-            }
-        </tbody>
-    </table>
-    @if (!Model.Rows.Any())
+        <datalist id="attendanceDepartments">@foreach (var value in Model.Departments) { <option value="@value"></option> }</datalist>
+        <datalist id="attendanceBranches">@foreach (var value in Model.Branches) { <option value="@value"></option> }</datalist>
+    </form>
+    @if (Model.FilterWarning != null) { <div class="alert alert-warning" role="status">@Model.FilterWarning</div> }
+    @if (Model.Error != null)
     {
-        <p class="text-muted p-3 mb-0">No attendance records found for this period.</p>
+        <div class="alert alert-danger" role="alert">@Model.Error</div>
     }
-</div>
-
-<p class="text-muted small mt-2">For comparison, use &gt;5, &lt;10 or =324. For ranges, use 5:10 (for values between 5 &amp; 10).</p>
-
-<!-- Column context menu -->
-<div id="colMenu" class="dropdown-menu show" style="display:none; position:absolute; z-index:2000;">
-    <a class="dropdown-item" href="#" data-action="asc">Sort Ascending</a>
-    <a class="dropdown-item" href="#" data-action="desc">Sort Descending</a>
-    <a class="dropdown-item" href="#" data-action="reset">Reset Sorting</a>
-    <a class="dropdown-item" href="#" data-action="remove">Remove Column</a>
-</div>
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
-@section Scripts {
-    <script>
-        // ---- Chart ----
-        const days = [@Html.Raw(string.Join(",", Enumerable.Range(1, Model.DaysInMonth)))];
-        const presentData = [@Html.Raw(string.Join(",", Model.DailySummaries.OrderBy(k => k.Key).Select(k => k.Value.Present)))];
-        const absentData = [@Html.Raw(string.Join(",", Model.DailySummaries.OrderBy(k => k.Key).Select(k => k.Value.Absent)))];
-        const leaveData = [@Html.Raw(string.Join(",", Model.DailySummaries.OrderBy(k => k.Key).Select(k => k.Value.Leave)))];
-
-        new Chart(document.getElementById('attendanceChart'), {
-            type: 'line',
-            data: {
-                labels: days,
-                datasets: [
-                    { label: 'Present', data: presentData, borderColor: '#2f9e44', tension: 0.3, pointRadius: 0 },
-                    { label: 'Absent', data: absentData, borderColor: '#e8590c', tension: 0.3, pointRadius: 0 },
-                    { label: 'Leave', data: leaveData, borderColor: '#1971c2', tension: 0.3, pointRadius: 0 }
-                ]
-            },
-            options: {
-                plugins: { legend: { display: false } },
-                scales: { y: { beginAtZero: true } }
-            }
-        });
-
-        // ---- Column header context menu: sort asc/desc/reset/remove ----
-        const table = document.getElementById('attendanceTable');
-        const menu = document.getElementById('colMenu');
-        let activeColIndex = null;
-        let originalRows = null;
-
-        table.querySelectorAll('th.sortable-col').forEach((th, index) => {
-            th.style.cursor = 'pointer';
-            th.addEventListener('click', (e) => {
-                activeColIndex = index;
-                menu.style.display = 'block';
-                menu.style.left = e.pageX + 'px';
-                menu.style.top = e.pageY + 'px';
-            });
-        });
-
-        document.addEventListener('click', (e) => {
-            if (!menu.contains(e.target) && e.target.tagName !== 'TH') {
-                menu.style.display = 'none';
-            }
-        });
-
-        menu.querySelectorAll('.dropdown-item').forEach(item => {
-            item.addEventListener('click', (e) => {
-                e.preventDefault();
-                const action = item.getAttribute('data-action');
-                const tbody = table.querySelector('tbody');
-
-                if (action === 'remove') {
-                    table.querySelectorAll('tr').forEach(tr => {
-                        if (tr.children[activeColIndex]) tr.children[activeColIndex].style.display = 'none';
-                    });
-                } else if (action === 'reset') {
-                    if (originalRows) {
-                        tbody.innerHTML = '';
-                        originalRows.forEach(r => tbody.appendChild(r.cloneNode(true)));
-                    }
-                    table.querySelectorAll('tr').forEach(tr => {
-                        Array.from(tr.children).forEach(td => td.style.display = '');
-                    });
-                } else {
-                    if (!originalRows) {
-                        originalRows = Array.from(tbody.querySelectorAll('tr')).map(tr => tr.cloneNode(true));
-                    }
-                    const rows = Array.from(tbody.querySelectorAll('tr'));
-                    rows.sort((a, b) => {
-                        const aText = a.children[activeColIndex].innerText.trim();
-                        const bText = b.children[activeColIndex].innerText.trim();
-                        const aNum = parseFloat(aText), bNum = parseFloat(bText);
-                        let cmp;
-                        if (!isNaN(aNum) && !isNaN(bNum)) {
-                            cmp = aNum - bNum;
-                        } else {
-                            cmp = aText.localeCompare(bText);
-                        }
-                        return action === 'asc' ? cmp : -cmp;
-                    });
-                    rows.forEach(r => tbody.appendChild(r));
+    else if (!Model.Loaded)
+    {
+        <div class="attendance-report__empty">Select a company to load its attendance report.</div>
+    }
+    else if (Model.Rows.Count == 0)
+    {
+        <div class="attendance-report__empty"><h2>No attendance records found</h2><p>No submitted attendance was returned for @names[Model.Month - 1] @Model.Year. Try another period, company, or employee.</p></div>
+    }
+    else
+    {
+        <div class="attendance-report__meta"><span>Source: ERPNext · @Model.Company</span><span>Read @Model.ReadAtUtc?.ToString("dd MMM yyyy HH:mm") UTC</span></div>
+        @if (!Model.SummarizedView)
+        {
+            <div class="attendance-report__legend"><span>P — Present</span><span>A — Absent</span><span>WFH — Work From Home</span><span>L — On Leave</span><span>HD/P, HD/A — Half Day</span><span>H — Holiday</span><span>WO — Weekly Off</span></div>
+        }
+        @if (Model.ChartJson != null)
+        {
+            <div class="attendance-report__chart"><canvas id="attendanceChart" aria-label="Daily attendance returned by ERPNext" role="img"></canvas></div>
+        }
+        <div class="attendance-report__table-wrap" tabindex="0" role="region" aria-label="Attendance report. Scroll horizontally to view all days.">
+            <table><thead><tr>@foreach (var column in Model.Columns) { <th scope="col">@column.Label</th> }</tr></thead><tbody>
+                @foreach (var row in Model.Rows)
+                {
+                    <tr>@foreach (var cell in row) { <td class="@StatusClass(cell)">@cell</td> }</tr>
                 }
-
-                menu.style.display = 'none';
-            });
-        });
-    </script>
+            </tbody></table>
+        </div>
+    }
+</main>
+@section Scripts {
+    @if (Model.Loaded && Model.Error == null && Model.ChartJson != null && Model.Rows.Count > 0)
+    {
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+        <script>
+            if (typeof Chart !== 'undefined') {
+                new Chart(document.getElementById('attendanceChart'), {
+                    type: 'bar', data: @Html.Raw(Model.ChartJson),
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+                });
+            }
+        </script>
+    }
 }

@@ -1,4 +1,4 @@
-﻿@* @model List<Erp_Aits.Models.EmployeePerformanceFeedback>
+@* @model List<Erp_Aits.Models.EmployeePerformanceFeedback>
 @{
     ViewBag.Title = "Employee Performance Feedback";
 }
@@ -41,8 +41,8 @@
     <tbody>
         @foreach (var f in Model)
         {
-            <tr style="cursor:pointer" onclick="window.location='@Url.Action("EmployeePerformanceFeedbackDetails", "HR", new { id = f.Id })'">
-                <td>@f.Id</td>
+            <tr style="cursor:pointer" onclick="window.location='@Url.Action("EmployeePerformanceFeedbackDetails", "HR", new { id = f.ErpNextId })'">
+                <td>@f.ErpNextId</td>
                 <td>@f.ForEmployee</td>
                 <td>@f.Reviewer</td>
                 <td>@f.AddedOn.ToString("dd-MM-yyyy HH:mm")</td>
@@ -63,6 +63,8 @@
     ViewBag.Title = "Employee Performance Feedback";
 }
 
+
+
 @if (TempData["Success"] != null)
 {
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -82,6 +84,7 @@
     <h4 class="mb-0">Employee Performance Feedback</h4>
     <div class="d-flex gap-2">
         <a href="@Url.Action("CreateEmployeePerformanceFeedback", "HR")" class="btn btn-dark btn-sm">+ Add Employee Performance Feedback</a>
+        @await Html.PartialAsync("_PerformanceDataSource")
     </div>
 </div>
 
@@ -114,8 +117,8 @@
     <tbody id="performanceFeedbackRows">
         @foreach (var f in Model)
         {
-            <tr data-feedback-id="@f.Id" data-feedback-employee="@f.ForEmployee" data-feedback-employee-name="@f.EmployeeName" data-feedback-reviewer="@f.Reviewer" style="cursor:pointer" onclick="window.location='@Url.Action("EmployeePerformanceFeedbackDetails", "HR", new { id = f.Id })'">
-                <td><strong>@f.Id</strong></td>
+            <tr data-feedback-id="@f.ErpNextId" data-feedback-employee="@f.ForEmployee" data-feedback-employee-name="@f.EmployeeName" data-feedback-reviewer="@f.Reviewer" style="cursor:pointer" onclick="window.location='@Url.Action("EmployeePerformanceFeedbackDetails", "HR", new { id = f.ErpNextId })'">
+                <td><strong>@f.ErpNextId</strong></td>
                 <td>
                     @if (!string.IsNullOrEmpty(f.ErpNextId))
                     {

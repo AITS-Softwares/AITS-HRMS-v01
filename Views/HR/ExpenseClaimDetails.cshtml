@@ -195,6 +195,7 @@
 </datalist>
 
 <div class="expense-claim-detail">
+@await Html.PartialAsync("_ApprovalWorkflow", new Erp_Aits.Models.WorkflowPanelTarget("Expense Claim", Model.ErpNextId))
 <form asp-controller="HR" asp-action="UpdateExpenseClaim" method="post" id="expenseClaimForm">
     <input type="hidden" name="id" value="@Model.Id" />
     <input asp-for="Id" type="hidden" />
@@ -210,6 +211,7 @@
         </div>
 
         <div class="d-flex gap-2">
+            @await Html.PartialAsync("_HrmsCommunicationActions", new Erp_Aits.Models.HrmsEmailRequest { DocType = "Expense Claim", DocumentName = Model.ErpNextId ?? Model.ExpenseClaimCode, Recipient = Model.ExpenseApprover ?? "", Subject = $"Expense claim {Model.ExpenseClaimCode}", ReturnUrl = Context.Request.Path })
             @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Expense Claim", ["AttachmentRecordId"] = Model.Id })
             <a href="@Url.Action("ExpenseClaimList", "HR")" class="btn ec-btn-secondary btn-sm"><i class="fa-solid fa-arrow-left"></i> Back</a>
             @if (!isCancelled)
@@ -492,6 +494,7 @@
         </div>
     </fieldset>
 </form>
+@await Html.PartialAsync("_HrmsCommunicationModal", new Erp_Aits.Models.HrmsEmailRequest { DocType = "Expense Claim", DocumentName = Model.ErpNextId ?? Model.ExpenseClaimCode, Recipient = Model.ExpenseApprover ?? "", Subject = $"Expense claim {Model.ExpenseClaimCode}", ReturnUrl = Context.Request.Path })
 
 <div class="card p-4 mb-3 expense-claim-totals">
     <h6 class="mb-3">Totals</h6>

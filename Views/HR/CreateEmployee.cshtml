@@ -636,7 +636,10 @@
     @Html.AntiForgeryToken()
     <div class="employee-workflow-header d-flex justify-content-between align-items-center mb-3">
         <h4 class="mb-0">New Employee</h4>
-        <button type="submit" class="btn btn-dark btn-sm px-4 employee-primary-action">Save</button>
+        <div class="d-flex gap-2 align-items-center flex-wrap">
+            <a asp-controller="HR" asp-action="Employee" class="btn btn-outline-light btn-sm d-inline-flex align-items-center gap-2" title="Back to employees"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back</a>
+            <button type="submit" class="btn btn-dark btn-sm px-4 employee-primary-action">Save</button>
+        </div>
     </div>
 
     @if (TempData["ErpNextError"] != null)

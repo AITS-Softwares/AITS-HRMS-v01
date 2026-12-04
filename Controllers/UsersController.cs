@@ -4,6 +4,8 @@ using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Erp_Aits.Models;
+using Erp_Aits.Services;
+using Newtonsoft.Json.Linq;
 
 namespace Erp_Aits.Controllers
 {
@@ -11,11 +13,13 @@ namespace Erp_Aits.Controllers
     {
         private readonly IConfiguration _configuration;
         private readonly ILogger<UsersController> _logger;
+        private readonly ErpNextService _erpNextService;
 
-        public UsersController(IConfiguration configuration, ILogger<UsersController> logger)
+        public UsersController(IConfiguration configuration, ILogger<UsersController> logger, ErpNextService erpNextService)
         {
             _configuration = configuration;
             _logger = logger;
+            _erpNextService = erpNextService;
         }
 
         private string GetConnectionString()
@@ -112,7 +116,7 @@ namespace Erp_Aits.Controllers
         // ============================================================
         // CREATE - GET
         // ============================================================
-        public IActionResult Create()
+        public async Task<IActionResult> Create(int? employeeId = null)
         {
             try
             {
@@ -131,13 +135,49 @@ namespace Erp_Aits.Controllers
                     RoleList = GetRoles()
                 };
 
+                if (employeeId.HasValue)
+                {
+                    if (!CanManageEmployeeUsers()) return StatusCode(403);
+                    var employee = new EmployeeService(GetConnectionString()).GetById(employeeId.Value);
+                    if (employee == null) return NotFound();
+                    var companyId = GetCompanyId() ?? throw new InvalidOperationException("Sign in as the company administrator to create employee app access.");
+                    var accessStore = new EmployeeAppAccessStore(_configuration);
+                    accessStore.CheckCompany(employee, companyId);
+                    var linked = accessStore.Get(employee.Id, companyId);
+                    if (linked != null)
+                    {
+                        TempData["Error"] = "This employee already has app access. Manage the account under Users.";
+                        return RedirectToAction(nameof(Edit), new { id = linked.UserId });
+                    }
+                    if (string.IsNullOrWhiteSpace(employee.ErpNextId) || string.IsNullOrWhiteSpace(employee.UserId))
+                        throw new InvalidOperationException("Save the employee with an ERPNext User ID before creating app access.");
+
+                    var employeeJson = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee/" + Uri.EscapeDataString(employee.ErpNextId)))["data"] as JObject;
+                    if (!string.Equals(employeeJson?.Value<string>("user_id"), employee.UserId, StringComparison.OrdinalIgnoreCase)
+                        || !string.Equals(employeeJson?.Value<string>("company"), employee.Company, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("The employee’s ERPNext User ID or company has changed. Refresh and save the employee first.");
+                    var erpUser = JObject.Parse(await _erpNextService.GetAsync("/api/resource/User/" + Uri.EscapeDataString(employee.UserId)))["data"] as JObject;
+                    var email = erpUser?.Value<string>("email") ?? employee.UserId;
+                    if (erpUser?.Value<int?>("enabled") != 1 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+                        throw new InvalidOperationException("The selected ERPNext account is disabled or has no valid email address.");
+
+                    viewModel.EmployeeId = employee.Id;
+                    viewModel.EmployeeErpNextId = employee.ErpNextId;
+                    viewModel.EmployeeErpUserId = employee.UserId;
+                    viewModel.User.Name = employee.FullName;
+                    viewModel.User.Email = email;
+                    ViewBag.EmployeeCode = employee.EmployeeCode;
+                }
+
                 return View(viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in Create GET action");
-                TempData["Error"] = "Error loading create form.";
-                return RedirectToAction(nameof(Index));
+                TempData[employeeId.HasValue ? "ErpNextError" : "Error"] = employeeId.HasValue ? ex.Message : "Error loading create form.";
+                return employeeId.HasValue
+                    ? RedirectToAction("EditEmployee", "HR", new { id = employeeId.Value })
+                    : RedirectToAction(nameof(Index));
             }
         }
 
@@ -146,8 +186,11 @@ namespace Erp_Aits.Controllers
         // ============================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Create(UserViewModel viewModel)
+        public async Task<IActionResult> Create(UserViewModel viewModel)
         {
+            if (viewModel.EmployeeId.HasValue)
+                return await CreateEmployeeAppUser(viewModel);
+
             try
             {
                 if (ModelState.IsValid)
@@ -209,6 +252,59 @@ namespace Erp_Aits.Controllers
 
             viewModel.RoleList = GetRoles();
             return View(viewModel);
+        }
+
+        private bool CanManageEmployeeUsers() => GetCompanyId().HasValue
+            && (HttpContext.Session.GetString("LoginType") == "Company" || HttpContext.Session.GetString("UserRole") == "Admin");
+
+        private async Task<IActionResult> CreateEmployeeAppUser(UserViewModel viewModel)
+        {
+            if (!CanManageEmployeeUsers()) return StatusCode(403);
+            var employee = new EmployeeService(GetConnectionString()).GetById(viewModel.EmployeeId!.Value);
+            if (employee == null) return NotFound();
+            var employeeId = viewModel.EmployeeId.Value;
+            try
+            {
+                var companyId = GetCompanyId() ?? throw new InvalidOperationException("Sign in as the company administrator to create employee app access.");
+                var store = new EmployeeAppAccessStore(_configuration);
+                store.CheckCompany(employee, companyId);
+                if (!ModelState.IsValid) throw new InvalidOperationException("Complete the required user details and enter matching passwords of at least 6 characters.");
+                if (string.IsNullOrEmpty(viewModel.User.Password) || viewModel.User.Password.Length < 6 || viewModel.User.Password.Length > 100)
+                    throw new InvalidOperationException("Use a password between 6 and 100 characters.");
+                if (string.IsNullOrWhiteSpace(employee.ErpNextId) || string.IsNullOrWhiteSpace(employee.UserId)
+                    || !string.Equals(viewModel.EmployeeErpNextId, employee.ErpNextId, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(viewModel.EmployeeErpUserId, employee.UserId, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The employee’s ERPNext link changed. Return to the employee page and reopen Create User.");
+
+                var employeeJson = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee/" + Uri.EscapeDataString(employee.ErpNextId)))["data"] as JObject;
+                if (!string.Equals(employeeJson?.Value<string>("user_id"), employee.UserId, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(employeeJson?.Value<string>("company"), employee.Company, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The employee’s ERPNext User ID or company has changed. Refresh and save the employee first.");
+                var erpUser = JObject.Parse(await _erpNextService.GetAsync("/api/resource/User/" + Uri.EscapeDataString(employee.UserId)))["data"] as JObject;
+                var email = erpUser?.Value<string>("email") ?? employee.UserId;
+                if (erpUser?.Value<int?>("enabled") != 1 || !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(email))
+                    throw new InvalidOperationException("The selected ERPNext account is disabled or has no valid email address.");
+                if (!string.Equals(viewModel.User.Email, email, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("The login email must match the linked ERPNext account.");
+
+                store.Create(employee, companyId, employee.UserId, email, viewModel.User.Password, viewModel.User.Role,
+                    HttpContext.Session.GetString("UserEmail") ?? HttpContext.Session.GetString("Email") ?? "Company admin",
+                    viewModel.User.IsActive, viewModel.User.OnLeave);
+                TempData["Success"] = $"App user created for {employee.FullName} and linked to {employee.EmployeeCode}.";
+                return RedirectToAction("EditEmployee", "HR", new { id = employee.Id });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not create employee app user for employee {EmployeeId}.", employeeId);
+                ModelState.AddModelError(string.Empty, ex.Message);
+                viewModel.EmployeeErpNextId = employee.ErpNextId;
+                viewModel.EmployeeErpUserId = employee.UserId;
+                viewModel.User.Name = employee.FullName;
+                viewModel.RoleList = GetRoles();
+                ViewBag.EmployeeCode = employee.EmployeeCode;
+                ViewData["Title"] = "Create Employee User";
+                return View("Create", viewModel);
+            }
         }
 
         // ============================================================

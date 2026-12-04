@@ -1,0 +1,45 @@
+.erp-connections { padding: 24px; color: #21495e; background: linear-gradient(135deg,#edf7fb,#f6fbfc 65%,#ecf3f9); border: 1px solid #cde1e8; border-radius: 10px; margin: 14px 0; }
+.erp-connections[hidden],.erp-connections [hidden],.connections-details-view[hidden] { display: none !important; }
+.connections-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 18px; }
+.connections-heading h2 { margin: 0; color: #174861; font-size: 24px; font-weight: 750; }
+.connections-heading h3 { margin: 0; font-size: 15px; color: #174861; }
+.connections-heading p { color: #75909e; font-size: 12px; margin: 7px 0 0; }
+.connections-hero { padding: 24px 26px; border-radius: 9px; background: linear-gradient(110deg,#174861,#008980); color: white; box-shadow: 0 8px 24px #173e5412; margin-bottom: 22px; }
+.connections-hero h2 { color: white; }
+.connections-hero p { color: #e0f0f4; }
+.connections-eyebrow { display: block; margin-bottom: 6px; color: #b6efed; letter-spacing: .08em; font-size: 10px; font-weight: 750; }
+.connections-refresh,.connections-record-close { border: 0; padding: 8px; background: transparent; color: #008980; cursor: pointer; }
+.connections-hero .connections-refresh { color: white; border: 1px solid #ffffff50; border-radius: 6px; width: 35px; height: 35px; }
+.connections-hero .connections-refresh:hover { background: #ffffff18; }
+.connections-groups { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: stretch; gap: 16px; }
+.connections-group { min-width: 0; padding: 18px 19px 7px; border: 1px solid #c2dfec; border-radius: 8px; background: white; overflow: hidden; }
+.connections-group h3 { display: flex; align-items: center; gap: 9px; margin: 0; padding: 0 0 13px; border-bottom: 1px solid #d7e8ef; background: white; color: #103b5c; font-size: 16px; font-weight: 650; }
+.connections-group h3 i { color: #008980; font-size: 16px; }
+.connections-link-row { display: flex; align-items: center; gap: 9px; padding: 0; margin: 0; border-bottom: 1px solid #edf2f5; }
+.connections-link-row:last-child { border-bottom: 0; }
+.connections-link { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; padding: 12px 0; border: 0; border-radius: 0; background: white; color: #315b71; text-align: left; font: inherit; font-size: 14px; cursor: pointer; }
+.connections-link>span:first-child { flex: 1; overflow-wrap: anywhere; }
+.connections-link:hover { color: #008980; background: transparent; }
+.connections-link { text-decoration: none; }
+.connections-count { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 7px; background: #eaf5f6; color: #087f7b; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+.connections-open-count { font-size: 10px; color: #008980; white-space: nowrap; }
+.connections-row-arrow { color: #315b71; font-size: 11px; }
+.connections-message,.connections-record-message,.connections-activity-caption { font-size: 12px; line-height: 1.6; color: #6a8695; }
+.connections-message:empty { display: none; }
+.connections-activity { margin-bottom: 20px; padding: 20px; border: 1px solid #cde1e8; border-radius: 9px; background: white; }
+.connections-activity h3 { font-size: 15px; color: #174861; margin-bottom: 16px; }
+.connections-heatmap-wrap { overflow-x: auto; padding: 4px 0 10px; }
+.connections-heatmap { display: grid; grid-template-rows: repeat(7,10px); grid-auto-columns: 10px; grid-auto-flow: column; gap: 3px; width: max-content; }
+.connections-heatmap span { border-radius: 2px; background: #edf3f5; }
+.connections-heatmap span[data-level="1"] { background: #bce7df; }
+.connections-heatmap span[data-level="2"] { background: #7dcdbf; }
+.connections-heatmap span[data-level="3"] { background: #38ae9d; }
+.connections-heatmap span[data-level="4"] { background: #008980; }
+.connections-switch { display: flex; align-items: center; gap: 22px; margin-bottom: 18px; padding: 0 18px; border: 1px solid #cde1e8; border-radius: 8px; background: #eaf6f9; }
+.connections-switch button { padding: 13px 0; border: 0; border-bottom: 3px solid transparent; color: #315d72; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+.connections-switch button.active { color: #008980; border-bottom-color: #008980; font-weight: 650; }
+.connections-switch small { margin-left: auto; color: #6a8695; font-size: 11px; }
+.employee-pane .erp-connections { margin: 0; border: 0; border-radius: 0; }
+.erp-connections button:focus-visible,.erp-connections a:focus-visible,.connections-switch button:focus-visible { outline: 2px solid #4abdb5; outline-offset: 2px; }
+@media(max-width:900px) { .connections-groups { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .erp-connections { padding: 18px; } .connections-groups { grid-template-columns: 1fr; gap: 18px; } .connections-switch small { display: none; } }

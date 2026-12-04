@@ -127,14 +127,14 @@
 
     <!-- Lifecycle journey path -->
     <div class="rec-journey">
+        <a asp-route="Dashboard" class="rec-stop rec-stop-indigo">
+            <span class="rec-stop-dot"><i class="fas fa-chart-line"></i></span>
+            <span class="rec-stop-label">Dashboard</span>
+            <span class="rec-stop-note">Full view</span>
+        </a>
         <a href="@Url.Action("EmployeeOnboarding", "HR")" class="rec-stop rec-stop-teal">
             <span class="rec-stop-dot"><i class="fas fa-user-plus"></i></span>
             <span class="rec-stop-label">Employee Onboarding</span>
-            <span class="rec-stop-note">0 Pending</span>
-        </a>
-        <a href="@Url.Action("EmployeeSeparation", "HR")" class="rec-stop rec-stop-coral">
-            <span class="rec-stop-dot"><i class="fas fa-person-walking-arrow-right"></i></span>
-            <span class="rec-stop-label">Employee Separation</span>
             <span class="rec-stop-note">0 Pending</span>
         </a>
         <a href="@Url.Action("EmployeeGrievance", "HR")" class="rec-stop rec-stop-amber">
@@ -142,11 +142,11 @@
             <span class="rec-stop-label">Employee Grievance</span>
             <span class="rec-stop-note">0 Open</span>
         </a>
-        <div class="rec-stop rec-stop-indigo rec-stop-end">
-            <span class="rec-stop-dot"><i class="fas fa-chart-line"></i></span>
-            <span class="rec-stop-label">Dashboard</span>
-            <span class="rec-stop-note">Full view</span>
-        </div>
+        <a href="@Url.Action("EmployeeSeparation", "HR")" class="rec-stop rec-stop-coral">
+            <span class="rec-stop-dot"><i class="fas fa-person-walking-arrow-right"></i></span>
+            <span class="rec-stop-label">Employee Separation</span>
+            <span class="rec-stop-note">0 Pending</span>
+        </a>
     </div>
 
     <!-- This month / this week -->

@@ -16,6 +16,13 @@
 
     <!-- Shortcuts -->
     <div class="rec-shortcuts">
+        <a asp-route="Dashboard" class="rec-shortcut-card rec-c-amber">
+            <div class="rec-shortcut-top">
+                <span class="rec-shortcut-icon"><i class="fas fa-chart-line"></i></span>
+                <i class="fas fa-arrow-up-right-from-square rec-ext-icon"></i>
+            </div>
+            <span class="rec-shortcut-title">Dashboard</span>
+        </a>
         <a href="@Url.Action("JobOpening", "HR")" class="rec-shortcut-card rec-c-blue">
             <div class="rec-shortcut-top">
                 <span class="rec-shortcut-icon"><i class="fas fa-briefcase"></i></span>
@@ -39,13 +46,6 @@
             </div>
             <span class="rec-shortcut-title">Job Offer</span>
             <span class="rec-badge">@Model.JobOfferAcceptedCount Accepted</span>
-        </a>
-        <a href="@Url.Action("RecruitmentDashboard", "HR")" class="rec-shortcut-card rec-c-amber">
-            <div class="rec-shortcut-top">
-                <span class="rec-shortcut-icon"><i class="fas fa-chart-line"></i></span>
-                <i class="fas fa-arrow-up-right-from-square rec-ext-icon"></i>
-            </div>
-            <span class="rec-shortcut-title">Dashboard</span>
         </a>
     </div>
 

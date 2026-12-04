@@ -1,0 +1,36 @@
+using Erp_Aits.Models;
+using Erp_Aits.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Erp_Aits.Controllers;
+
+public sealed class WorkflowController(ErpNextApprovalWorkflows workflows, WorkflowAppAccess access,
+    PayrollEntryPermissions payrollPermissions, ILogger<WorkflowController> logger) : Controller
+{
+    [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Panel(string module, string id)
+    {
+        try
+        {
+            var actor = await access.GetAsync(HttpContext);
+            if (module == "Payroll Entry" && !(await payrollPermissions.GetAsync(HttpContext)).CanView) return StatusCode(403);
+            return Json(await workflows.PanelAsync(module, id, actor));
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (Exception ex) { logger.LogWarning(ex, "Could not load approval panel for {Module}/{Id}", module, id); return StatusCode(502, new { message = "Approval status could not load. Check the ERPNext connection and workflow permissions, then refresh." }); }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Apply(string module, string id, string action, string modified, string? note)
+    {
+        try
+        {
+            var actor = await access.GetAsync(HttpContext);
+            if (module == "Payroll Entry" && !(await payrollPermissions.GetAsync(HttpContext)).CanEdit) return StatusCode(403);
+            var warning = await workflows.ApplyAsync(module, id, action, modified, note, actor);
+            return Json(new { success = true, warning });
+        }
+        catch (InvalidOperationException ex) { return BadRequest(new { message = ex.Message }); }
+        catch (Exception ex) { logger.LogError(ex, "ERPNext workflow action failed for {Module}/{Id}", module, id); return StatusCode(502, new { message = "ERPNext could not confirm the action. Refresh the approval status before retrying; the connection may have been interrupted." }); }
+    }
+}
