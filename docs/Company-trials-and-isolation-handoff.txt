@@ -1,0 +1,427 @@
+HRMS COMPANY TRIALS AND COMPANY ISOLATION — DEVELOPER HANDOFF
+Prepared: 4 December 2026
+Status: Implementation plan only. Application code and databases are unchanged.
+Target repository: D:\Work\AITS-HRMS-v01
+Reference repository: D:\Work\AITS-CRM-v01
+
+1. ASSIGNMENT
+
+Implement the CRM project's company trial, signup, subscription, upgrade and
+platform administration behavior in HRMS. Enforce company isolation across every
+HRMS read, write, report, approval, integration, attachment and background job.
+
+Use the existing CRM implementation as a behavioral reference and reuse suitable
+components after reviewing their dependencies. Do not copy the entire CRM project
+over HRMS or assume CRM record-ownership SQL secures HRMS tables or ERPNext.
+
+Completion means a user from Company A cannot discover, view, modify, approve,
+export, download or send communications about Company B's private records, even
+by submitting B's record identifiers directly. A company administrator has full
+authorized access only within their own company; platform administration is a
+separate identity and permission boundary.
+
+2. CONFIRMED STARTING POINT
+
+These findings come from source inspection, not a live database or runtime audit.
+Paths in this document are relative to the target or reference repository named
+above. The inventory below is a starting point, not an exhaustive endpoint audit.
+
+HRMS:
+- Controllers/AccountController.cs currently inserts a company directly during
+  Register. There is no trial creation or email-verification step in that action.
+  CompanyId, UserId, LoginType and UserRole are stored in session.
+- Program.cs configures session and authorization, but has no CRM-style company
+  trial middleware. Static files run before session, so sensitive files under
+  wwwroot must be reviewed before multi-company access is enabled.
+- Controllers/UsersController.cs has operations using only WHERE Id=@Id,
+  including GetUserById and user updates. Every operation needs a company scope.
+- Infrastructure/ErpNext/ErpNextConnectionResolver.cs and
+  Controllers/ApiConfigurationController.cs both use ConfigurationId=1. All
+  companies currently share the saved ERPNext API configuration.
+- Infrastructure/ErpNext/ErpNextClient.cs and Models/ErpNextService.cs are two
+  active ERPNext access paths. Securing only one leaves a bypass.
+- Models/AttendanceService.cs and Models/LeaveApplicationService.cs contain
+  business-data queries without a company predicate. Models/JobApplicantService.cs
+  also reads/updates applicants using identifiers without a company predicate.
+- Services/EmployeeAppAccessStore.cs checks whether an employee already has a
+  different app-company link; that does not establish ownership of an unlinked
+  employee. Employee.Company is an ERPNext identifier, not the app display name.
+- Services/PerformanceErpNextData.cs and Services/ErpConnectionsService.cs derive
+  cache scopes from connection credentials. These scopes need tenant identity
+  and authorization/configuration revision when multiple companies share a site.
+- Services/PageAccessService.cs already supports user and role permissions.
+  Preserve these semantics while enforcing them on server endpoints.
+- Controllers/SearchController.cs exposes HR, Home and API Config navigation
+  broadly to signed-in users. Align navigation and endpoints with actual access.
+- Controllers/HrmsCommunicationController.cs compares company names in parts of
+  its authorization. Replace display-name assumptions with validated mappings.
+
+Existing project direction to preserve:
+- Read PROJECT-DECISIONS.txt before making changes. ERPNext is the intended sole
+  persistent store for HR business data. MSSQL retains app login, permissions,
+  configuration, subscription metadata, audit and necessary app integration data.
+- The business-data migration has not started. Do not start a wholesale migration
+  or delete business tables as a side effect of this assignment. Secure current
+  SQL-backed paths during the transition, or explicitly disable an unsecured path.
+- Keep backend caching temporary; save business changes to ERPNext and invalidate
+  affected caches after successful writes. No independent SQL fallback on failure.
+- Preserve existing ERPNext workflows, comments, history and submission/payment
+  guards. Do not restore the removed Approval Workflows setup page or auto-create
+  workflows. Preserve the HRMS navy/teal visual design and Connections behavior.
+- PROJECT-DECISIONS.txt records that build/runtime testing is deferred at the
+  user's request. This plan does not run tests or supersede that instruction.
+  Obtain a change to that constraint before executing the validation plan below;
+  until then, report the implementation as unvalidated and do not clear release.
+
+3. REQUIRED CRM BEHAVIOR TO MATCH
+
+Signup:
+- Feature flags: CompanyTrials:Enabled and CompanyTrials:PublicSignupEnabled.
+- Verify the official email with a six-digit OTP in the signup form. OTP lifetime
+  10 minutes; five failed attempts; resend interval 60 seconds; verified email
+  bound to the same browser session for 30 minutes. Changing email re-verifies it.
+- Sending or verifying an OTP creates no company and starts no trial. Final
+  submission atomically creates the company and trial and consumes verification.
+- Preserve resend rollback if delivery fails; invalidate replaced codes only
+  after successful replacement. Never persist/display plaintext OTPs or passwords.
+- Port the configured GST autofill and its protected platform settings if full
+  signup parity is required. Fetch failure must still allow manual form entry;
+  GST lookup credentials must not become the HR business-data API credentials.
+
+Trials and subscriptions:
+- Defaults: 14 trial days and three app user accounts, configurable by super admin.
+  Snapshot defaults at company creation; later configuration changes affect new
+  trials only. A trial user allowance counts non-deleted Users, including inactive
+  users, and excludes the company administrator login. It is not an employee cap.
+- Store/check expiry using UTC and server/database time. Show clear time-zone
+  labels in administration. Show remaining days and the CRM three-day warning.
+- Expired access blocks business pages, JSON endpoints, mutations, downloads and
+  background work. Keep login/logout, status and permitted upgrade paths usable.
+- Paid access has a separate plan, expiry and company-specific user allowance.
+  A trial-date edit must not shorten an active paid subscription.
+- Retain CRM compatibility: existing companies without trial rows keep legacy
+  access; existing activated companies without paid expiry retain legacy paid
+  access; legacy paid allowances stay unlimited until explicitly assigned.
+  These compatibility rules never grant access to another company's data.
+- Suspension invalidates access without deleting data. Restoring a company does
+  not bypass an expired trial/subscription. Revalidate existing sessions.
+- Enforce user caps transactionally at every account-creation path, including
+  EmployeeAppAccessStore.Create and any imports/restores that increase the count.
+  Lowering a cap preserves existing accounts and blocks additions above capacity.
+
+Upgrade and platform administration:
+- Company admins can request a configured plan, message and requested total user
+  allowance, including after expiry. Only one open request per company.
+- Persist the request before notification delivery. Submission never activates
+  access. Show notification delivery as Not configured, Failed or successful.
+- Separate /SuperAdmin authentication, cookie, database security-stamp validation,
+  antiforgery, password change and DBA provisioning. No default administrator or
+  public super-admin registration. Company Admin must never imply SuperAdmin.
+- Provide company search/detail, trial extension/reduction, paid activation and
+  renewal, suspension/restoration, upgrade inbox and configuration/history pages.
+- Require a reason for administrative changes, optimistic concurrency checks,
+  explicit confirmation for immediate expiry, and before/after audit records.
+- Store SMTP and other secrets with Data Protection; retain secrets on blank
+  inputs, support explicit clearing and never return/log existing secrets.
+  Preserve/share the app's key ring across deployments/instances.
+
+4. ISOLATION DESIGN — IMPLEMENT BEFORE PUBLIC SIGNUP
+
+A. One authoritative company context
+Introduce a request-scoped validated CompanyContext with AppCompanyId, actor
+identity, effective roles, access state, mapped ERPNext site/company and a
+configuration/authorization revision. Resolve membership from the database, not
+form/query values, CompanyName display text or an unvalidated session role.
+
+Require a positive CompanyId for every tenant operation. Missing, invalid,
+inactive or mismatched identity fails closed. Revalidate the user's active and
+non-deleted state and current company membership. Clear old identity values when
+switching login types. Revoked permissions/membership must invalidate existing
+access. Preserve intended OnLeave and employee-specific restrictions.
+
+Keep trial enforcement separate from ownership enforcement. Turning off a trial
+feature flag, omitting a legacy trial row, being an Admin, or calling an account
+endpoint must never turn off company isolation. Anonymous access is an explicit,
+small route allowlist. Status/upgrade routes still require validated ownership.
+
+B. Explicit app-company to ERPNext mapping
+Recommended initial scope: one app company maps to one exact ERPNext Company
+identifier on a configured site. Never infer the mapping from matching names.
+Store tenant-owned API configuration and mapping with a unique CompanyId; apply
+the unique site/company mapping unless deliberate shared ownership is approved.
+
+Before implementation is finalized, record whether deployment uses a shared
+ERPNext site or separate sites. The same code should support tenant-specific
+connections; a shared site additionally requires company-restricted ERPNext API
+identities and verified document/report permissions. Separate sites still need
+app-side scoping. Do not assume a restricted API key alone covers every method.
+
+Provision mapping/credentials through a trusted administrator process. A company
+must not self-assign another ERPNext company or use unrestricted credentials to
+claim it. An unmapped new signup can access onboarding/plan pages, but HR business
+access remains blocked until mapping is verified. Trial timing remains CRM-style
+at final signup; display onboarding state separately from subscription state.
+Decide who supplies demo ERPNext data/site access before enabling self-service.
+
+C. ERPNext access enforcement
+Secure both ERP clients, controller-built requests, master-data sync, reports and
+workflow calls. Prefer typed tenant-aware operations over an unrestricted proxy.
+- Add server-side company predicates to list/search/report queries.
+- Authorize direct-name/id reads and all actions before returning data or writing.
+- Derive/set company on create; reject tampered company or parent links on update.
+- For records without a company field, resolve an owned parent/employee/job and
+  validate every linked record. Check child rows and document links as well.
+- Classify each DocType as company-owned, parent-owned or approved global data.
+  Unclassified types/methods are denied until their authorization rule is defined.
+  Only explicitly approved global reference data may be shared; global writes
+  require a separately authorized administration path.
+- Validate report parameters and ERPNext permissions; do not fetch other-company
+  payroll data and merely hide it in HTML. Workflow/submit/cancel/payment actions
+  require both tenant ownership and the current actor's permitted operation.
+- Restrict outbound destinations to the resolved site; do not allow arbitrary
+  absolute URLs to receive ERP credentials or bypass the tenant-aware client.
+
+D. SQL-backed paths during transition
+Inventory every active SQL query and classify table ownership. For tenant-owned
+app tables, add CompanyId, backfill only from reviewed evidence, then add required
+constraints/indexes. For current local business tables, use an exact validated
+ERP-company predicate or explicit ownership relation and protect direct-ID writes;
+do not establish a new permanent duplicate business database.
+
+Unowned/ambiguous legacy rows must be quarantined or unavailable, never assigned
+to the first company automatically. Add parent/company composite constraints
+where appropriate; nullable ownership can still leak and is not release-ready.
+Reads, counts, joins, lookups, uniqueness rules, edits, deletes, password resets,
+role/permission changes, imports, bulk actions and soft-delete restores all need
+the same scope. Bind CompanyId server-side and check affected-row counts.
+
+Retain globally unique login emails for the first release, matching the existing
+email-only login flow. If shared emails across companies are later required,
+change login to require explicit company identity before changing uniqueness.
+Permission definitions may be global, but company-managed grants/role assignments
+must not change another tenant. Explicitly classify current RolePermissions.
+
+E. Caches, files, background jobs and communications
+- Cache keys include app CompanyId, ERP site/company, credential/configuration
+  revision, and actor/permission scope when results differ by actor. Authorize
+  before serving cached content; invalidate affected tenant caches on writes and
+  mapping/permission changes. Review all static/singleton caches, not just two.
+- Bind Connections tokens to tenant and actor/session; re-authorize the document,
+  related lists and counts on every request. Signed tokens are not ownership proof.
+- Store private resumes, salary slips, health documents, exports and attachments
+  outside public static roots. Authorize downloads against their owned record;
+  prevent path traversal and direct /uploads bypass. Review existing public files
+  and ERPNext File privacy/parent authorization. Use private/no-store responses.
+- Jobs carry explicit company context, resolve that company's credentials and
+  recheck access at execution time. No HttpContext dependency or default tenant
+  fallback. Cover CampaignSchedulerService even though Development disables it.
+- Email/WhatsApp recipients and attachments must come from authorized records.
+  Protect previews and sent-message history as well as the final send endpoint.
+- Tag logs/audit with CompanyId and actor; exclude credentials, OTPs and sensitive
+  payloads. Tenant-facing logs must be scoped. Aggregate admin access is explicit.
+
+5. IMPLEMENTATION PACKAGES AND REVIEW ORDER
+
+Each package is a reviewable change with its own acceptance evidence. One engineer
+can deliver these sequentially. Backend/UI/QA/DBA labels describe responsibilities,
+not a requirement for separate people.
+
+P0 — Inventory and decisions [backend + DBA]
+Deliver: endpoint/table/DocType/report/file/job inventory with owner rule, current
+access path, legacy ownership evidence and test case per item. Include dormant
+CRM controllers still reachable in HRMS, API Config, integrations and exports.
+Record ERPNext topology, trusted provisioning owner, demo onboarding policy,
+global reference-data rules and role-grant ownership. Identify direct HttpClient,
+manual new service constructions and all legacy SQL paths.
+Done: every reachable data operation has an explicit rule or is blocked.
+
+P1 — Schema and legacy ownership [backend + DBA]
+Deliver: ordered idempotent HRMS migrations for trials, platform settings/admins,
+OTP, upgrade requests, audit, tenant ERP mappings/configuration and necessary
+ownership constraints. Include preflight reports and operator backfill steps.
+Do not copy CRM table constraints blindly; do not run its Move-AllCrmDataToCompany3
+script. Verify actual HRMS schema, indexes, resource embedding and dependencies.
+Keep existing companies' access states and existing encrypted configuration.
+Done: repeatable migration on a restored copy with no silent data reassignment.
+
+P2 — Identity, scope and authorization [backend]
+Deliver: validated company context, server enforcement, explicit anonymous route
+allowlist, separate super-admin scheme and safe session transitions. Integrate
+IPageAccessService rather than replacing HRMS permissions with CRM-only rules.
+Place checks before controller activation/external calls; protect private files
+before static serving. Define consistent HTML redirects and JSON 401/403/404.
+Done: two-company identity, revoked-session and direct-route tests pass.
+
+P3 — ERPNext, SQL, cache and attachment isolation [backend]
+Deliver: tenant resolver, configuration authorization, both client paths secured,
+module-by-module SQL fixes, parent ownership rules, private download handlers,
+tenant-safe caches, Connections, reports, communications and background contexts.
+Suggested review batches: employees/master data; attendance/leave/shifts;
+payroll/expenses/payment; recruitment/ATS/performance; remaining settings,
+integrations and retained CRM paths. No unsecured module remains reachable.
+Done: isolation tests for all inventory items pass, including company admins.
+
+P4 — Signup, access states and caps [backend + UI]
+Deliver: CRM-style OTP and atomic company/trial creation, configuration defaults,
+trial banner/status, expiry behavior, paid-access checks and transactional caps.
+Cover ordinary Users.Create and employee-linked account creation with one shared
+cap enforcement service. Keep trial flags off until dependencies are ready.
+Done: OTP/expiry/legacy/cap concurrency tests pass.
+
+P5 — Super admin, upgrades and email [backend + UI]
+Deliver: reviewed CRM admin/store/authentication adaptation, Razor pages with
+HRMS styling, provisioning helper, concurrency/audit behavior, protected SMTP,
+upgrade inbox/notifications and paid allowances. Include signup GST parity if
+selected in P0. Namespace keys, cookies and Data Protection purposes for HRMS;
+do not share CRM credentials or cookies accidentally.
+Done: company users cannot enter the portal; all administrative state changes
+are scoped, audited and protected; notification failures retain requests.
+
+P6 — Validation and deployment handoff [QA + backend + DBA]
+Deliver: automated tests, manual scenario results, migration/reconciliation
+report, environment setup guide, key-ring backup procedure and release checklist.
+Run only after the recorded testing deferral is lifted. No live customer-data
+test runs, real emails or real payment actions are required for verification.
+Done: every release criterion in sections 6 and 7 has evidence.
+
+Dependencies: P0 -> P1 -> P2 -> P3 -> P4 -> P5 -> P6.
+UI preparation may overlap after its contracts are fixed. Public signup and
+multi-company production use wait for the complete P3 isolation gate and P6.
+Planning estimate: 4–6 engineer-weeks plus review/QA/provisioning time. This is a
+provisional allowance, not a source-verified estimate; re-estimate after P0 because
+HRController and the number of remaining SQL paths may increase the work.
+
+6. ACCEPTANCE TEST PLAN
+
+Use temporary SQL test databases, fake SMTP/WhatsApp and isolated ERPNext fixtures
+or a test site. Seed Company A and Company B, each with company admin, employee,
+manager and restricted user. Include a separate super admin, an expired company,
+a legacy company, a suspended company and unmapped/ambiguous records.
+
+T01 Identity: anonymous, missing CompanyId, tampered session assumptions, moved or
+    deleted/inactive users and suspended companies cannot use tenant endpoints.
+    Switching company/user login leaves no previous actor or employee identity.
+T02 Every inventory item: A's list/search/count/dashboard/export never contains
+    B's rows or identifiers. Test both app company display names differing from
+    ERPNext names and duplicate display names on different sites.
+T03 Direct access: submit B's integer IDs, ERP document names, child IDs, signed
+    links, files and guessed URLs as A. Deny without returning B's contents.
+T04 Writes: A cannot change B, re-parent A's child to B, post company=B, assign B's
+    employee, or perform a mixed-company bulk/import operation. No partial write
+    occurs for a rejected batch unless explicitly designed and reported per item.
+T05 Admin boundaries: A's Admin cannot access B or SuperAdmin. Restricted users
+    need both page/action permission and record ownership. Hiding navigation alone
+    does not satisfy the check. Role/grant changes do not affect B.
+T06 All ERP paths: tests exercise IErpNextClient, ErpNextService, raw methods,
+    report APIs, master sync, approvals, submit/cancel and payment guards. No
+    companyless or shared global DocType bypasses its explicit policy.
+T07 Configuration: A cannot read, test, replace or select B's connection. Missing
+    mapping fails closed. Site changes cannot reuse mismatched secrets or leak an
+    Authorization header to an arbitrary URL. Mapping edits revoke stale scope.
+T08 Cache: warm data as B, then request the same URL as A on a shared site. Repeat
+    after permission changes, configuration changes and a successful write.
+    Connections tokens copied across company/session fail; counts remain scoped.
+T09 Files: direct static URLs, GET/HEAD, encoded traversal and another company's
+    ERPNext file URL cannot bypass authorization. Downloads/exports are private.
+T10 Jobs/communications: expired/suspended companies do not execute business jobs;
+    A's scheduled work and sends never use B's credentials, records or recipients.
+T11 OTP: test lifetime, attempt/resend limits, old codes, delivery failure rollback,
+    email change, different session, expired verification and consumption replay.
+    Sending/verifying creates zero companies/trials; final signup is all-or-nothing.
+T12 Trial defaults: new company snapshots configured values; existing trials stay
+    unchanged. Test exactly-at-expiry and three-day warning using a controlled clock.
+T13 Access states: trial active/expired, paid active/expired, no trial row, legacy
+    paid without expiry, suspended/restored. Test HTML, JSON, writes and downloads.
+    Trial flags never disable ownership checks; trial edits never shorten paid time.
+T14 User cap: concurrent final-slot requests across normal and employee-linked
+    creation cannot exceed the cap. Include inactive users, soft deletion/restore,
+    lowered limits and paid allowances. Company login is excluded from the count.
+T15 Upgrades: only own company requests; one open request under concurrency;
+    failure/no SMTP retains inbox entry; request cannot self-activate access.
+T16 Super admin: separate authentication, password/session revocation, antiforgery,
+    stale edit rejection, immediate-expiry confirmation and reasoned before/after
+    audit. Provisioning creates no default credentials. Secrets never render/log.
+T17 Migration: run twice against a restored/synthetic schema; retain legacy access
+    and credentials. Unowned/cross-linked data is reported and blocked. Verify
+    constraints reject new cross-company links and no business data is discarded.
+T18 Regression: adapt existing Tests/EmployeeMaster, AttendanceReport, PayrollActions,
+    Performance, ATSReport and AppSearch checks. Preserve ERPNext-native workflows,
+    connection errors, Connections UX and role-specific payroll restrictions.
+
+Recommended new suites: Tests/CompanyAccessChecks and Tests/CompanyIsolationChecks.
+Reuse patterns from CRM Tests/CompanySignupOtpChecks, but point tests at temporary
+HRMS databases/ERP fixtures, never either application's configured live database.
+Record build results, automated results and manual scenario evidence when allowed.
+
+7. ROLLOUT AND RECOVERY
+
+1) Back up the HRMS database, app build, private files and Data Protection keys.
+   Confirm environment identity and scripts against a restored copy first.
+2) Review legacy ownership and the original global API configuration with the
+   operator. Migrate it only to its verified owning company; never duplicate it
+   automatically into every tenant. Quarantine unresolved records.
+3) Apply reviewed migrations with a DBA if the app identity lacks schema rights.
+   Package any embedded SQL resources and verify repeatability. Do not silently
+   assume CREATE/ALTER permission at startup.
+4) Deploy with public signup disabled. Provision the separate super admin, trusted
+   ERP mappings, restricted API identities, protected SMTP and persistent key ring.
+5) Verify two controlled companies across every enabled module and access state.
+   Keep unresolved modules disabled. Ownership isolation remains mandatory even
+   while CompanyTrials:Enabled is false.
+6) Enable trial enforcement, then public signup only when onboarding and complete
+   isolation acceptance are verified. Monitor tenant-tagged authorization failures,
+   upgrade delivery and jobs without recording sensitive business payloads.
+7) If isolation fails, disable signup and affected tenant operations immediately.
+   Use a reviewed maintenance/recovery build rather than reverting to an older
+   unscoped application against newly onboarded tenants. Preserve all new records
+   and audit history; rehearse any database restore and reconcile intervening writes.
+
+Release gate: no unexplained cross-company rows; no unreviewed active endpoint;
+no insecure legacy/global-config fallback; all ownership tests passed; trial,
+cap and admin parity validated; no remaining testing deferral. Otherwise report
+exactly which modules remain blocked and do not call isolation complete.
+
+8. CRM SOURCE MAP FOR THE IMPLEMENTER
+
+All following paths are under D:\Work\AITS-CRM-v01.
+- README.md: behavior, defaults, deployment, legacy compatibility and operations.
+- Erp_Aits/Controllers/AccountController.Trials.cs: signup and trial status.
+- Erp_Aits/Controllers/AccountController.Upgrades.cs: company upgrade requests.
+- Erp_Aits/Controllers/AccountController.Gst.cs: signup GST lookup.
+- Erp_Aits/Controllers/SuperAdminController.cs: administration routes.
+- Erp_Aits/Services/CompanyTrialAccess.cs: membership and access-state checks.
+- Erp_Aits/Services/CompanySignupOtp.cs and CompanySignupEmailSender.cs: OTP flow.
+- Erp_Aits/Services/PlatformAdminStore.cs, PlatformAdminAuthentication.cs and
+  PlatformEmailSettings.cs: admin persistence/authentication and protected SMTP.
+- Erp_Aits/Services/UpgradeRequestNotifier.cs: delivery and request details.
+- Erp_Aits/Models/PlatformAdminModels.cs and SignupEmailInput.cs: view/input models.
+- Erp_Aits/Services/ErpNextGstSettingsStore.cs and ErpNextGstLookup.cs: GST settings.
+- Erp_Aits/Services/PageAccessMiddleware.cs, CompanyAttachmentMiddleware.cs,
+  RecordScope.cs and RecordScopeSchema.cs: reference authorization patterns only.
+  HRMS must decouple isolation from trial flags and implement ERPNext rules.
+- Erp_Aits/Controllers/UsersController.cs: trial/paid allowance reference.
+- Erp_Aits/Program.cs and Erp_Aits/Erp_Aits.csproj: middleware, DI, cookies and
+  embedded SQL setup; adapt registrations rather than copying the startup file.
+- Erp_Aits/Views/Account and Views/SuperAdmin: UI references; keep HRMS styling.
+- Database/002_AddCompanyTrials.sql; 004_AddCompanyTrialAdministration.sql;
+  005_AddCompanySignupVerification.sql; 006_AddPlatformAdministration.sql;
+  007_AddPlatformEmailSettings.sql; 008_AddErpNextGstSettings.sql;
+  009_AddPaidPlanDetails.sql: schema behavior to adapt for HRMS.
+- Database/003_EnforceCompanyRecordLinks.sql: CRM-specific ownership constraints;
+  useful as a pattern, not an HRMS migration.
+- Tools/New-SuperAdminSql.ps1: secure DBA provisioning helper to adapt.
+- Tests/CompanySignupOtpChecks: signup, platform, GST and notification checks.
+
+9. COPYABLE TASK FOR THE RECEIVING DEVELOPER
+
+Implement company trials and company isolation in D:\Work\AITS-HRMS-v01 using
+D:\Work\AITS-CRM-v01 as the behavior reference. Follow this handoff and the target
+PROJECT-DECISIONS.txt. Begin with the complete ownership inventory and explicit
+ERPNext mapping; do not enable public signup until all tenant paths are secured.
+Preserve HRMS permissions, ERPNext-native workflows and the existing visual theme.
+Keep business data in ERPNext per project direction, and secure existing SQL
+paths during transition without starting a wholesale migration. Deliver ordered
+migrations, scoped implementation, CRM-parity UI/admin flows, meaningful two-company
+tests and a deployment/recovery runbook. Honor the recorded build/runtime testing
+deferral until lifted and report validation limits explicitly. Do not change CRM,
+run production migrations, send real notifications or deploy as part of development.
