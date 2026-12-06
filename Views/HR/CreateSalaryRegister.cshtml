@@ -20,9 +20,8 @@
     var submitPayrollEntryAction = Url.Action("SetPayrollEntryStatus", "HR", new { id = detailId, status = 1 });
     var cancelPayrollEntryAction = Url.Action("SetPayrollEntryStatus", "HR", new { id = detailId, status = 2 });
     var generatedEmployees = ViewBag.GeneratedEmployees as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray();
-    var createSalarySlipsAction = Url.Action("CreatePayrollEntrySalarySlips", "HR", new { id = detailId });
-    var submitSalarySlipsAction = Url.Action("SubmitPayrollEntrySalarySlips", "HR", new { id = detailId });
     var deletePayrollEmployeesAction = Url.Action("DeletePayrollEntryEmployees", "HR", new { id = detailId });
+    var keepPayrollEmployeesAction = Url.Action("KeepPayrollEntryEmployees", "HR", new { id = detailId });
     var salarySlipsCreated = ViewBag.SalarySlipsCreated as bool? ?? false;
     var salarySlipsSubmitted = ViewBag.SalarySlipsSubmitted as bool? ?? false;
     var isDraft = Model.DocStatus == 0;
@@ -56,7 +55,8 @@
     @Html.AntiForgeryToken()
     @if (TempData["ErpNextError"] != null) { <div class="alert alert-danger">@TempData["ErpNextError"]</div> }
     @if (TempData["Success"] != null) { <div class="alert alert-success">@TempData["Success"]</div> }
-    <header class="salary-form__head"><div><div class="salary-form__crumb">Payroll / Payroll Entry</div><h2>@(isDetail ? Model.Name : "New Payroll Entry")</h2></div><div class="salary-form__actions"><a asp-action="PayrollEntry" class="salary-form__btn">Back to Payroll Entries</a>@if(isDetail && isDraft && (salarySlipsSubmitted || salarySlipsCreated)){<button type="submit" class="salary-form__btn">Update</button>@if(!salarySlipsSubmitted){<button type="submit" formaction="@submitSalarySlipsAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Submit Salary Slips and automatically create the Bank Entry Journal Entry?');">Submit Salary Slips</button>}<a asp-action="PayrollEntryDetails" asp-route-id="@detailId" asp-route-readyToGetEmployees="true" class="salary-form__btn">Cancel</a>}else if(isDetail && isDraft && readyToGetEmployees){<button id="getEmployeesButton" type="submit" formaction="@getEmployeesAction" class="salary-form__btn salary-form__btn-primary">Get Employees</button>@if(generatedEmployees.Any()){<button id="createSalarySlipsButton" type="submit" formaction="@createSalarySlipsAction" class="salary-form__btn salary-form__btn-primary" disabled>Create Salary Slip</button>}}else if(isDetail && isDraft){<button type="submit" class="salary-form__btn salary-form__btn-primary">Save</button>}else if(isDetail && Model.DocStatus == 1){<button type="submit" formaction="@cancelPayrollEntryAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Cancel this submitted Payroll Entry?');">Cancel</button>}else if(!isDetail){<button type="submit" class="salary-form__btn salary-form__btn-primary">Create Payroll Entry</button>}</div></header>
+    @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) { <div class="alert alert-danger"><strong>ERPNext payroll processing failed.</strong> @Model.ErrorMessage</div> }
+    <header class="salary-form__head"><div><div class="salary-form__crumb">Payroll / Payroll Entry</div><h2>@(isDetail ? Model.Name : "New Payroll Entry")</h2></div><div class="salary-form__actions"><a asp-action="PayrollEntry" class="salary-form__btn">Back to Payroll Entries</a>@if(isDetail && isDraft && readyToGetEmployees){<button type="submit" class="salary-form__btn">Save</button><button id="getEmployeesButton" type="submit" formaction="@getEmployeesAction" class="salary-form__btn salary-form__btn-primary">Get Employees</button>}else if(isDetail && isDraft){<button type="submit" class="salary-form__btn salary-form__btn-primary">Save</button>}else if(isDetail && Model.DocStatus == 1){<button type="submit" formaction="@cancelPayrollEntryAction" class="salary-form__btn salary-form__btn-primary" onclick="return confirm('Cancel this submitted Payroll Entry?');">Cancel</button>}else if(!isDetail){<button type="submit" class="salary-form__btn salary-form__btn-primary">Create Payroll Entry</button>}</div></header>
 
     <fieldset disabled="@(!isDraft)"><section class="salary-form__section"><div class="salary-form__section-head"><h5>Payroll Period</h5><span>Required account and period information</span></div><div class="salary-form__content"><div class="salary-form__grid">
         <div><label class="required" asp-for="PostingDate">Posting Date</label><input asp-for="PostingDate" type="date" /></div>
@@ -64,7 +64,9 @@
         <div><label class="required" asp-for="Currency">Currency</label><select id="Currency" name="Currency"><option value="">Select currency</option>@foreach(var option in currencies){<option value="@option" selected="@(string.Equals(option, Model.Currency, StringComparison.OrdinalIgnoreCase))">@option</option>}</select></div>
         <div><label class="required" asp-for="ExchangeRate">Exchange Rate</label><input asp-for="ExchangeRate" type="number" min="0" step="0.0001" /></div>
         <div><label class="required" asp-for="PayrollPayableAccount">Payroll Payable Account</label><select id="PayrollPayableAccount" name="PayrollPayableAccount"><option value="">Select account</option>@foreach(var option in accounts){<option value="@option" selected="@(string.Equals(option, Model.PayrollPayableAccount, StringComparison.Ordinal))">@option</option>}</select></div>
-        <div><label asp-for="Status">Status</label><input asp-for="Status" class="salary-form__readonly" readonly /></div>
+        <div><label asp-for="WorkflowState">Approval Status</label><input asp-for="WorkflowState" class="salary-form__readonly" value="@(string.IsNullOrWhiteSpace(Model.WorkflowState) ? "No workflow" : Model.WorkflowState)" readonly /></div>
+        <div><label>Document Status</label><input class="salary-form__readonly" value="@(Model.DocStatus == 1 ? "Submitted" : Model.DocStatus == 2 ? "Cancelled" : "Draft")" readonly /></div>
+        <div><label asp-for="Status">Payroll Processing Status</label><input asp-for="Status" class="salary-form__readonly" readonly /></div>
     </div></div></section>
 
     <section class="salary-form__section"><div class="salary-form__section-head"><h5>Salary Slip Settings</h5><span>Frequency and statutory tax controls</span></div><div class="salary-form__content"><div class="salary-form__grid">
@@ -82,7 +84,7 @@
         <div><label asp-for="NumberOfEmployees">Number of Employees</label><input asp-for="NumberOfEmployees" class="salary-form__readonly" readonly /></div>
     </div>
     @if (!isDetail) { <div class="salary-form__employee mt-3"><strong>Employee Details</strong><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-2 employee-grid"><thead><tr><th><input type="checkbox" aria-label="Select all employees" /></th><th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th><th>Is Salary Withheld</th><th></th></tr></thead><tbody id="employeeRows"><tr><td><input type="checkbox" name="EmployeeSelected" /></td><td class="employee-number">1</td><td><select name="EmployeeIds" class="employee-select"><option value="">Select employee</option>@foreach (var option in employees) { <option value="@option.Id">@option.Id - @option.EmployeeName</option> }</select></td><td><input name="EmployeeNames" class="employee-text salary-form__readonly" placeholder="Employee Name" readonly /></td><td><select name="EmployeeDepartments" class="employee-department"><option value="">Select department</option>@foreach (var option in departments) { <option value="@option">@option</option> }</select></td><td><select name="EmployeeDesignations" class="employee-designation"><option value="">Select designation</option>@foreach (var option in designations) { <option value="@option">@option</option> }</select></td><td class="text-center"><input type="checkbox" name="IsSalaryWithheld" /></td><td><button type="button" class="employee-remove" title="Remove row">Remove</button></td></tr></tbody></table></div><button type="button" id="addEmployeeRow" class="salary-form__add-row">Add Row</button></div> }
-    @if (isDetail && generatedEmployees.Any()) { <div class="salary-form__employee mt-3"><strong>Employees Loaded from ERPNext</strong><div class="salary-form__hint">Only employees with a submitted Salary Structure Assignment effective on or before the Payroll Entry start date are shown. Select the employees whose Salary Slips you want to create or delete.</div><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-0 employee-grid"><thead><tr>@if(!salarySlipsCreated){<th><input id="selectAllPayrollEmployees" type="checkbox" aria-label="Select all loaded employees" /></th>}<th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th></tr></thead><tbody>@{ var employeeNumber = 0; }@foreach (var employee in generatedEmployees) { employeeNumber++; <tr>@if(!salarySlipsCreated){<td><input class="payroll-employee-select" type="checkbox" name="selectedEmployees" value="@employee["employee"]" aria-label="Select @employee["employee"]" /></td>}<td>@employeeNumber</td><td>@employee["employee"]</td><td>@employee["employee_name"]</td><td>@employee["department"]</td><td>@employee["designation"]</td></tr> }</tbody></table></div>@if(isDraft && !salarySlipsCreated){<button id="deletePayrollEmployeesButton" type="submit" formaction="@deletePayrollEmployeesAction" class="salary-form__add-row mt-3" disabled onclick="return confirm('Delete the selected employees from this Payroll Entry?');">Delete Selected Employees</button>}</div> }
+    @if (isDetail && generatedEmployees.Any()) { <div class="salary-form__employee mt-3"><strong>Employees Loaded from ERPNext</strong><div class="salary-form__hint">All listed employees will be processed by default. While this entry is Draft or Pending Review, select rows and use <strong>Remove Selected Employees</strong>, or use <strong>Keep Selected Employees</strong> to retain only the chosen rows.</div><div class="table-responsive mt-3"><table class="table table-bordered align-middle mb-0 employee-grid"><thead><tr>@if(isDraft && !salarySlipsCreated){<th><input id="selectAllPayrollEmployees" type="checkbox" aria-label="Select all loaded employees" /></th>}<th>No.</th><th>Employee</th><th>Employee Name</th><th>Department</th><th>Designation</th></tr></thead><tbody>@{ var employeeNumber = 0; }@foreach (var employee in generatedEmployees) { employeeNumber++; <tr>@if(isDraft && !salarySlipsCreated){<td><input class="payroll-employee-select" type="checkbox" name="selectedEmployees" value="@employee["employee"]" aria-label="Select @employee["employee"]" /></td>}<td>@employeeNumber</td><td>@employee["employee"]</td><td>@employee["employee_name"]</td><td>@employee["department"]</td><td>@employee["designation"]</td></tr> }</tbody></table></div>@if(isDraft && !salarySlipsCreated){<div class="d-flex gap-2 flex-wrap mt-3"><button id="keepPayrollEmployeesButton" type="submit" formaction="@keepPayrollEmployeesAction" class="salary-form__add-row" disabled onclick="return confirm('Keep only the selected employees in this Payroll Entry? Salary Slips will be created only for them after approval.');">Keep Selected Employees</button><button id="deletePayrollEmployeesButton" type="submit" formaction="@deletePayrollEmployeesAction" class="employee-remove" disabled onclick="return confirm('Remove the selected employees from this Payroll Entry?');">Remove Selected Employees</button><span class="salary-form__hint align-self-center">Leave the selection unchanged to process all @generatedEmployees.Count employees.</span></div>}</div> }
     <div class="salary-form__check mt-2"><input asp-for="ValidateAttendance" type="checkbox" id="validateAttendance" /><div><label asp-for="ValidateAttendance">Validate Attendance</label><small>Apply attendance validation while processing.</small></div></div>
     <div id="attendanceNote" class="salary-form__attendance-note" style="display:@(Model.ValidateAttendance ? "block" : "none")">Attendance has been marked for all the employees between the selected payroll dates.</div>
     </div></section>
@@ -194,25 +196,10 @@
 
         setupSearchableDropdowns(document);
 
-        const getEmployeesButton = document.getElementById('getEmployeesButton');
-        if (getEmployeesButton) {
-            const switchToSave = function () {
-                if (getEmployeesButton.dataset.changed === 'true') return;
-                getEmployeesButton.removeAttribute('formaction');
-                getEmployeesButton.textContent = 'Save';
-                getEmployeesButton.dataset.changed = 'true';
-                const submitButton = document.getElementById('submitPayrollEntry');
-                if (submitButton) submitButton.style.display = 'none';
-            };
-            document.querySelector('.salary-form').addEventListener('input', switchToSave);
-            document.querySelector('.salary-form').addEventListener('change', function (event) {
-                if (event.target !== getEmployeesButton) switchToSave();
-            });
-        }
-
         const selectAllPayrollEmployees = document.getElementById('selectAllPayrollEmployees');
         const createSalarySlipsButton = document.getElementById('createSalarySlipsButton');
         const deletePayrollEmployeesButton = document.getElementById('deletePayrollEmployeesButton');
+        const keepPayrollEmployeesButton = document.getElementById('keepPayrollEmployeesButton');
         const payrollEmployeeCheckboxes = Array.from(document.querySelectorAll('.payroll-employee-select'));
         const updateCreateSalarySlipsState = function () {
             const selectedCount = payrollEmployeeCheckboxes.filter(checkbox => checkbox.checked).length;
@@ -222,7 +209,11 @@
             }
             if (deletePayrollEmployeesButton) {
                 deletePayrollEmployeesButton.disabled = selectedCount === 0;
-                deletePayrollEmployeesButton.textContent = selectedCount ? 'Delete Selected Employees (' + selectedCount + ')' : 'Delete Selected Employees';
+                deletePayrollEmployeesButton.textContent = selectedCount ? 'Remove Selected Employees (' + selectedCount + ')' : 'Remove Selected Employees';
+            }
+            if (keepPayrollEmployeesButton) {
+                keepPayrollEmployeesButton.disabled = selectedCount === 0;
+                keepPayrollEmployeesButton.textContent = selectedCount ? 'Keep Selected Employees (' + selectedCount + ')' : 'Keep Selected Employees';
             }
         };
         if (selectAllPayrollEmployees) {

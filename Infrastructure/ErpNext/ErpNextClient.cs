@@ -144,10 +144,14 @@ namespace Erp_Aits.Infrastructure.ErpNext
 
                 if (!response.IsSuccessStatusCode)
                 {
+                    var details = ErpNextErrorFormatter.Parse(responseContent, $"ERPNext returned HTTP {(int)response.StatusCode}.");
                     throw new ErpNextApiException(
-                        $"ERPNext returned {(int)response.StatusCode}. CorrelationId: {correlationId}",
+                        details.DisplayMessage,
                         response.StatusCode,
-                        responseContent);
+                        responseContent,
+                        null,
+                        details.Title,
+                        details.ExceptionType);
                 }
 
                 return responseContent;

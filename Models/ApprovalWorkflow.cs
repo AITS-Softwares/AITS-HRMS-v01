@@ -12,4 +12,9 @@ public sealed record ApprovalWorkflowPanel(string Module, string Id, bool Config
 {
     public int DocStatus { get; init; }
     public bool CanProcess { get; init; }
+    public string ProcessingStatus { get; init; } = "";
+    public string ProcessingError { get; init; } = "";
+    public bool SalarySlipsCreated { get; init; }
+    public bool SalarySlipsSubmitted { get; init; }
+    public bool CanSelectPayrollEmployees { get; init; }
 }

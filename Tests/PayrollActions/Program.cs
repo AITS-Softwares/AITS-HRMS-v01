@@ -1,4 +1,6 @@
 using Erp_Aits.Controllers;
+using Erp_Aits.Infrastructure.ErpNext;
+using Erp_Aits.Models;
 using Erp_Aits.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -14,6 +16,34 @@ try { PayrollEntryActionsService.ValidateSelection([]); throw new Exception("Emp
 Check(PayrollEntryActionsController.CsvCell("=SUM(A1)") == "\"'=SUM(A1)\"", "Export neutralizes spreadsheet formulas");
 Check(PayrollEntryActionsController.CsvCell("A,\"B\"") == "\"A,\"\"B\"\"\"", "Export escapes commas and quotes");
 Check(typeof(PayrollEntryActionsController).GetMethod("Execute")!.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true), "Bulk changes require antiforgery validation");
+Check(typeof(HRController).GetMethod(nameof(HRController.SalarySlipAction))!.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true), "Salary Slip submit, cancel, and delete require antiforgery validation");
+var salarySlipActionMethod = typeof(HRController).GetMethod(nameof(HRController.SalarySlipAction))!;
+Check(salarySlipActionMethod.GetCustomAttributes(typeof(RouteAttribute), true).Cast<RouteAttribute>().Single().Template == "HR/SalarySlipAction", "Salary Slip document name is posted as a query/form value instead of a slash-containing route segment");
+var normalizeErpName = typeof(HRController).GetMethod("NormalizeErpDocumentName", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+Check((string)normalizeErpName.Invoke(null, ["Sal Slip%252FHR-EMP-00135%252F00001"])! == "Sal Slip/HR-EMP-00135/00001", "Double-encoded Salary Slip names are normalized before ERPNext lookup");
+Check(typeof(HRController).GetMethod(nameof(HRController.KeepPayrollEntryEmployees))!.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true), "Payroll employee selection requires antiforgery validation");
+Check(typeof(ApprovalWorkflowPanel).GetProperty(nameof(ApprovalWorkflowPanel.CanSelectPayrollEmployees)) != null, "Approval panel can narrowly authorize Payroll Entry employee selection");
+var updateSalaryComponent = typeof(HRController).GetMethod(nameof(HRController.UpdateSalaryComponent))!;
+Check(updateSalaryComponent.IsDefined(typeof(ValidateAntiForgeryTokenAttribute), true), "Salary Component updates require antiforgery validation");
+var buildSalaryComponentAccounts = typeof(HRController).GetMethod("BuildSalaryComponentAccounts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+var componentAccounts = (JArray)buildSalaryComponentAccounts.Invoke(null, [new[] { "Company A" }, new[] { "Expense - A" }])!;
+Check(componentAccounts.Count == 1 && componentAccounts[0]?["company"]?.ToString() == "Company A" && componentAccounts[0]?["account"]?.ToString() == "Expense - A", "Salary Component account rows preserve Company and Account");
+try
+{
+    buildSalaryComponentAccounts.Invoke(null, [new[] { "Company A" }, new[] { "" }]);
+    throw new Exception("Incomplete Salary Component account row accepted");
+}
+catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException is InvalidOperationException)
+{
+    Check(true, "Incomplete Salary Component account rows are rejected before ERPNext update");
+}
+var frappeError = ErpNextErrorFormatter.Parse("ERPNext returned 417: {\"exception\":\"frappe.exceptions.ValidationError: Duplicate salary slip\",\"exc_type\":\"ValidationError\",\"_server_messages\":\"[\\\"{\\\\\\\"message\\\\\\\":\\\\\\\"Salary Slip already exists for <strong>HR-EMP-00107</strong><br><br>Reference: <a href='x'>SAL-1</a>\\\\\\\",\\\\\\\"title\\\\\\\":\\\\\\\"Duplicate Entry\\\\\\\"}\\\"]\"}");
+Check(frappeError.Title == "Duplicate Entry" && frappeError.ExceptionType == "ValidationError" && frappeError.Message.Contains("HR-EMP-00107") && frappeError.Message.Contains("Reference: SAL-1"), "ERPNext validation title, type, and complete message are preserved");
+var zeroSlip = JObject.Parse("{\"employee\":\"HR-EMP-00135\",\"salary_structure\":\"ummu\",\"gross_pay\":0,\"total_deduction\":0,\"payment_days\":0,\"absent_days\":31,\"earnings\":[],\"deductions\":[]}");
+var zeroSlipIssue = SalarySlipAccountingValidator.FindIssue(zeroSlip);
+Check(zeroSlipIssue != null && zeroSlipIssue.Contains("zero payment days") && zeroSlipIssue.Contains("Salary Structure ummu"), "Zero-value Salary Slip is blocked before JV submission with an actionable explanation");
+var payableSlip = JObject.Parse("{\"employee\":\"HR-EMP-00135\",\"gross_pay\":1000,\"total_deduction\":0,\"payment_days\":31}");
+Check(SalarySlipAccountingValidator.FindIssue(payableSlip) == null, "Non-zero Salary Slip can continue to ERPNext JV submission");
 
 var permissions = new PayrollEntryPermissions(new ConfigurationBuilder().Build(), NullLogger<PayrollEntryPermissions>.Instance);
 var context = new DefaultHttpContext(); context.Features.Set<ISessionFeature>(new SessionFeature());
@@ -64,6 +94,7 @@ api = new FakeErp();
 result = await api.Service.ExecuteAsync("PR-1", "payout", null, "Company A");
 Check(result.Success && result.JournalEntry == "JV-1" && api.Posts.Count == 1, "Salary payout creates one reviewable draft bank entry");
 Check(api.BankEntries[0]!["docstatus"]!.Value<int>() == 0 && api.Posts.All(url => !url.EndsWith("submit")), "Payout preparation never submits its bank entry");
+Check(api.Posts.Single().Contains("/api/v2/document/Payroll%20Entry/PR-1/method/make_bank_entry"), "Payout uses the API v2 document method instead of legacy run_doc_method");
 Check(api.Gets.Any(url => Uri.UnescapeDataString(url).Contains("reference_name")) && api.Gets.Any(url => Uri.UnescapeDataString(url).Contains("Bank Entry")), "Duplicate check uses linked bank/cash entries, not accrual journals");
 result = await api.Service.ExecuteAsync("PR-1", "payout", null, "Company A");
 Check(result.Success && api.Posts.Count == 1, "Existing payout reused without a duplicate POST");
@@ -135,7 +166,7 @@ sealed class FakeErp
         }
         if (url.EndsWith("frappe.client.submit")) Document["docstatus"] = 1;
         if (url.EndsWith("frappe.client.cancel")) Document["docstatus"] = 2;
-        if (url.EndsWith("run_doc_method")) BankEntries.Add(new JObject { ["name"] = "JV-1", ["docstatus"] = 0 });
+        if (url.Contains("/method/make_bank_entry")) BankEntries.Add(new JObject { ["name"] = "JV-1", ["docstatus"] = 0 });
         return "{\"message\":null}";
     }
     private Task<string> Delete(string url) { Deletes++; return Task.FromResult("{}"); }

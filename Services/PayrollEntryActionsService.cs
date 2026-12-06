@@ -114,7 +114,8 @@ public sealed class PayrollEntryActionsService(
                         throw new InvalidOperationException("Complete Salary Slip submission for all employees before preparing payout.");
                     // ERPNext's bank-entry method creates a draft journal, not a transfer.
                     // Do not retry this POST automatically if the connection is interrupted.
-                    await post("/api/method/run_doc_method", new { docs = doc.ToString(Formatting.None), method = "make_bank_entry", args = "{\"for_withheld_salaries\":false}" });
+                    await post("/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/make_bank_entry",
+                        new { for_withheld_salaries = false });
                     var bankEntry = await BankEntryAsync(id);
                     if (bankEntry == null) throw new InvalidOperationException("A payout draft could not be confirmed. Check ERPNext before retrying.");
                     return new(id, true, bankEntry["docstatus"]?.Value<int?>() == 0

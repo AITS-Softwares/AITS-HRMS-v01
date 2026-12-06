@@ -8,14 +8,20 @@ namespace Erp_Aits.Infrastructure.ErpNext
             string message,
             HttpStatusCode? statusCode = null,
             string? responseBody = null,
-            Exception? innerException = null)
+            Exception? innerException = null,
+            string? title = null,
+            string? exceptionType = null)
             : base(message, innerException)
         {
             StatusCode = statusCode;
             ResponseBody = responseBody;
+            Title = title;
+            ExceptionType = exceptionType;
         }
 
         public HttpStatusCode? StatusCode { get; }
         public string? ResponseBody { get; }
+        public string? Title { get; }
+        public string? ExceptionType { get; }
     }
 }

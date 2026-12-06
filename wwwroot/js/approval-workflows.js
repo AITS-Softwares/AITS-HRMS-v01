@@ -69,6 +69,11 @@
             if (!snapshot.configured) return;
             businessForms().forEach(form => {
                 form.querySelectorAll('input:not([type="hidden"]),select,textarea,button[type="submit"]').forEach(control => {
+                    const payrollEmployeeControl = control.matches('.payroll-employee-select,#selectAllPayrollEmployees,#keepPayrollEmployeesButton,#deletePayrollEmployeesButton');
+                    if (snapshot.canSelectPayrollEmployees && payrollEmployeeControl) {
+                        if (control.dataset.workflowLocked) { control.disabled = false; delete control.dataset.workflowLocked; }
+                        return;
+                    }
                     if (!snapshot.canEdit && !control.disabled) { control.dataset.workflowLocked = 'true'; control.disabled = true; }
                     else if (snapshot.canEdit && control.dataset.workflowLocked) { control.disabled = false; delete control.dataset.workflowLocked; }
                 });
@@ -86,7 +91,10 @@
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.message || 'Approval status could not load.');
                 data = result; state.textContent = result.configured ? result.state : 'No workflow';
-                showMessage(''); trigger.hidden = !result.configured;
+                const processingMessage = result.processingStatus === 'Failed'
+                    ? 'ERPNext payroll processing failed: ' + (result.processingError || 'Open ERPNext Error Log for details.')
+                    : result.processingStatus === 'Queued' ? 'ERPNext payroll processing is queued. Refresh after it finishes; do not submit again.' : '';
+                showMessage(processingMessage); trigger.hidden = !result.configured;
                 panel.querySelector('.wf-pending').textContent = result.pendingRoles.length ? 'Next action roles: ' + result.pendingRoles.join(', ')
                     : result.configured ? 'No further approval action is pending.' : 'No active workflow is configured for this module in ERPNext.';
                 for (const action of result.actions) {
@@ -95,11 +103,18 @@
                 }
                 const processing = panel.querySelector('.wf-payroll-processing');
                 if (processing && result.canProcess) processing.querySelectorAll('form').forEach(form => {
+                    const kind = form.dataset.processingAction;
+                    if (result.processingStatus === 'Queued') return;
+                    if (kind === 'create-slips' && result.salarySlipsCreated) return;
+                    if (kind === 'submit-slips' && (!result.salarySlipsCreated || result.salarySlipsSubmitted)) return;
+                    if (kind === 'payout' && !result.salarySlipsSubmitted) return;
                     const button = document.createElement('button'); button.type = 'button'; button.setAttribute('role', 'menuitem');
                     button.textContent = form.querySelector('button').textContent;
                     button.addEventListener('click', () => {
                         closeMenu();
                         if (dirty) { showMessage('Save your changes before processing payroll.'); return; }
+                        button.disabled = true; trigger.disabled = true;
+                        showMessage('Request sent to ERPNext. Keep this page open and do not submit again.');
                         form.requestSubmit();
                     });
                     actions.append(button);
@@ -122,6 +137,9 @@
             const payload = new FormData(actionForm);
             payload.set('module', panel.dataset.module); payload.set('id', panel.dataset.recordId);
             payload.set('action', action); payload.set('modified', data.modified); payload.set('note', comment);
+            if (panel.dataset.module === 'Payroll Entry') {
+                document.querySelectorAll('.payroll-employee-select:checked').forEach(checkbox => payload.append('selectedEmployees', checkbox.value));
+            }
             try {
                 const response = await fetch(panel.dataset.applyUrl, { method: 'POST', body: payload, headers: { Accept: 'application/json' } });
                 const result = await response.json();
@@ -150,8 +168,9 @@
             const form = businessForms()[0];
             if (form) form.after(panel); else document.querySelector('.employee-details-shell')?.append(panel);
             businessForms().forEach(form => {
-                form.addEventListener('input', event => { if (event.isTrusted) dirty = true; });
-                form.addEventListener('change', event => { if (event.isTrusted) dirty = true; });
+                const isProcessingSelection = target => target?.matches?.('.payroll-employee-select,#selectAllPayrollEmployees');
+                form.addEventListener('input', event => { if (event.isTrusted && !isProcessingSelection(event.target)) dirty = true; });
+                form.addEventListener('change', event => { if (event.isTrusted && !isProcessingSelection(event.target)) dirty = true; });
             });
             load();
         };

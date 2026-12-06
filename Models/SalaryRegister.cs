@@ -12,6 +12,7 @@ namespace Erp_Aits.Models
         public decimal ExchangeRate { get; set; } = 1;
         public string PayrollPayableAccount { get; set; } = "";
         public string Status { get; set; } = "Draft";
+        public string WorkflowState { get; set; } = "";
         public bool SalarySlipBasedOnTimesheet { get; set; }
         public string PayrollFrequency { get; set; } = "Monthly";
         public DateTime StartDate { get; set; } = DateTime.Today;

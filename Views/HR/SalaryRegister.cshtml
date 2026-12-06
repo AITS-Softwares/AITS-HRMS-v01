@@ -28,7 +28,7 @@
     .salary-register__code { color:#1d4ed8; font-weight:700; }
     .salary-register__muted { color:#64748b; }
     .salary-register__status { border-radius:999px; padding:4px 9px; font-size:12px; font-weight:750; display:inline-block; }
-    .status-draft { color:#475569; background:#e2e8f0; }.status-submitted { color:#166534; background:#dcfce7; }.status-cancelled,.status-failed { color:#b91c1c; background:#fee2e2; }.status-queued { color:#92400e; background:#fef3c7; }
+    .status-draft { color:#475569; background:#e2e8f0; }.status-submitted,.status-approved { color:#166534; background:#dcfce7; }.status-cancelled,.status-failed,.status-rejected { color:#b91c1c; background:#fee2e2; }.status-queued,.status-pending-review { color:#92400e; background:#fef3c7; }.salary-register__error{display:block;max-width:260px;margin-top:5px;color:#b91c1c;font-size:11px;line-height:1.35}
     .salary-register__empty { padding:72px 20px; text-align:center; color:#64748b; }
     .salary-register__empty strong { display:block; color:#172033; font-size:17px; margin-bottom:6px; }
     @@media (max-width:720px) { .salary-register__head { align-items:flex-start; flex-direction:column; }.salary-register__summary { grid-template-columns:1fr; } }
@@ -55,8 +55,8 @@
 
     <section class="salary-register__summary">
         <div class="salary-register__metric"><span>Total registers</span><strong>@Model.Count()</strong></div>
-        <div class="salary-register__metric"><span>Draft registers</span><strong>@Model.Count(x => string.Equals(x.Status, "Draft", StringComparison.OrdinalIgnoreCase))</strong></div>
-        <div class="salary-register__metric"><span>Submitted registers</span><strong>@Model.Count(x => string.Equals(x.Status, "Submitted", StringComparison.OrdinalIgnoreCase))</strong></div>
+        <div class="salary-register__metric"><span>Draft documents</span><strong>@Model.Count(x => x.DocStatus == 0)</strong></div>
+        <div class="salary-register__metric"><span>Submitted documents</span><strong>@Model.Count(x => x.DocStatus == 1)</strong></div>
     </section>
 
     <form id="payrollEntryActionsForm" asp-controller="PayrollEntryActions" asp-action="Execute" asp-antiforgery="false" method="post">
@@ -87,11 +87,15 @@
         @if (!bulkAccess.CanEdit) { <p class="payroll-permission-note">Payroll changes require administrator or payroll edit permission.</p> }
         @if (Model.Any())
         {
-            <div class="table-responsive"><table class="table"><thead><tr><th class="payroll-checkbox-cell"><input type="checkbox" id="payrollSelectAll" aria-label="Select all visible Payroll Entries" disabled="@(!bulkAccess.CanView)" /></th><th>Register</th><th>Company</th><th>Payroll Period</th><th>Frequency</th><th>Employees</th><th>Status</th></tr></thead><tbody>
+            <div class="table-responsive"><table class="table"><thead><tr><th class="payroll-checkbox-cell"><input type="checkbox" id="payrollSelectAll" aria-label="Select all visible Payroll Entries" disabled="@(!bulkAccess.CanView)" /></th><th>Register</th><th>Company</th><th>Payroll Period</th><th>Employees</th><th>Approval</th><th>Document</th><th>Processing</th></tr></thead><tbody>
             @foreach (var item in Model)
             {
-                var statusClass = "status-" + (item.Status ?? "Draft").ToLowerInvariant().Replace(" ", "-");
-                <tr data-payroll-entry-id="@item.Name" data-docstatus="@item.DocStatus"><td class="payroll-checkbox-cell"><input type="checkbox" name="ids" value="@item.Name" class="payroll-row-select" aria-label="Select @item.Name" disabled="@(!bulkAccess.CanView)" /></td><td class="salary-register__code"><a data-payroll-detail-link asp-action="PayrollEntryDetails" asp-route-id="@item.Name">@item.Name</a></td><td>@item.Company</td><td><div>@item.StartDate.ToString("dd MMM yyyy") - @item.EndDate.ToString("dd MMM yyyy")</div><small class="salary-register__muted">Posted @item.PostingDate.ToString("dd MMM yyyy")</small></td><td>@item.PayrollFrequency</td><td>@(item.NumberOfEmployees?.ToString() ?? "-")</td><td><span class="salary-register__status @statusClass">@item.Status</span></td></tr>
+                var processingClass = "status-" + (item.Status ?? "Draft").ToLowerInvariant().Replace(" ", "-");
+                var approval = string.IsNullOrWhiteSpace(item.WorkflowState) ? "No workflow" : item.WorkflowState;
+                var approvalClass = "status-" + approval.ToLowerInvariant().Replace(" ", "-");
+                var documentStatus = item.DocStatus == 1 ? "Submitted" : item.DocStatus == 2 ? "Cancelled" : "Draft";
+                var documentClass = "status-" + documentStatus.ToLowerInvariant();
+                <tr data-payroll-entry-id="@item.Name" data-docstatus="@item.DocStatus"><td class="payroll-checkbox-cell"><input type="checkbox" name="ids" value="@item.Name" class="payroll-row-select" aria-label="Select @item.Name" disabled="@(!bulkAccess.CanView)" /></td><td class="salary-register__code"><a data-payroll-detail-link asp-action="PayrollEntryDetails" asp-route-id="@item.Name">@item.Name</a></td><td>@item.Company</td><td><div>@item.StartDate.ToString("dd MMM yyyy") - @item.EndDate.ToString("dd MMM yyyy")</div><small class="salary-register__muted">Posted @item.PostingDate.ToString("dd MMM yyyy") · @item.PayrollFrequency</small></td><td>@(item.NumberOfEmployees?.ToString() ?? "-")</td><td><span class="salary-register__status @approvalClass">@approval</span></td><td><span class="salary-register__status @documentClass">@documentStatus</span></td><td><span class="salary-register__status @processingClass">@item.Status</span>@if(!string.IsNullOrWhiteSpace(item.ErrorMessage)){<small class="salary-register__error" title="@item.ErrorMessage">@item.ErrorMessage</small>}</td></tr>
             }
             </tbody></table></div>
         }

@@ -4,6 +4,8 @@ const vm = require('node:vm');
 const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../wwwroot/js/payroll-entry-actions.js'), 'utf8');
+const approvalSource = fs.readFileSync(path.join(__dirname, '../../wwwroot/js/approval-workflows.js'), 'utf8');
+const payrollDetailSource = fs.readFileSync(path.join(__dirname, '../../Views/HR/CreateSalaryRegister.cshtml'), 'utf8');
 
 function setup() {
     function element(extra = {}) {
@@ -100,4 +102,13 @@ test('export allows another action without locking the page', () => {
     assert.equal(s.submissions(), 1);
     s.nodes.payrollActionDismiss.fire('click');
     assert.equal(s.submissions(), 1);
+});
+
+test('payroll employee selection does not trigger the unsaved-form approval guard', () => {
+    assert.match(approvalSource, /\.payroll-employee-select,#selectAllPayrollEmployees/);
+    assert.match(approvalSource, /snapshot\.canSelectPayrollEmployees/);
+    assert.match(approvalSource, /#keepPayrollEmployeesButton,#deletePayrollEmployeesButton/);
+    assert.doesNotMatch(payrollDetailSource, /getEmployeesButton\.textContent\s*=\s*'Save'/);
+    assert.match(payrollDetailSource, /Keep Selected Employees/);
+    assert.match(payrollDetailSource, /Pending Review/);
 });

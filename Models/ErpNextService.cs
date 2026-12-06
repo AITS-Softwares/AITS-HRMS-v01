@@ -435,16 +435,23 @@ namespace Erp_Aits.Services
             EnsureConfigured();
             string json = Newtonsoft.Json.JsonConvert.SerializeObject(payload);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            var response = await _httpClient.PostAsync(url, content);
-            string responseContent = await response.Content.ReadAsStringAsync();
-
-            if (!response.IsSuccessStatusCode)
+            try
             {
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {responseContent}");
+                var response = await _httpClient.PostAsync(url, content);
+                string responseContent = await response.Content.ReadAsStringAsync();
+                if (!response.IsSuccessStatusCode)
+                    throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
+                return responseContent;
             }
-
-            return responseContent;
+            catch (ErpNextApiException) { throw; }
+            catch (TaskCanceledException ex)
+            {
+                throw new ErpNextApiException("ERPNext request timed out. Refresh the record to confirm its current status before retrying the action.", null, null, ex);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new ErpNextApiException("Could not connect to ERPNext. Check the ERPNext site and API connection, then refresh before retrying.", null, null, ex);
+            }
         }
 
 
@@ -485,9 +492,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception(
-                    $"ERPNext returned {(int)response.StatusCode}: {responseContent}"
-                );
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
             return responseContent;
@@ -506,7 +511,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {responseContent}");
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
             return responseContent;
@@ -539,9 +544,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception(
-                    $"ERPNext returned {(int)response.StatusCode}: {responseContent}"
-                );
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
             return responseContent;
@@ -573,7 +576,7 @@ namespace Erp_Aits.Services
 
                     if (!response.IsSuccessStatusCode)
                     {
-                        throw new Exception($"ERPNext returned {(int)response.StatusCode} for {fullUrl}: {content}");
+                        throw ErpNextErrorFormatter.ToException(response.StatusCode, content);
                     }
 
                     return content;
@@ -651,7 +654,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {responseContent}");
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
             return responseContent;
@@ -677,7 +680,7 @@ namespace Erp_Aits.Services
             var response = await _httpClient.PostAsync("/api/method/upload_file", content);
             var responseContent = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {responseContent}");
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             return responseContent;
         }
 
@@ -731,7 +734,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {responseContent}");
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
             return responseContent;
@@ -748,7 +751,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {responseContent}");
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
             return responseContent;
@@ -762,7 +765,7 @@ namespace Erp_Aits.Services
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new Exception($"ERPNext returned {(int)response.StatusCode}: {content}");
+                throw ErpNextErrorFormatter.ToException(response.StatusCode, content);
             }
 
             return content;
