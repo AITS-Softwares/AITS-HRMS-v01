@@ -1,6 +1,7 @@
 using System.Text;
 using Erp_Aits.Models;
 using Erp_Aits.Services;
+using Erp_Aits.Infrastructure.ErpNext;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -8,7 +9,8 @@ using Newtonsoft.Json.Linq;
 namespace Erp_Aits.Controllers;
 
 public sealed class PayrollEntryActionsController(ErpNextService erpNext, PayrollEntryPermissions permissions,
-    ErpNextApprovalWorkflows workflows, WorkflowAppAccess workflowAccess) : Controller
+    ErpNextApprovalWorkflows workflows, WorkflowAppAccess workflowAccess,
+    ErpNextConnectionResolver connectionResolver) : Controller
 {
     [HttpPost("/HR/PayrollEntryActions")]
     [ValidateAntiForgeryToken]
@@ -24,7 +26,9 @@ public sealed class PayrollEntryActionsController(ErpNextService erpNext, Payrol
         string[] selected;
         try { selected = PayrollEntryActionsService.ValidateSelection(ids); }
         catch (InvalidOperationException ex) { TempData["ErpNextError"] = ex.Message; return RedirectToAction("PayrollEntry", "HR"); }
-        var service = new PayrollEntryActionsService(erpNext.GetAsync, erpNext.PostMethodAsync, erpNext.DeleteAsync);
+        var service = new PayrollEntryActionsService(
+            erpNext.GetAsync, erpNext.PostMethodAsync, erpNext.DeleteAsync,
+            connectionResolver.Resolve().TenantScope);
         if (action == "export")
         {
             try

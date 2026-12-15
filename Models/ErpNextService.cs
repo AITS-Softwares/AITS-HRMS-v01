@@ -384,6 +384,7 @@ namespace Erp_Aits.Services
         private readonly string _baseUrl;
         private readonly IConfiguration _configuration;
         private readonly bool _isConfigured;
+        private readonly string _erpNextCompany;
 
         // Constructor 1: ASP.NET Core Dependency Injection / Typed HttpClient
         public ErpNextService(HttpClient httpClient, IConfiguration configuration, ErpNextConnectionResolver connectionResolver)
@@ -393,6 +394,7 @@ namespace Erp_Aits.Services
             _baseUrl = connection.BaseUrl;
             string apiKey = connection.ApiKey;
             string apiSecret = connection.ApiSecret;
+            _erpNextCompany = connection.ErpNextCompany;
 
             _httpClient = httpClient;
             //if (_httpClient.BaseAddress == null && !string.IsNullOrEmpty(_baseUrl))
@@ -433,6 +435,7 @@ namespace Erp_Aits.Services
         public async Task<string> PostMethodAsync(string url, object payload)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             string json = Newtonsoft.Json.JsonConvert.SerializeObject(payload);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
             try
@@ -441,6 +444,7 @@ namespace Erp_Aits.Services
                 string responseContent = await response.Content.ReadAsStringAsync();
                 if (!response.IsSuccessStatusCode)
                     throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
+                ValidateCompany(url, responseContent);
                 return responseContent;
             }
             catch (ErpNextApiException) { throw; }
@@ -484,6 +488,7 @@ namespace Erp_Aits.Services
     Dictionary<string, string> formData)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             var content = new FormUrlEncodedContent(formData);
 
             var response = await _httpClient.PostAsync(url, content);
@@ -495,6 +500,7 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
+            ValidateCompany(url, responseContent);
             return responseContent;
         }
 
@@ -504,6 +510,7 @@ namespace Erp_Aits.Services
         public async Task<string> PostFormUrlEncodedAsync(string url, Dictionary<string, string> formData)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             using var content = new FormUrlEncodedContent(formData);
 
             var response = await _httpClient.PostAsync(url, content);
@@ -514,6 +521,7 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
+            ValidateCompany(url, responseContent);
             return responseContent;
         }
 
@@ -533,6 +541,7 @@ namespace Erp_Aits.Services
     Dictionary<string, string> formData)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             var content =
                 new FormUrlEncodedContent(formData);
 
@@ -547,6 +556,7 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
+            ValidateCompany(url, responseContent);
             return responseContent;
         }
 
@@ -565,6 +575,7 @@ namespace Erp_Aits.Services
         public async Task<string> GetAsync(string url)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.ScopeCompanyListRequest(url, _erpNextCompany);
             string fullUrl = BuildDebugUrl(url);
 
             for (var attempt = 1; attempt <= 3; attempt++)
@@ -579,6 +590,7 @@ namespace Erp_Aits.Services
                         throw ErpNextErrorFormatter.ToException(response.StatusCode, content);
                     }
 
+                    ValidateCompany(url, content);
                     return content;
                 }
                 catch (HttpRequestException) when (attempt < 3)
@@ -624,6 +636,9 @@ namespace Erp_Aits.Services
                 throw new InvalidOperationException("ERPNext connection is unavailable. Open API Config and save the ERPNext site URL, API key, and API secret again.");
         }
 
+        private void ValidateCompany(string url, string response) =>
+            ErpNextRequestGuard.EnsureCompanyBoundary(url, response, _erpNextCompany);
+
         //public async Task<string> PostAsync(string url, object payload)
         //{
         //    string json = JsonConvert.SerializeObject(payload);
@@ -644,6 +659,7 @@ namespace Erp_Aits.Services
         public async Task<string> PostAsync(string url, object payload)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             // Wrap the payload in a "data" wrapper as required by ERPNext Resource API
             var wrappedPayload = new { data = payload };
             string json = JsonConvert.SerializeObject(wrappedPayload);
@@ -657,6 +673,7 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
+            ValidateCompany(url, responseContent);
             return responseContent;
         }
 
@@ -681,6 +698,7 @@ namespace Erp_Aits.Services
             var responseContent = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
+            ValidateCompany("/api/method/upload_file", responseContent);
             return responseContent;
         }
 
@@ -723,6 +741,7 @@ namespace Erp_Aits.Services
         private async Task<string> SendJsonAsync(HttpMethod method, string url, object payload)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             string json = payload is string rawJson ? rawJson : JsonConvert.SerializeObject(payload);
             using var request = new HttpRequestMessage(method, url)
             {
@@ -737,12 +756,14 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
+            ValidateCompany(url, responseContent);
             return responseContent;
         }
 
         public async Task<string> PutAsync(string url, object payload)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             string json = JsonConvert.SerializeObject(payload);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
@@ -754,12 +775,14 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, responseContent);
             }
 
+            ValidateCompany(url, responseContent);
             return responseContent;
         }
 
         public async Task<string> DeleteAsync(string url)
         {
             EnsureConfigured();
+            url = ErpNextRequestGuard.RequireRelativeApiPath(url);
             var response = await _httpClient.DeleteAsync(url);
             string content = await response.Content.ReadAsStringAsync();
 
@@ -768,6 +791,7 @@ namespace Erp_Aits.Services
                 throw ErpNextErrorFormatter.ToException(response.StatusCode, content);
             }
 
+            ValidateCompany(url, content);
             return content;
         }
 

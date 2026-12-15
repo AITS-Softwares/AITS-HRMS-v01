@@ -160,7 +160,7 @@ namespace Erp_Aits.Services
                 // The list screen only needs the most recent entries.  Reading the entire
                 // checkin history can block the request while ERP data is being refreshed.
                 string query = @"SELECT TOP (1000) Id, EmployeeCheckinCode, Employee, EmployeeName, Time, LogType
-                                  FROM EmployeeCheckins WITH (READPAST)
+                                  FROM EmployeeCheckins WITH (READPAST, READCOMMITTEDLOCK)
                                   WHERE IsDeleted = 0
                                   ORDER BY Time DESC, Id DESC";
 

@@ -33,6 +33,14 @@ namespace Erp_Aits.Controllers
             ViewData["Title"] = "HRMS Dashboard";
             ViewData["Module"] = "HRMS Overview";
             ViewData["Icon"] = "chart-line";
+            if (!_configuration.GetValue<bool>("CompanyIsolation:EnableLegacyUnscopedDashboard"))
+            {
+                return View(new HrmDashboardViewModel
+                {
+                    IsLive = false,
+                    DataMessage = "Company-isolated dashboard metrics will appear after the tenant-safe ERP dashboard is enabled. HRMS modules remain available from the navigation menu."
+                });
+            }
             try
             {
                 var dashboard = BuildDashboard();

@@ -346,7 +346,7 @@ ALTER TABLE dbo.Attendances ADD Department NVARCHAR(255) NULL;", conn) { Command
             var records = new List<Attendance>();
             using (var conn = new SqlConnection(_connectionString))
             {
-                string query = "SET LOCK_TIMEOUT 5000; SELECT Id, ErpNextId, DocStatus, AttendanceCode, Employee, EmployeeName, Department, Company, AttendanceDate, Status, Shift, LateEntry, EarlyExit FROM Attendances WITH (READPAST) WHERE IsDeleted = 0";
+                string query = "SET LOCK_TIMEOUT 5000; SELECT Id, ErpNextId, DocStatus, AttendanceCode, Employee, EmployeeName, Department, Company, AttendanceDate, Status, Shift, LateEntry, EarlyExit FROM Attendances WITH (READPAST, READCOMMITTEDLOCK) WHERE IsDeleted = 0";
 
                 if (!string.IsNullOrEmpty(employeeFilter))
                     query += " AND (Employee LIKE @Employee OR EmployeeName LIKE @Employee)";

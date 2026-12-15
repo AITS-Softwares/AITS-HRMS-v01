@@ -36,8 +36,15 @@ public sealed class ErpConnectionsResultFilter(ErpConnectionsCatalog catalog, ID
                 name = model?.GetType().GetProperty("Name")?.GetValue(model)?.ToString();
             if (definition != null && !string.IsNullOrWhiteSpace(name) && catalog.Page(definition.Doctype) != null)
             {
+                var company = context.HttpContext.GetCompanyContext();
+                if (company?.HasVerifiedErpMapping != true)
+                {
+                    await next();
+                    return;
+                }
                 var target = new ErpConnectionsContext(definition.Doctype, name, action.ControllerName, action.ActionName,
-                    SessionKey(context.HttpContext), DateTime.UtcNow.AddHours(2));
+                    SessionKey(context.HttpContext), DateTime.UtcNow.AddHours(2), company.CompanyId,
+                    company.AuthorizationRevision, company.ConfigurationRevision, company.ErpNextCompany!);
                 view.ViewData["ErpConnectionsTarget"] = new ErpConnectionsTarget(_protector.Protect(JsonConvert.SerializeObject(target)), definition.Doctype, name, definition.BaselineConnections);
             }
         }

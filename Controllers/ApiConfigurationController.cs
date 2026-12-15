@@ -1,206 +1,266 @@
 using System.Net.Http.Headers;
+using Erp_Aits.Infrastructure.ErpNext;
 using Erp_Aits.Models;
+using Erp_Aits.Services;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Newtonsoft.Json.Linq;
 
-namespace Erp_Aits.Controllers
+namespace Erp_Aits.Controllers;
+
+public sealed class ApiConfigurationController : Controller
 {
-    public class ApiConfigurationController : Controller
+    private readonly string _connectionString;
+    private readonly IDataProtector _protector;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly ILogger<ApiConfigurationController> _logger;
+
+    public ApiConfigurationController(
+        IConfiguration configuration,
+        IDataProtectionProvider dataProtectionProvider,
+        IHttpClientFactory httpClientFactory,
+        ILogger<ApiConfigurationController> logger)
     {
-        private const int ConfigurationId = 1;
-        private readonly string _connectionString;
-        private readonly IDataProtector _protector;
-        private readonly IHttpClientFactory _httpClientFactory;
-        private readonly ILogger<ApiConfigurationController> _logger;
+        _connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("Default database connection is not configured.");
+        _protector = dataProtectionProvider.CreateProtector("Erp_Aits.ApiConfiguration.v1");
+        _httpClientFactory = httpClientFactory;
+        _logger = logger;
+    }
 
-        public ApiConfigurationController(
-            IConfiguration configuration,
-            IDataProtectionProvider dataProtectionProvider,
-            IHttpClientFactory httpClientFactory,
-            ILogger<ApiConfigurationController> logger)
+    [HttpGet]
+    public async Task<IActionResult> Index()
+    {
+        var company = RequireCompanyAdmin();
+        var configuration = await GetConfigurationAsync(company.CompanyId);
+        return View(configuration ?? new ErpNextApiConfigurationViewModel());
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Save(ErpNextApiConfigurationViewModel model)
+    {
+        var company = RequireCompanyAdmin();
+        var current = await GetConfigurationAsync(company.CompanyId);
+        model.ConnectionName = string.IsNullOrWhiteSpace(model.ConnectionName) ? "Primary ERPNext" : model.ConnectionName.Trim();
+        model.SiteUrl = NormalizeSiteUrl(model.SiteUrl);
+        model.ErpNextCompany = model.ErpNextCompany?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(model.SiteUrl))
+            ModelState.AddModelError(nameof(model.SiteUrl), "Enter a valid HTTP or HTTPS ERPNext site URL.");
+        if (string.IsNullOrWhiteSpace(model.ErpNextCompany))
+            ModelState.AddModelError(nameof(model.ErpNextCompany), "Enter the exact ERPNext Company name for this HRMS company.");
+        if (current is null && string.IsNullOrWhiteSpace(model.ApiKey))
+            ModelState.AddModelError(nameof(model.ApiKey), "API key is required for the first saved connection.");
+        if (current is null && string.IsNullOrWhiteSpace(model.ApiSecret))
+            ModelState.AddModelError(nameof(model.ApiSecret), "API secret is required for the first saved connection.");
+
+        if (!ModelState.IsValid)
         {
-            _connectionString = configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException("Default database connection is not configured.");
-            _protector = dataProtectionProvider.CreateProtector("Erp_Aits.ApiConfiguration.v1");
-            _httpClientFactory = httpClientFactory;
-            _logger = logger;
+            model.HasSavedApiKey = current?.HasSavedApiKey ?? false;
+            model.HasSavedApiSecret = current?.HasSavedApiSecret ?? false;
+            return View("Index", model);
         }
 
-        [HttpGet]
-        public async Task<IActionResult> Index()
+        var apiKey = string.IsNullOrWhiteSpace(model.ApiKey)
+            ? await GetProtectedValueAsync(company.CompanyId, "ApiKeyProtected") : model.ApiKey.Trim();
+        var apiSecret = string.IsNullOrWhiteSpace(model.ApiSecret)
+            ? await GetProtectedValueAsync(company.CompanyId, "ApiSecretProtected") : model.ApiSecret.Trim();
+        if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(apiSecret))
         {
-            var configuration = await GetConfigurationAsync();
-            return View(configuration ?? new ErpNextApiConfigurationViewModel());
+            ModelState.AddModelError(string.Empty, "Save both an API key and secret before testing the connection.");
+            return View("Index", model);
         }
 
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Save(ErpNextApiConfigurationViewModel model)
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(HttpContext.RequestAborted);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(HttpContext.RequestAborted);
+        try
         {
-            var current = await GetConfigurationAsync();
-            model.ConnectionName = string.IsNullOrWhiteSpace(model.ConnectionName) ? "Primary ERPNext" : model.ConnectionName.Trim();
-            model.SiteUrl = NormalizeSiteUrl(model.SiteUrl);
-
-            if (string.IsNullOrWhiteSpace(model.SiteUrl))
-                ModelState.AddModelError(nameof(model.SiteUrl), "Enter a valid ERPNext site URL.");
-            if (current is null && string.IsNullOrWhiteSpace(model.ApiKey))
-                ModelState.AddModelError(nameof(model.ApiKey), "API key is required for the first saved connection.");
-            if (current is null && string.IsNullOrWhiteSpace(model.ApiSecret))
-                ModelState.AddModelError(nameof(model.ApiSecret), "API secret is required for the first saved connection.");
-
-            if (!ModelState.IsValid)
+            int configurationId;
+            await using (var command = new SqlCommand("""
+                DECLARE @ConfigurationId int;
+                SELECT @ConfigurationId=Id FROM dbo.ErpNextApiConfigurations WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId=@CompanyId;
+                IF @ConfigurationId IS NULL
+                BEGIN
+                    -- This legacy table has a manually allocated primary key,
+                    -- not an IDENTITY column. Allocate it while the transaction
+                    -- holds the table/key lock so concurrent saves cannot clash.
+                    SELECT @ConfigurationId = ISNULL(MAX(Id), 0) + 1
+                    FROM dbo.ErpNextApiConfigurations WITH (TABLOCKX, HOLDLOCK);
+                    INSERT dbo.ErpNextApiConfigurations
+                        (Id, CompanyId, ConnectionName, SiteUrl, ApiKeyProtected, ApiSecretProtected, IsVerified, IsEnabled, ConfigurationRevision, LastUpdatedAt)
+                    VALUES (@ConfigurationId, @CompanyId, @ConnectionName, @SiteUrl, @ApiKeyProtected, @ApiSecretProtected, 0, 1, 1, SYSUTCDATETIME());
+                END
+                ELSE
+                    UPDATE dbo.ErpNextApiConfigurations SET ConnectionName=@ConnectionName, SiteUrl=@SiteUrl,
+                        ApiKeyProtected=@ApiKeyProtected, ApiSecretProtected=@ApiSecretProtected,
+                        IsVerified=0, IsEnabled=1, ConfigurationRevision=ConfigurationRevision+1,
+                        LastUpdatedAt=SYSUTCDATETIME() WHERE Id=@ConfigurationId AND CompanyId=@CompanyId;
+                SELECT @ConfigurationId;
+                """, connection, transaction))
             {
-                model.HasSavedApiKey = current?.HasSavedApiKey ?? false;
-                model.HasSavedApiSecret = current?.HasSavedApiSecret ?? false;
-                return View("Index", model);
+                command.Parameters.AddWithValue("@CompanyId", company.CompanyId);
+                command.Parameters.AddWithValue("@ConnectionName", model.ConnectionName);
+                command.Parameters.AddWithValue("@SiteUrl", model.SiteUrl);
+                command.Parameters.AddWithValue("@ApiKeyProtected", _protector.Protect(apiKey));
+                command.Parameters.AddWithValue("@ApiSecretProtected", _protector.Protect(apiSecret));
+                configurationId = Convert.ToInt32(await command.ExecuteScalarAsync(HttpContext.RequestAborted));
             }
 
-            var apiKey = string.IsNullOrWhiteSpace(model.ApiKey) ? await GetProtectedValueAsync("ApiKeyProtected") : model.ApiKey.Trim();
-            var apiSecret = string.IsNullOrWhiteSpace(model.ApiSecret) ? await GetProtectedValueAsync("ApiSecretProtected") : model.ApiSecret.Trim();
+            await using (var mapping = new SqlCommand("""
+                MERGE dbo.CompanyErpMappings WITH (HOLDLOCK) AS target
+                USING (SELECT @CompanyId CompanyId) AS source ON target.CompanyId=source.CompanyId
+                WHEN MATCHED THEN UPDATE SET ConfigurationId=@ConfigurationId, SiteUrlNormalized=@SiteUrlNormalized,
+                    ErpNextCompany=@ErpNextCompany, IsVerified=0, VerifiedBy=NULL, VerifiedAtUtc=NULL,
+                    Revision=Revision+1, UpdatedAtUtc=SYSUTCDATETIME()
+                WHEN NOT MATCHED THEN INSERT
+                    (CompanyId, ConfigurationId, SiteUrlNormalized, ErpNextCompany, IsVerified)
+                    VALUES (@CompanyId, @ConfigurationId, @SiteUrlNormalized, @ErpNextCompany, 0);
+                """, connection, transaction))
+            {
+                mapping.Parameters.AddWithValue("@CompanyId", company.CompanyId);
+                mapping.Parameters.AddWithValue("@ConfigurationId", configurationId);
+                mapping.Parameters.AddWithValue("@SiteUrlNormalized", model.SiteUrl.ToLowerInvariant());
+                mapping.Parameters.AddWithValue("@ErpNextCompany", model.ErpNextCompany);
+                await mapping.ExecuteNonQueryAsync(HttpContext.RequestAborted);
+            }
+
+            await transaction.CommitAsync(HttpContext.RequestAborted);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(HttpContext.RequestAborted);
+            throw;
+        }
+
+        TempData["Success"] = "This company's ERPNext connection was saved. Test it to activate the mapping.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TestSavedConnection()
+    {
+        var company = RequireCompanyAdmin();
+        var configuration = await GetConfigurationAsync(company.CompanyId);
+        if (configuration is null)
+        {
+            TempData["Error"] = "Save this company's ERPNext connection details before testing.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        try
+        {
+            var apiKey = await GetProtectedValueAsync(company.CompanyId, "ApiKeyProtected");
+            var apiSecret = await GetProtectedValueAsync(company.CompanyId, "ApiSecretProtected");
             if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(apiSecret))
-            {
-                ModelState.AddModelError(string.Empty, "Save both an API key and secret before testing the connection.");
-                return View("Index", model);
-            }
+                throw new InvalidOperationException("Saved API credentials are unavailable. Save the connection again.");
 
-            await EnsureTableAsync();
-            await using var connection = new SqlConnection(_connectionString);
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(@"
-MERGE dbo.ErpNextApiConfigurations AS target
-USING (SELECT @Id AS Id) AS source ON target.Id = source.Id
-WHEN MATCHED THEN UPDATE SET ConnectionName = @ConnectionName, SiteUrl = @SiteUrl,
-    ApiKeyProtected = @ApiKeyProtected, ApiSecretProtected = @ApiSecretProtected,
-    IsVerified = 0, LastUpdatedAt = SYSUTCDATETIME()
-WHEN NOT MATCHED THEN INSERT (Id, ConnectionName, SiteUrl, ApiKeyProtected, ApiSecretProtected, IsVerified, LastUpdatedAt)
-    VALUES (@Id, @ConnectionName, @SiteUrl, @ApiKeyProtected, @ApiSecretProtected, 0, SYSUTCDATETIME());", connection);
-            command.Parameters.AddWithValue("@Id", ConfigurationId);
-            command.Parameters.AddWithValue("@ConnectionName", model.ConnectionName);
-            command.Parameters.AddWithValue("@SiteUrl", model.SiteUrl);
-            command.Parameters.AddWithValue("@ApiKeyProtected", _protector.Protect(apiKey));
-            command.Parameters.AddWithValue("@ApiSecretProtected", _protector.Protect(apiSecret));
-            await command.ExecuteNonQueryAsync();
+            using var client = _httpClientFactory.CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(30);
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("token", $"{apiKey}:{apiSecret}");
+            client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-            TempData["Success"] = "ERPNext connection details saved securely.";
-            return RedirectToAction(nameof(Index));
+            var signedInAs = await GetMessageAsync(client, configuration.SiteUrl + "/api/method/frappe.auth.get_logged_user");
+            var companyUrl = configuration.SiteUrl + "/api/resource/Company/" + Uri.EscapeDataString(configuration.ErpNextCompany);
+            await GetMessageAsync(client, companyUrl, responseProperty: "data");
+
+            await UpdateTestResultAsync(company.CompanyId, true, signedInAs, company.ActorEmail);
+            TempData["Success"] = $"ERPNext mapping verified for {configuration.ErpNextCompany}. Signed in as {signedInAs}.";
         }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> TestSavedConnection()
+        catch (Exception ex)
         {
-            var configuration = await GetConfigurationAsync();
-            if (configuration is null)
-            {
-                TempData["Error"] = "Save the ERPNext connection details before testing.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            try
-            {
-                var apiKey = await GetProtectedValueAsync("ApiKeyProtected");
-                var apiSecret = await GetProtectedValueAsync("ApiSecretProtected");
-                if (string.IsNullOrWhiteSpace(apiKey) || string.IsNullOrWhiteSpace(apiSecret))
-                    throw new InvalidOperationException("Saved API credentials are unavailable. Save the connection again.");
-
-                using var client = _httpClientFactory.CreateClient();
-                client.Timeout = TimeSpan.FromSeconds(30);
-                using var request = new HttpRequestMessage(HttpMethod.Get, configuration.SiteUrl.TrimEnd('/') + "/api/method/frappe.auth.get_logged_user");
-                request.Headers.Authorization = new AuthenticationHeaderValue("token", $"{apiKey}:{apiSecret}");
-                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-                using var response = await client.SendAsync(request);
-                var responseBody = await response.Content.ReadAsStringAsync();
-                if (!response.IsSuccessStatusCode)
-                    throw new InvalidOperationException($"ERPNext returned {(int)response.StatusCode} ({response.ReasonPhrase}).");
-
-                var signedInAs = JObject.Parse(responseBody)["message"]?.ToString();
-                var tester = string.IsNullOrWhiteSpace(signedInAs) ? "the configured ERPNext user" : signedInAs;
-                await UpdateTestResultAsync(true, tester);
-                TempData["Success"] = $"ERPNext connection verified. Signed in as {tester}.";
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "ERPNext connection test failed.");
-                await UpdateTestResultAsync(false, null);
-                TempData["Error"] = "ERPNext connection could not be verified. " + ex.Message;
-            }
-
-            return RedirectToAction(nameof(Index));
+            _logger.LogWarning(ex, "ERPNext connection test failed for company {CompanyId}.", company.CompanyId);
+            await UpdateTestResultAsync(company.CompanyId, false, null, company.ActorEmail);
+            TempData["Error"] = "ERPNext connection could not be verified. " + ex.Message;
         }
 
-        private async Task EnsureTableAsync()
+        return RedirectToAction(nameof(Index));
+    }
+
+    private CompanyContext RequireCompanyAdmin()
+    {
+        var company = HttpContext.GetCompanyContext();
+        if (company?.IsCompanyAdmin != true)
+            throw new UnauthorizedAccessException("Only a company administrator can manage ERPNext configuration.");
+        return company;
+    }
+
+    private async Task<ErpNextApiConfigurationViewModel?> GetConfigurationAsync(int companyId)
+    {
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(HttpContext.RequestAborted);
+        await using var command = new SqlCommand("""
+            SELECT c.ConnectionName, c.SiteUrl, c.ApiKeyProtected, c.ApiSecretProtected,
+                   c.IsVerified, c.LastTestedAt, c.LastTestedUser, m.ErpNextCompany
+            FROM dbo.ErpNextApiConfigurations c
+            LEFT JOIN dbo.CompanyErpMappings m ON m.CompanyId=c.CompanyId AND m.ConfigurationId=c.Id
+            WHERE c.CompanyId=@CompanyId;
+            """, connection);
+        command.Parameters.AddWithValue("@CompanyId", companyId);
+        await using var reader = await command.ExecuteReaderAsync(HttpContext.RequestAborted);
+        if (!await reader.ReadAsync(HttpContext.RequestAborted)) return null;
+        return new ErpNextApiConfigurationViewModel
         {
-            await using var connection = new SqlConnection(_connectionString);
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(@"
-IF OBJECT_ID(N'dbo.ErpNextApiConfigurations', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.ErpNextApiConfigurations (
-        Id INT NOT NULL PRIMARY KEY,
-        ConnectionName NVARCHAR(150) NOT NULL,
-        SiteUrl NVARCHAR(2048) NOT NULL,
-        ApiKeyProtected NVARCHAR(MAX) NOT NULL,
-        ApiSecretProtected NVARCHAR(MAX) NOT NULL,
-        IsVerified BIT NOT NULL CONSTRAINT DF_ErpNextApiConfigurations_IsVerified DEFAULT (0),
-        LastTestedAt DATETIME2 NULL,
-        LastTestedUser NVARCHAR(256) NULL,
-        LastUpdatedAt DATETIME2 NOT NULL
-    );
-END", connection);
-            await command.ExecuteNonQueryAsync();
-        }
+            ConnectionName = reader.GetString(0), SiteUrl = reader.GetString(1),
+            HasSavedApiKey = !reader.IsDBNull(2), HasSavedApiSecret = !reader.IsDBNull(3),
+            IsVerified = reader.GetBoolean(4), LastTestedAt = reader.IsDBNull(5) ? null : reader.GetDateTime(5),
+            LastTestedUser = reader.IsDBNull(6) ? null : reader.GetString(6),
+            ErpNextCompany = reader.IsDBNull(7) ? string.Empty : reader.GetString(7)
+        };
+    }
 
-        private async Task<ErpNextApiConfigurationViewModel?> GetConfigurationAsync()
-        {
-            await EnsureTableAsync();
-            await using var connection = new SqlConnection(_connectionString);
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(@"SELECT ConnectionName, SiteUrl, ApiKeyProtected, ApiSecretProtected, IsVerified, LastTestedAt, LastTestedUser FROM dbo.ErpNextApiConfigurations WHERE Id = @Id", connection);
-            command.Parameters.AddWithValue("@Id", ConfigurationId);
-            await using var reader = await command.ExecuteReaderAsync();
-            if (!await reader.ReadAsync()) return null;
-            return new ErpNextApiConfigurationViewModel
-            {
-                ConnectionName = reader.GetString(0),
-                SiteUrl = reader.GetString(1),
-                HasSavedApiKey = !reader.IsDBNull(2),
-                HasSavedApiSecret = !reader.IsDBNull(3),
-                IsVerified = reader.GetBoolean(4),
-                LastTestedAt = reader.IsDBNull(5) ? null : reader.GetDateTime(5),
-                LastTestedUser = reader.IsDBNull(6) ? null : reader.GetString(6)
-            };
-        }
+    private async Task<string?> GetProtectedValueAsync(int companyId, string columnName)
+    {
+        if (columnName is not ("ApiKeyProtected" or "ApiSecretProtected"))
+            throw new ArgumentOutOfRangeException(nameof(columnName));
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(HttpContext.RequestAborted);
+        await using var command = new SqlCommand($"SELECT {columnName} FROM dbo.ErpNextApiConfigurations WHERE CompanyId=@CompanyId", connection);
+        command.Parameters.AddWithValue("@CompanyId", companyId);
+        var protectedValue = await command.ExecuteScalarAsync(HttpContext.RequestAborted) as string;
+        return string.IsNullOrWhiteSpace(protectedValue) ? null : _protector.Unprotect(protectedValue);
+    }
 
-        private async Task<string?> GetProtectedValueAsync(string columnName)
-        {
-            await EnsureTableAsync();
-            await using var connection = new SqlConnection(_connectionString);
-            await connection.OpenAsync();
-            await using var command = new SqlCommand($"SELECT {columnName} FROM dbo.ErpNextApiConfigurations WHERE Id = @Id", connection);
-            command.Parameters.AddWithValue("@Id", ConfigurationId);
-            var protectedValue = await command.ExecuteScalarAsync() as string;
-            return string.IsNullOrWhiteSpace(protectedValue) ? null : _protector.Unprotect(protectedValue);
-        }
+    private async Task UpdateTestResultAsync(int companyId, bool verified, string? user, string verifiedBy)
+    {
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(HttpContext.RequestAborted);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(HttpContext.RequestAborted);
+        await using var command = new SqlCommand("""
+            UPDATE dbo.ErpNextApiConfigurations SET IsVerified=@Verified, LastTestedAt=SYSUTCDATETIME(),
+                LastTestedUser=@User, ConfigurationRevision=ConfigurationRevision+1 WHERE CompanyId=@CompanyId;
+            UPDATE dbo.CompanyErpMappings SET IsVerified=@Verified,
+                VerifiedBy=CASE WHEN @Verified=1 THEN @VerifiedBy ELSE NULL END,
+                VerifiedAtUtc=CASE WHEN @Verified=1 THEN SYSUTCDATETIME() ELSE NULL END,
+                Revision=Revision+1, UpdatedAtUtc=SYSUTCDATETIME() WHERE CompanyId=@CompanyId;
+            """, connection, transaction);
+        command.Parameters.AddWithValue("@Verified", verified);
+        command.Parameters.AddWithValue("@User", (object?)user ?? DBNull.Value);
+        command.Parameters.AddWithValue("@VerifiedBy", verifiedBy);
+        command.Parameters.AddWithValue("@CompanyId", companyId);
+        await command.ExecuteNonQueryAsync(HttpContext.RequestAborted);
+        await transaction.CommitAsync(HttpContext.RequestAborted);
+    }
 
-        private async Task UpdateTestResultAsync(bool verified, string? user)
-        {
-            await EnsureTableAsync();
-            await using var connection = new SqlConnection(_connectionString);
-            await connection.OpenAsync();
-            await using var command = new SqlCommand(@"UPDATE dbo.ErpNextApiConfigurations SET IsVerified = @Verified, LastTestedAt = SYSUTCDATETIME(), LastTestedUser = @User WHERE Id = @Id", connection);
-            command.Parameters.AddWithValue("@Verified", verified);
-            command.Parameters.AddWithValue("@User", (object?)user ?? DBNull.Value);
-            command.Parameters.AddWithValue("@Id", ConfigurationId);
-            await command.ExecuteNonQueryAsync();
-        }
+    private static async Task<string> GetMessageAsync(HttpClient client, string url, string responseProperty = "message")
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var response = await client.SendAsync(request);
+        var body = await response.Content.ReadAsStringAsync();
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"ERPNext returned {(int)response.StatusCode} ({response.ReasonPhrase}).");
+        var value = JObject.Parse(body)[responseProperty];
+        if (value is null || value.Type == Newtonsoft.Json.Linq.JTokenType.Null)
+            throw new InvalidOperationException("ERPNext returned an incomplete verification response.");
+        return value.Type == Newtonsoft.Json.Linq.JTokenType.String ? value.ToString() : "verified";
+    }
 
-        private static string NormalizeSiteUrl(string? siteUrl)
-        {
-            if (!Uri.TryCreate(siteUrl?.Trim(), UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
-                return string.Empty;
-            return uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath.TrimEnd('/');
-        }
+    private static string NormalizeSiteUrl(string? siteUrl)
+    {
+        try { return ErpNextConnectionResolver.NormalizeBaseUrl(siteUrl?.Trim() ?? string.Empty); }
+        catch (InvalidOperationException) { return string.Empty; }
     }
 }

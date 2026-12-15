@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Erp_Aits.Infrastructure.ErpNext;
 using Erp_Aits.Models;
 using Microsoft.AspNetCore.DataProtection;
@@ -20,8 +18,7 @@ public sealed class ErpConnectionsService(ErpNextService erp, ErpConnectionsCata
         {
             if (_scope != null) return _scope;
             var connection = resolver.Resolve();
-            var identity = Encoding.UTF8.GetBytes(connection.BaseUrl + "\n" + connection.ApiKey + "\n" + connection.ApiSecret);
-            _scope = "connections:" + Convert.ToHexString(SHA256.HashData(identity));
+            _scope = "connections:" + connection.TenantScope;
             return _scope;
         }
     }
@@ -41,7 +38,13 @@ public sealed class ErpConnectionsService(ErpNextService erp, ErpConnectionsCata
         ErpConnectionsContext target;
         try { target = JsonConvert.DeserializeObject<ErpConnectionsContext>(_protector.Unprotect(token))!; }
         catch { throw new InvalidOperationException("This Connections link has expired. Reload the record."); }
-        if (target == null || target.ExpiresUtc < DateTime.UtcNow || target.Session != ErpConnectionsResultFilter.SessionKey(http))
+        var company = http.GetCompanyContext();
+        if (target == null || company == null || target.ExpiresUtc < DateTime.UtcNow ||
+            target.Session != ErpConnectionsResultFilter.SessionKey(http) ||
+            target.CompanyId != company.CompanyId ||
+            target.AuthorizationRevision != company.AuthorizationRevision ||
+            target.ConfigurationRevision != company.ConfigurationRevision ||
+            !string.Equals(target.ErpNextCompany, company.ErpNextCompany, StringComparison.Ordinal))
             throw new InvalidOperationException("This Connections link has expired. Reload the record.");
         var actor = await access.GetAsync(http);
         var doc = JObject.Parse(await erp.GetAsync("/api/resource/" + Uri.EscapeDataString(target.Doctype) + "/" + Uri.EscapeDataString(target.Name)))["data"] as JObject

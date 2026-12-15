@@ -1,5 +1,7 @@
 ﻿@model Erp_Aits.Models.LoginModel
 
+@inject IConfiguration Configuration
+
 @{
     ViewData["Title"] = "Login";
     Layout = null;
@@ -627,10 +629,10 @@
 
             <div class="login-footer">
                 <div class="text-center">
-                    <p class="mb-1">
-                        Don't have an account?
-                        <a asp-action="Register" class="register-link">Register here</a>
-                    </p>
+                    @if (Configuration.GetValue<bool>("CompanyTrials:Enabled") && Configuration.GetValue<bool>("CompanyTrials:PublicSignupEnabled"))
+                    {
+                        <p class="mb-1">Don't have an account? <a asp-action="TrialLanding" class="register-link">Start a free trial</a></p>
+                    }
                     <p class="text-muted small mt-2">
                         <i class="fas fa-shield-alt"></i> Your data is secure with us
                     </p>

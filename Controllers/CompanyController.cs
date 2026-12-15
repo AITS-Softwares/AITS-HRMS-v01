@@ -1,5 +1,6 @@
 using Erp_Aits.Infrastructure.ErpNext;
 using Erp_Aits.Models;
+using Erp_Aits.Services;
 using Microsoft.AspNetCore.Mvc;
 using Newtonsoft.Json.Linq;
 
@@ -28,13 +29,14 @@ namespace Erp_Aits.Controllers
 
             try
             {
-                string json = await _erpNextClient.GetListAsync(
-                    "Company",
-                    new[] { "name", "company_name", "country", "parent_company" },
-                    500,
-                    cancellationToken);
+                string? tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+                if (string.IsNullOrWhiteSpace(tenantCompany))
+                    throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
 
-                var rows = JObject.Parse(json)["data"] as JArray ?? new JArray();
+                string json = await _erpNextClient.GetDocumentAsync("Company", tenantCompany, cancellationToken);
+                var company = JObject.Parse(json)["data"] as JObject
+                    ?? throw new InvalidOperationException("ERPNext did not return the mapped Company record.");
+                var rows = new JArray(company);
                 model.Companies = rows
                     .Select(row => new ErpNextCompanyListItem
                     {

@@ -981,8 +981,13 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                var tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany;
+                if (string.IsNullOrWhiteSpace(tenantCompany))
+                    throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
+                var companyFilters = Uri.EscapeDataString(
+                    new JArray { new JArray("company", "=", tenantCompany) }.ToString(Formatting.None));
                 var response = await _erpNextService.GetAsync(
-                    "/api/resource/Employee?fields=[\"name\",\"employee_name\",\"department\",\"designation\",\"company\",\"status\",\"date_of_joining\",\"relieving_date\"]&limit_page_length=500");
+                    "/api/resource/Employee?fields=[\"name\",\"employee_name\",\"department\",\"designation\",\"company\",\"status\",\"date_of_joining\",\"relieving_date\"]&filters=" + companyFilters + "&limit_page_length=500");
 
                 var employees = (JObject.Parse(response)["data"] as JArray ?? new JArray())
                     .Select(item => new PayrollEmployeeOption
@@ -1004,7 +1009,7 @@ namespace Erp_Aits.Controllers
 
                 try
                 {
-                    var optionalResponse = await _erpNextService.GetAsync("/api/resource/Employee?fields=[\"name\",\"grade\",\"branch\",\"employment_type\"]&limit_page_length=500");
+                    var optionalResponse = await _erpNextService.GetAsync("/api/resource/Employee?fields=[\"name\",\"grade\",\"branch\",\"employment_type\"]&filters=" + companyFilters + "&limit_page_length=500");
                     var optionalValues = (JObject.Parse(optionalResponse)["data"] as JArray ?? new JArray()).ToDictionary(item => item["name"]?.ToString() ?? "");
                     foreach (var employee in employees)
                         if (optionalValues.TryGetValue(employee.Id, out var value))
@@ -3141,9 +3146,15 @@ namespace Erp_Aits.Controllers
             var entries = new List<JournalEntryErpListItem>();
             try
             {
-                var filters = new JArray();
+                var tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+                if (string.IsNullOrWhiteSpace(tenantCompany))
+                    throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
+
+                var filters = new JArray
+                {
+                    new JArray("company", "=", tenantCompany)
+                };
                 if (!string.IsNullOrWhiteSpace(id)) filters.Add(new JArray("name", "like", "%" + id + "%"));
-                if (!string.IsNullOrWhiteSpace(company)) filters.Add(new JArray("company", "like", "%" + company + "%"));
                 if (!string.IsNullOrWhiteSpace(title)) filters.Add(new JArray("title", "like", "%" + title + "%"));
                 if (!string.IsNullOrWhiteSpace(entryType)) filters.Add(new JArray("voucher_type", "=", entryType));
                 var response = await _erpNextService.GetAsync("/api/resource/Journal%20Entry?fields=[\"name\",\"title\",\"company\",\"voucher_type\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100");
@@ -3789,7 +3800,8 @@ namespace Erp_Aits.Controllers
         public async Task<ActionResult> SalaryPaymentsViaEcs() => await PayrollReportAsync("Salary Payments via ECS");
 
         [HttpGet]
-        public async Task<ActionResult> IncomeTaxComputation() => await PayrollReportAsync("Income Tax Computation");
+        public async Task<ActionResult> IncomeTaxComputation(string payrollPeriod = null) =>
+            await PayrollReportAsync("Income Tax Computation", payrollPeriod);
 
         [HttpGet]
         public async Task<ActionResult> ProvidentFundDeductions() => await PayrollReportAsync("Provident Fund Deductions");
@@ -3800,11 +3812,17 @@ namespace Erp_Aits.Controllers
         [HttpGet]
         public async Task<ActionResult> IncomeTaxDeductions() => await PayrollReportAsync("Income Tax Deductions");
 
-        private async Task<ActionResult> PayrollReportAsync(string reportName)
+        private async Task<ActionResult> PayrollReportAsync(string reportName, string payrollPeriod = null)
         {
             try
             {
-                var filters = Uri.EscapeDataString("{}");
+                var reportFilters = string.Equals(
+                    reportName,
+                    "Income Tax Computation",
+                    StringComparison.OrdinalIgnoreCase)
+                        ? await BuildIncomeTaxComputationFiltersAsync(payrollPeriod)
+                        : new JObject();
+                var filters = Uri.EscapeDataString(reportFilters.ToString(Formatting.None));
                 var endpoint = "/api/method/frappe.desk.query_report.run?report_name=" + Uri.EscapeDataString(reportName) + "&filters=" + filters + "&ignore_prepared_report=false";
                 var response = JObject.Parse(await _erpNextService.GetAsync(endpoint));
                 var message = response["message"] as JObject ?? new JObject();
@@ -3814,12 +3832,72 @@ namespace Erp_Aits.Controllers
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = reportName + " could not be loaded: " + ShortErpNextError(ex.Message);
+                var error = ShortErpNextError(ex.Message);
+                if (string.Equals(reportName, "Income Tax Computation", StringComparison.OrdinalIgnoreCase)
+                    && error.Contains("No employees found with selected filters", StringComparison.OrdinalIgnoreCase))
+                {
+                    error = "No eligible employees were found for this company and payroll period. "
+                        + "In ERPNext, submit a Salary Structure Assignment for the employee and select an enabled Income Tax Slab.";
+                }
+                TempData["ErpNextError"] = reportName + " could not be loaded: " + error;
                 ViewBag.ReportName = reportName;
                 ViewBag.ReportColumns = new JArray();
                 ViewBag.ReportRows = new JArray();
             }
             return View("~/Views/HR/PayrollReport.cshtml");
+        }
+
+        private async Task<JObject> BuildIncomeTaxComputationFiltersAsync(string requestedPayrollPeriod)
+        {
+            var company = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+            if (string.IsNullOrWhiteSpace(company))
+                throw new InvalidOperationException("This tenant does not have a verified ERPNext company mapping.");
+
+            // Add the condition explicitly so Newtonsoft keeps the outer filter array.
+            // Passing one JArray to the JArray constructor flattens it, which makes
+            // Frappe interpret the first character of "company" as a DocType ("c").
+            var periodFilters = new JArray();
+            periodFilters.Add(new JArray("company", "=", company));
+            var response = await _erpNextService.GetAsync(
+                "/api/resource/Payroll%20Period?fields="
+                + Uri.EscapeDataString("[\"name\",\"company\",\"start_date\",\"end_date\"]")
+                + "&filters=" + Uri.EscapeDataString(periodFilters.ToString(Formatting.None))
+                + "&order_by=end_date%20desc&limit_page_length=100");
+            var periods = JObject.Parse(response)["data"] as JArray ?? new JArray();
+            ViewBag.IncomeTaxPayrollPeriods = periods;
+
+            JToken selected = null;
+            if (!string.IsNullOrWhiteSpace(requestedPayrollPeriod))
+            {
+                selected = periods.FirstOrDefault(period => string.Equals(
+                    period["name"]?.ToString(),
+                    requestedPayrollPeriod.Trim(),
+                    StringComparison.Ordinal));
+                if (selected == null)
+                    throw new InvalidOperationException("The selected Payroll Period does not belong to this tenant's ERPNext company.");
+            }
+            else
+            {
+                var today = DateTime.Today;
+                selected = periods.FirstOrDefault(period =>
+                    DateTime.TryParse(period["start_date"]?.ToString(), out var startDate)
+                    && DateTime.TryParse(period["end_date"]?.ToString(), out var endDate)
+                    && startDate.Date <= today
+                    && endDate.Date >= today) ?? periods.FirstOrDefault();
+            }
+
+            var selectedName = selected?["name"]?.ToString()?.Trim();
+            if (string.IsNullOrWhiteSpace(selectedName))
+                throw new InvalidOperationException(
+                    "No Payroll Period exists for this tenant's ERPNext company. Create one before running Income Tax Computation.");
+
+            ViewBag.SelectedPayrollPeriod = selectedName;
+            return new JObject
+            {
+                ["company"] = company,
+                ["payroll_period"] = selectedName,
+                ["employee_status"] = "Active"
+            };
         }
 
         private async Task<List<string>> GetSalaryComponentOptionsAsync(string componentType)
@@ -10688,7 +10766,16 @@ namespace Erp_Aits.Controllers
             ViewBag.SelfCheckinEmployee = HttpContext.Session.GetString("LoginType") == "User"
                 && !string.IsNullOrWhiteSpace(linkedEmployeeId) ? linkedEmployeeId : null;
 
-            var list = _employeeCheckinService.GetAllCheckins();
+            List<EmployeeCheckin> list;
+            try
+            {
+                list = _employeeCheckinService.GetAllCheckins();
+            }
+            catch (SqlException)
+            {
+                TempData["ErpNextError"] = "Employee check-ins could not be loaded from the HRMS database. Please try again.";
+                list = new List<EmployeeCheckin>();
+            }
 
             if (!string.IsNullOrWhiteSpace(id))
                 list = list.Where(x =>
@@ -11316,12 +11403,17 @@ namespace Erp_Aits.Controllers
 
             try
             {
+                var tenantCompany = ExpenseClaimTenantCompany();
                 var existingErpIds = _expenseClaimService.GetExistingErpNextIds();
                 var existingCodes = _expenseClaimService.GetExistingClaimCodes();
 
+                var claimFilters = new JArray();
+                claimFilters.Add(new JArray("company", "=", tenantCompany));
+
                 string listUrl =
                     "/api/resource/Expense%20Claim" +
-                    "?fields=[\"name\"]" +
+                    "?fields=" + Uri.EscapeDataString("[\"name\",\"company\"]") +
+                    "&filters=" + Uri.EscapeDataString(claimFilters.ToString(Formatting.None)) +
                     "&limit_page_length=50" +
                     "&order_by=modified%20desc";
 
@@ -11497,7 +11589,8 @@ namespace Erp_Aits.Controllers
         [Route("HR/ExpenseClaimDetails/{id:int}")]
         public async Task<ActionResult> ExpenseClaimDetails(int id)
         {
-            var model = _expenseClaimService.GetExpenseClaimById(id);
+            var tenantCompany = ExpenseClaimTenantCompany();
+            var model = _expenseClaimService.GetExpenseClaimById(id, tenantCompany);
 
             if (model == null)
             {
@@ -11511,7 +11604,7 @@ namespace Erp_Aits.Controllers
                 {
                     var refreshed = await RefreshExpenseClaimFromErpNextAsync(model.ErpNextId);
                     int localId = _expenseClaimService.InsertOrUpdateExpenseClaim(refreshed);
-                    model = _expenseClaimService.GetExpenseClaimById(localId) ?? model;
+                    model = _expenseClaimService.GetExpenseClaimById(localId, tenantCompany) ?? model;
                 }
                 catch (Exception ex)
                 {
@@ -11729,8 +11822,9 @@ namespace Erp_Aits.Controllers
 
             try
             {
+                var tenantCompany = ExpenseClaimTenantCompany();
                 var claims =
-                    _expenseClaimService.GetAllExpenseClaims(null);
+                    _expenseClaimService.GetAllExpenseClaims(null, tenantCompany);
 
                 foreach (var row in claims)
                 {
@@ -11741,10 +11835,7 @@ namespace Erp_Aits.Controllers
                     {
                         var model = row;
 
-                        string targetCompany =
-                            string.IsNullOrWhiteSpace(model.Company)
-                                ? "Vinod Cookware India Private Limited"
-                                : model.Company.Trim();
+                        string targetCompany = tenantCompany;
 
                         var expensesList = new List<object>();
 
@@ -11919,6 +12010,14 @@ namespace Erp_Aits.Controllers
                 && !status.Equals("Unpaid", StringComparison.OrdinalIgnoreCase);
         }
 
+        private string ExpenseClaimTenantCompany()
+        {
+            var company = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+            if (string.IsNullOrWhiteSpace(company))
+                throw new InvalidOperationException("This tenant does not have a verified ERPNext company mapping.");
+            return company;
+        }
+
         private Dictionary<string, object> BuildExpenseClaimPayload(ExpenseClaim model)
         {
             var expensesList = new List<object>();
@@ -11977,7 +12076,7 @@ namespace Erp_Aits.Controllers
                 ["expense_approver"] = model.ExpenseApprover,
                 ["approval_status"] = string.IsNullOrWhiteSpace(model.ApprovalStatus) ? "Draft" : model.ApprovalStatus,
                 ["department"] = string.IsNullOrWhiteSpace(model.Department) ? null : model.Department,
-                ["company"] = string.IsNullOrWhiteSpace(model.Company) ? "Vinod Cookware India Private Limited" : model.Company,
+                ["company"] = ExpenseClaimTenantCompany(),
                 ["company_gstin"] = string.IsNullOrWhiteSpace(model.CompanyGstin) ? null : model.CompanyGstin,
                 ["posting_date"] = model.PostingDate?.ToString("yyyy-MM-dd") ?? DateTime.Today.ToString("yyyy-MM-dd"),
                 ["clearance_date"] = model.ClearanceDate?.ToString("yyyy-MM-dd"),
@@ -12020,7 +12119,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
-                ExpenseClaim local = _expenseClaimService.GetExpenseClaimById(id);
+                ExpenseClaim local = _expenseClaimService.GetExpenseClaimById(id, ExpenseClaimTenantCompany());
 
                 if (local == null)
                     throw new Exception("Expense Claim not found.");
@@ -12036,6 +12135,7 @@ namespace Erp_Aits.Controllers
                 if (string.IsNullOrWhiteSpace(local.ErpNextId))
                     throw new Exception("ERPNext reference is missing.");
 
+                model.Company = ExpenseClaimTenantCompany();
                 await NormalizeExpenseClaimDepartmentAsync(model);
 
                 await _erpNextService.PutAsync(
@@ -12100,7 +12200,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
-                ExpenseClaim local = _expenseClaimService.GetExpenseClaimById(id);
+                ExpenseClaim local = _expenseClaimService.GetExpenseClaimById(id, ExpenseClaimTenantCompany());
 
                 if (local == null)
                     throw new Exception("Expense Claim not found.");
@@ -12117,6 +12217,7 @@ namespace Erp_Aits.Controllers
                 model.Id = id;
                 model.ErpNextId = local.ErpNextId;
                 model.Status = local.Status;
+                model.Company = ExpenseClaimTenantCompany();
                 await NormalizeExpenseClaimDepartmentAsync(model);
                 await _erpNextService.PutAsync("/api/resource/Expense%20Claim/" + Uri.EscapeDataString(local.ErpNextId), BuildExpenseClaimPayload(model));
 
@@ -12152,7 +12253,7 @@ namespace Erp_Aits.Controllers
         {
             try
             {
-                ExpenseClaim local = _expenseClaimService.GetExpenseClaimById(id);
+                ExpenseClaim local = _expenseClaimService.GetExpenseClaimById(id, ExpenseClaimTenantCompany());
 
                 if (local == null)
                     throw new Exception("Expense Claim not found.");
@@ -13259,7 +13360,11 @@ namespace Erp_Aits.Controllers
             const int pageLength = 500;
             var start = 0;
             var fields = Uri.EscapeDataString("[\"name\",\"branch\"]");
-            var filters = Uri.EscapeDataString("[[\"status\",\"=\",\"Inactive\"]]");
+            var tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany;
+            if (string.IsNullOrWhiteSpace(tenantCompany))
+                throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
+            var filters = Uri.EscapeDataString(
+                new JArray { new JArray("status", "=", "Inactive"), new JArray("company", "=", tenantCompany) }.ToString(Formatting.None));
 
             while (true)
             {
@@ -13304,10 +13409,15 @@ namespace Erp_Aits.Controllers
             int pageLength = 500;
             int start = 0;
             string fields = Uri.EscapeDataString("[\"name\",\"branch\"]");
+            var tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany;
+            if (string.IsNullOrWhiteSpace(tenantCompany))
+                throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
+            var filters = Uri.EscapeDataString(
+                new JArray { new JArray("company", "=", tenantCompany) }.ToString(Formatting.None));
 
             while (true)
             {
-                string listUrl = $"/api/resource/Employee?fields={fields}&limit_start={start}&limit_page_length={pageLength}&order_by=name%20asc";
+                string listUrl = $"/api/resource/Employee?fields={fields}&filters={filters}&limit_start={start}&limit_page_length={pageLength}&order_by=name%20asc";
                 var response = await _erpNextService.GetAsync(listUrl);
                 var rows = JObject.Parse(response)["data"] as JArray
                     ?? throw new InvalidOperationException("ERPNext returned an invalid employee list.");
@@ -23226,7 +23336,7 @@ VALUES
                 if (!string.IsNullOrWhiteSpace(partyType)) filters.Add(new JArray("party_type", "=", partyType));
                 if (!string.IsNullOrWhiteSpace(party)) filters.Add(new JArray("party", "like", "%" + party.Trim() + "%"));
                 if (!string.IsNullOrWhiteSpace(title)) filters.Add(new JArray("party_name", "like", "%" + title.Trim() + "%"));
-                var fields = new JArray("name", "payment_type", "party_type", "party", "party_name", "docstatus", "status");
+                var fields = new JArray("name", "payment_type", "party_type", "party", "party_name", "company", "docstatus", "status");
                 var url = "/api/resource/Payment%20Entry?fields=" + Uri.EscapeDataString(fields.ToString(Formatting.None))
                     + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None))
                     + "&order_by=modified%20desc&limit_start=" + ((page - 1) * pageSize)
@@ -23253,7 +23363,7 @@ VALUES
                     + CleanPaymentEntryErpError(ex.Message);
             }
 
-            var list = _paymentEntryService.GetAll(id, paymentType, partyType, party, title);
+            var list = _paymentEntryService.GetAll(id, paymentType, partyType, party, title, PaymentEntryTenantCompany());
             return View("~/Views/HR/PaymentEntry.cshtml", list);
         }
 
@@ -23266,6 +23376,9 @@ VALUES
                 var json = await _erpNextService.GetAsync("/api/resource/Payment%20Entry/" + Uri.EscapeDataString(name));
                 var entry = MapErpPaymentEntry(JObject.Parse(json)["data"]);
                 if (entry == null) throw new Exception("ERPNext returned an empty payment entry.");
+                var tenantCompany = PaymentEntryTenantCompany();
+                if (!string.Equals(entry.Company, tenantCompany, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException($"ERPNext returned company '{entry.Company}' but this tenant is mapped to '{tenantCompany}'.");
 
                 try
                 {
@@ -23303,7 +23416,7 @@ VALUES
 
             if (expenseClaimId.HasValue)
             {
-                var claim = _expenseClaimService.GetExpenseClaimById(expenseClaimId.Value);
+                var claim = _expenseClaimService.GetExpenseClaimById(expenseClaimId.Value, ExpenseClaimTenantCompany());
                 if (claim == null)
                 {
                     TempData["ErpNextError"] = "Expense Claim not found.";
@@ -26731,7 +26844,7 @@ VALUES
 
         public async Task<ActionResult> PaymentEntryDetails(int id)
         {
-            var model = _paymentEntryService.GetById(id);
+            var model = _paymentEntryService.GetById(id, PaymentEntryTenantCompany());
             if (model == null) return NotFound();
             if (!string.IsNullOrWhiteSpace(model.ErpNextId))
             {
@@ -26741,7 +26854,9 @@ VALUES
                         "/api/resource/Payment%20Entry/" + Uri.EscapeDataString(model.ErpNextId)));
                     var refreshed = MapErpPaymentEntry(response["data"]);
                     if (refreshed == null) throw new Exception("ERPNext returned an empty payment entry.");
-                    _paymentEntryService.InsertOrUpdate(refreshed);
+                    // A details-page GET must stay read-only. Persisting the ERPNext response here
+                    // started a SQL transaction on every page view and could block until the
+                    // command timeout expired. Explicit create/sync/status flows still persist data.
                     refreshed.Id = id;
                     model = refreshed;
                 }
@@ -26753,11 +26868,19 @@ VALUES
             return View(model);
         }
 
+        private string PaymentEntryTenantCompany()
+        {
+            var company = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+            if (string.IsNullOrWhiteSpace(company))
+                throw new InvalidOperationException("This tenant does not have a verified ERPNext company mapping.");
+            return company;
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<ActionResult> ChangePaymentEntryStatus(int id, string actionType)
         {
-            var local = _paymentEntryService.GetById(id);
+            var local = _paymentEntryService.GetById(id, PaymentEntryTenantCompany());
             if (local == null) return NotFound();
             try
             {
@@ -37845,12 +37968,20 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         }
 
 
-        public ActionResult RecruitmentAnalytics(string company = "AITS", DateTime? onDate = null)
+        public ActionResult RecruitmentAnalytics(string? company = null, DateTime? onDate = null)
         {
+            var mappedCompany = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+            var companies = string.IsNullOrWhiteSpace(mappedCompany)
+                ? new List<string>()
+                : new List<string> { mappedCompany };
+            company = companies.FirstOrDefault(x => string.Equals(x, company?.Trim(), StringComparison.OrdinalIgnoreCase))
+                ?? companies.SingleOrDefault()
+                ?? string.Empty;
             DateTime date = onDate ?? DateTime.Now;
             var rows = _recruitmentAnalyticsService.GetRecruitmentAnalytics(company, date);
 
             ViewBag.Company = company;
+            ViewBag.Companies = companies;
             ViewBag.OnDate = date;
             return View(rows);
         }
@@ -37870,14 +38001,20 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             var report = new ErpNextAttendanceReport(_erpNextService.GetAsync);
             try
             {
-                model.Companies = await report.LinksAsync("Company");
+                // Company lists must stay inside the signed-in tenant. Fetching the
+                // entire ERPNext Company doctype is rejected by the boundary guard
+                // because it can contain other companies.
+                var mappedCompany = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+                model.Companies = !string.IsNullOrWhiteSpace(mappedCompany)
+                    ? new List<string> { mappedCompany }
+                    : await report.LinksAsync("Company");
                 if (string.IsNullOrWhiteSpace(model.Company))
                 {
                     var sessionCompany = HttpContext.Session.GetString("CompanyName");
-                    model.Company = model.Companies.Contains(sessionCompany ?? "") ? sessionCompany!
+                    model.Company = model.Companies.Any(x => string.Equals(x, sessionCompany, StringComparison.OrdinalIgnoreCase)) ? model.Companies.First(x => string.Equals(x, sessionCompany, StringComparison.OrdinalIgnoreCase))
                         : model.Companies.Count == 1 ? model.Companies[0] : "";
                 }
-                if (model.Company.Length > 0 && !model.Companies.Contains(model.Company))
+                if (model.Company.Length > 0 && !model.Companies.Any(x => string.Equals(x, model.Company, StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("Select a company available in ERPNext.");
                 if (model.Company.Length > 0) await report.ReadAsync(model);
                 try { model.Departments = await report.LinksAsync("Department"); }
@@ -40124,11 +40261,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             }
         }
 
-        private async Task<JArray> LoadEmployeeMasterOptionsAsync(string doctype, string[]? fields = null, string? label = null)
+        private async Task<JArray> LoadEmployeeMasterOptionsAsync(
+            string doctype,
+            string[]? fields = null,
+            string? label = null,
+            string? filterField = null,
+            string? filterValue = null)
         {
             try
             {
-                return await new EmployeeMasterConnection(_erpNextService.GetAsync).LoadOptionsAsync(doctype, fields);
+                return await new EmployeeMasterConnection(_erpNextService.GetAsync)
+                    .LoadOptionsAsync(doctype, fields, filterField, filterValue);
             }
             catch (Exception ex)
             {
@@ -40152,6 +40295,13 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
             if (fieldName is "company" or "department" or "designation" or "branch" or "grade" or "employment_type")
             {
+                var tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim();
+                if (fieldName == "company")
+                    return await LoadEmployeeMasterOptionsAsync(linkedDoctype, label: fallbackDoctype,
+                        filterField: "name", filterValue: tenantCompany);
+                if (fieldName == "department")
+                    return await LoadEmployeeMasterOptionsAsync(linkedDoctype, label: fallbackDoctype,
+                        filterField: "company", filterValue: tenantCompany);
                 return await LoadEmployeeMasterOptionsAsync(linkedDoctype, label: fallbackDoctype);
             }
 
@@ -41319,7 +41469,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                     documentName = employeeCheckin?.EmployeeCheckinCode?.Trim() ?? string.Empty;
                     break;
                 case "Expense Claim":
-                    var expenseClaim = _expenseClaimService.GetExpenseClaimById(recordId);
+                    var expenseClaim = _expenseClaimService.GetExpenseClaimById(recordId, ExpenseClaimTenantCompany());
                     doctype = "Expense Claim";
                     documentName = FirstNonEmpty(expenseClaim?.ErpNextId, expenseClaim?.ExpenseClaimCode);
                     break;
@@ -46033,7 +46183,8 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         {
             try
             {
-                string targetCompany = string.IsNullOrWhiteSpace(model.Company) ? "Vinod Cookware India Private Limited" : model.Company.Trim();
+                string targetCompany = ExpenseClaimTenantCompany();
+                model.Company = targetCompany;
 
                 // 1. Auto-create Employee in ERPNext if missing
                 if (!string.IsNullOrWhiteSpace(model.Employee))
@@ -46763,7 +46914,9 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         [Route("HR/ExpenseClaims")]
         public ActionResult ExpenseClaims()
         {
-            ViewBag.PendingExpenseClaimCount = _expenseService.GetAllExpenseClaims("Pending").Count;
+            ViewBag.PendingExpenseClaimCount = _expenseService
+                .GetAllExpenseClaims("Pending", ExpenseClaimTenantCompany())
+                .Count;
             ViewBag.UnclaimedAdvanceCount = _employeeAdvanceService.GetAllEmployeeAdvances().Count;
             return View("ExpenseClaimsWorkspace");
         }
@@ -46781,8 +46934,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                 TempData["ErpNextError"] = "ERPNext refresh failed: " + ex.Message;
             }
 
-            var list =
-                _expenseClaimService.GetAllExpenseClaims(status);
+            var list = _expenseClaimService.GetAllExpenseClaims(status, ExpenseClaimTenantCompany());
 
             return View("~/Views/HR/ExpenseClaims.cshtml", list);
         }

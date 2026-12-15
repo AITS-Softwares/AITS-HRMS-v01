@@ -1,6 +1,16 @@
 namespace Erp_Aits.Models;
 
-public sealed record ErpConnectionsContext(string Doctype, string Name, string Controller, string Action, string Session, DateTime ExpiresUtc);
+public sealed record ErpConnectionsContext(
+    string Doctype,
+    string Name,
+    string Controller,
+    string Action,
+    string Session,
+    DateTime ExpiresUtc,
+    int CompanyId,
+    long AuthorizationRevision,
+    long ConfigurationRevision,
+    string ErpNextCompany);
 public sealed record ErpConnectionsTarget(string Token, string Doctype, string Name, bool BaselineConnections);
 public sealed class ErpConnectionsDefinition
 {

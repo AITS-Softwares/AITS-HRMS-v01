@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Erp_Aits.Infrastructure.ErpNext;
 using Microsoft.AspNetCore.WebUtilities;
 using Newtonsoft.Json;
@@ -25,8 +23,7 @@ public sealed class PerformanceErpNextData
     private static string Scope(ErpNextConnectionResolver resolver)
     {
         var connection = resolver.Resolve();
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            connection.BaseUrl + "\n" + connection.ApiKey + "\n" + connection.ApiSecret)));
+        return "performance:" + connection.TenantScope;
     }
 
     public void Invalidate() => _cache.Invalidate(_scope);

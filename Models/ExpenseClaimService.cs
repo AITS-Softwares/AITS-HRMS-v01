@@ -735,7 +735,7 @@ namespace Erp_Aits.Services
             }
         }
 
-        public List<ExpenseClaim> GetAllExpenseClaims(string status = null)
+        public List<ExpenseClaim> GetAllExpenseClaims(string status = null, string company = null)
         {
             var list = new List<ExpenseClaim>();
             using (var conn = new SqlConnection(_connectionString))
@@ -743,12 +743,16 @@ namespace Erp_Aits.Services
                 string query = "SELECT * FROM ExpenseClaims WHERE 1=1";
                 if (!string.IsNullOrEmpty(status))
                     query += " AND Status = @Status";
+                if (!string.IsNullOrWhiteSpace(company))
+                    query += " AND Company = @Company";
                 query += " ORDER BY Id DESC";
 
                 using (var cmd = new SqlCommand(query, conn))
                 {
                     if (!string.IsNullOrEmpty(status))
                         cmd.Parameters.AddWithValue("@Status", status);
+                    if (!string.IsNullOrWhiteSpace(company))
+                        cmd.Parameters.AddWithValue("@Company", company.Trim());
 
                     conn.Open();
                     using (var reader = cmd.ExecuteReader())
@@ -777,7 +781,7 @@ namespace Erp_Aits.Services
         }
 
 
-        public ExpenseClaim GetExpenseClaimById(int id)
+        public ExpenseClaim GetExpenseClaimById(int id, string company = null)
         {
             RequireAccountingDimensionColumns();
             ExpenseClaim claim = null;
@@ -787,10 +791,14 @@ namespace Erp_Aits.Services
                 conn.Open();
 
                 string headerQuery = "SELECT * FROM ExpenseClaims WHERE Id = @Id";
+                if (!string.IsNullOrWhiteSpace(company))
+                    headerQuery += " AND Company = @Company";
 
                 using (var cmd = new SqlCommand(headerQuery, conn))
                 {
                     cmd.Parameters.AddWithValue("@Id", id);
+                    if (!string.IsNullOrWhiteSpace(company))
+                        cmd.Parameters.AddWithValue("@Company", company.Trim());
 
                     using (var reader = cmd.ExecuteReader())
                     {

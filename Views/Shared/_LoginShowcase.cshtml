@@ -1,0 +1,9 @@
+<div class="showcase">
+    <h2>@(ViewData["LoginShowcaseTitle"] as string ?? "Manage your people with confidence.")</h2>
+    <p>@(ViewData["LoginShowcaseDescription"] as string ?? "Securely manage HRMS companies, employees and access from one workspace.")</p>
+    <div style="margin-top:40px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-width:430px">
+        <div style="padding:18px;border:1px solid rgba(255,255,255,.22);border-radius:14px"><strong>People</strong><br /><small>Employee records</small></div>
+        <div style="padding:18px;border:1px solid rgba(255,255,255,.22);border-radius:14px"><strong>Payroll</strong><br /><small>Connected workflows</small></div>
+        <div style="padding:18px;border:1px solid rgba(255,255,255,.22);border-radius:14px"><strong>Control</strong><br /><small>Company isolation</small></div>
+    </div>
+</div>

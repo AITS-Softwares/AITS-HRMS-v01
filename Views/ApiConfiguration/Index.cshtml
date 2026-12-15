@@ -54,6 +54,11 @@
                     <span asp-validation-for="SiteUrl"></span>
                 </div>
                 <div class="api-config-field">
+                    <label asp-for="ErpNextCompany">ERPNext Company</label>
+                    <input asp-for="ErpNextCompany" placeholder="Exact ERPNext Company name" autocomplete="organization" />
+                    <span asp-validation-for="ErpNextCompany"></span>
+                </div>
+                <div class="api-config-field">
                     <label asp-for="ApiKey">API key</label>
                     <input asp-for="ApiKey" type="password" placeholder="@(Model.HasSavedApiKey ? "Saved. Enter only to replace." : "Enter API key")" autocomplete="new-password" />
                     <span asp-validation-for="ApiKey"></span>

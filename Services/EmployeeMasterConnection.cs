@@ -11,16 +11,27 @@ public sealed class EmployeeMasterConnection
 
     public EmployeeMasterConnection(Func<string, Task<string>> get) => _get = get;
 
-    public async Task<JArray> LoadOptionsAsync(string doctype, string[]? fields = null)
+    public async Task<JArray> LoadOptionsAsync(
+        string doctype,
+        string[]? fields = null,
+        string? filterField = null,
+        string? filterValue = null)
     {
         const int pageSize = 500;
         fields ??= doctype == "Department" ? new[] { "name", "company" } : new[] { "name" };
+        if (!string.IsNullOrWhiteSpace(filterField) && string.IsNullOrWhiteSpace(filterValue))
+            throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
+        var filters = !string.IsNullOrWhiteSpace(filterField)
+            ? "&filters=" + Uri.EscapeDataString(JsonConvert.SerializeObject(
+                new[] { new object[] { filterField, "=", filterValue! } }))
+            : string.Empty;
         var rows = new JArray();
         var names = new HashSet<string>(StringComparer.Ordinal);
         for (var start = 0; ; start += pageSize)
         {
             var url = "/api/resource/" + Uri.EscapeDataString(doctype)
                 + "?fields=" + Uri.EscapeDataString(JsonConvert.SerializeObject(fields))
+                + filters
                 + "&order_by=" + Uri.EscapeDataString("name asc")
                 + "&limit_start=" + start + "&limit_page_length=" + pageSize;
             var page = JObject.Parse(await _get(url))["data"] as JArray

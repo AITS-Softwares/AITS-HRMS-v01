@@ -4,18 +4,24 @@ using System.Data;
 using System.Security.Cryptography;
 using System.Text;
 using Erp_Aits.Models;
+using Erp_Aits.Services;
 
 namespace Erp_Aits.Controllers
 {
-    public class AccountController : Controller
+    public partial class AccountController : Controller
     {
         private readonly IConfiguration _configuration;
         private readonly ILogger<AccountController> _logger;
+        private readonly ICompanySignupEmailSender _signupEmailSender;
 
-        public AccountController(IConfiguration configuration, ILogger<AccountController> logger)
+        public AccountController(
+            IConfiguration configuration,
+            ILogger<AccountController> logger,
+            ICompanySignupEmailSender signupEmailSender)
         {
             _configuration = configuration;
             _logger = logger;
+            _signupEmailSender = signupEmailSender;
         }
 
         private string GetConnectionString()
@@ -98,6 +104,10 @@ namespace Erp_Aits.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult CompanyLogin([Bind("Email,Password,RememberMe")] LoginModel model)
         {
+            // A login attempt starts a new identity transition. Never retain
+            // actor, employee, role, or company values from an earlier login.
+            HttpContext.Session.Clear();
+
             if (!ModelState.IsValid)
             {
                 return View("Login", model);
@@ -292,6 +302,10 @@ namespace Erp_Aits.Controllers
         [ValidateAntiForgeryToken]
         public IActionResult UserLogin([Bind("Email,Password,RememberMe")] LoginModel model)
         {
+            // Prevent a failed or changed login type from inheriting a previous
+            // company/user identity.
+            HttpContext.Session.Clear();
+
             if (!ModelState.IsValid)
             {
                 return View("Login", model);
@@ -303,9 +317,11 @@ namespace Erp_Aits.Controllers
 
                 using (SqlConnection conn = new SqlConnection(GetConnectionString()))
                 {
-                    string query = @"SELECT Id, Name, Email, PasswordHash, Role, IsActive, OnLeave, CompanyId 
-                                     FROM Users 
-                                     WHERE Email = @Email AND IsDeleted = 0";
+                    string query = @"SELECT u.Id, u.Name, u.Email, u.PasswordHash, u.Role,
+                                            u.IsActive, u.OnLeave, u.CompanyId
+                                     FROM Users u
+                                     INNER JOIN Companies c ON c.Id = u.CompanyId AND c.IsActive = 1
+                                     WHERE u.Email = @Email AND u.IsDeleted = 0";
 
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
@@ -415,74 +431,6 @@ namespace Erp_Aits.Controllers
             }
 
             return RedirectToAction("Login");
-        }
-
-        // GET: Account/Register
-        [HttpGet]
-        public IActionResult Register()
-        {
-            return View();
-        }
-
-        // POST: Account/Register
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult Register(Company model)
-        {
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    if (CompanyEmailExists(model.OfficialEmail))
-                    {
-                        ModelState.AddModelError("OfficialEmail", "Email is already registered.");
-                        return View(model);
-                    }
-
-                    using (SqlConnection conn = new SqlConnection(GetConnectionString()))
-                    {
-                        string query = @"INSERT INTO Companies (
-                            CompanyName, ContactPersonName, OfficialEmail, PhoneNumber,
-                            CompanyAddress, GSTNumber, CompanyType, PANNumber, PasswordHash
-                        ) VALUES (
-                            @CompanyName, @ContactPersonName, @OfficialEmail, @PhoneNumber,
-                            @CompanyAddress, @GSTNumber, @CompanyType, @PANNumber, @PasswordHash
-                        );
-                        SELECT SCOPE_IDENTITY();";
-
-                        using (SqlCommand cmd = new SqlCommand(query, conn))
-                        {
-                            string passwordHash = HashPassword(model.Password);
-
-                            cmd.Parameters.AddWithValue("@CompanyName", model.CompanyName);
-                            cmd.Parameters.AddWithValue("@ContactPersonName", model.ContactPersonName);
-                            cmd.Parameters.AddWithValue("@OfficialEmail", model.OfficialEmail);
-                            cmd.Parameters.AddWithValue("@PhoneNumber", model.PhoneNumber);
-                            cmd.Parameters.AddWithValue("@CompanyAddress", model.CompanyAddress);
-                            cmd.Parameters.AddWithValue("@GSTNumber", string.IsNullOrEmpty(model.GSTNumber) ? DBNull.Value : (object)model.GSTNumber);
-                            cmd.Parameters.AddWithValue("@CompanyType", model.CompanyType);
-                            cmd.Parameters.AddWithValue("@PANNumber", model.PANNumber);
-                            cmd.Parameters.AddWithValue("@PasswordHash", passwordHash);
-
-                            conn.Open();
-                            int newId = Convert.ToInt32(cmd.ExecuteScalar());
-
-                            if (newId > 0)
-                            {
-                                TempData["Success"] = "Registration successful! Please login.";
-                                return RedirectToAction("Login");
-                            }
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error during registration");
-                    ModelState.AddModelError("", "An error occurred during registration. Please try again.");
-                }
-            }
-
-            return View(model);
         }
 
         // GET: Account/AccessDenied

@@ -32,6 +32,15 @@ var options = await paged.LoadOptionsAsync("Department");
 Check(options.Count == 502 && requests.Count == 2, "Master lists paginate beyond 500 records");
 Check(requests.All(url => url.Contains("name asc")) && requests[0].Contains("company"), "Stable ordering and department ownership requested");
 Check(options.Last!["company"]!.ToString() == "Company A", "Department ownership retained");
+string? filteredOptionsUrl = null;
+await new EmployeeMasterConnection(url =>
+{
+    filteredOptionsUrl = Uri.UnescapeDataString(url);
+    return Task.FromResult("{\"data\":[]}");
+}).LoadOptionsAsync("Department", filterField: "company", filterValue: "Company A");
+Check(filteredOptionsUrl!.Contains("filters=[[\"company\",\"=\",\"Company A\"]]"), "Tenant company filter is sent to ERPNext");
+await Throws(() => new EmployeeMasterConnection(_ => Task.FromResult("{\"data\":[]}"))
+    .LoadOptionsAsync("Company", filterField: "name", filterValue: null), "Missing tenant mapping cannot fall back to an unfiltered list");
 string? employeeOptionsUrl = null;
 var employees = await new EmployeeMasterConnection(url =>
 {

@@ -19,7 +19,8 @@ namespace Erp_Aits.Services
             string paymentType,
             string partyType,
             string party,
-            string title)
+            string title,
+            string company = null)
         {
             var list = new List<PaymentEntryListRow>();
 
@@ -59,6 +60,8 @@ namespace Erp_Aits.Services
 
                 if (!string.IsNullOrWhiteSpace(title))
                     query += " AND PartyName LIKE @Title";
+                if (!string.IsNullOrWhiteSpace(company))
+                    query += " AND Company = @Company";
 
                 query += " ORDER BY Id DESC";
 
@@ -78,6 +81,8 @@ namespace Erp_Aits.Services
 
                     if (!string.IsNullOrWhiteSpace(title))
                         cmd.Parameters.AddWithValue("@Title", "%" + title + "%");
+                    if (!string.IsNullOrWhiteSpace(company))
+                        cmd.Parameters.AddWithValue("@Company", company.Trim());
 
                     conn.Open();
 
@@ -106,7 +111,7 @@ namespace Erp_Aits.Services
             return list;
         }
 
-        public PaymentEntry GetById(int id)
+        public PaymentEntry GetById(int id, string company = null)
         {
             PaymentEntry model = null;
 
@@ -118,10 +123,13 @@ namespace Erp_Aits.Services
                     SELECT *
                     FROM PaymentEntries
                     WHERE Id = @Id
-                      AND IsDeleted = 0",
+                    AND IsDeleted = 0"
+                    + (string.IsNullOrWhiteSpace(company) ? "" : " AND Company = @Company"),
                     conn))
                 {
                     cmd.Parameters.AddWithValue("@Id", id);
+                    if (!string.IsNullOrWhiteSpace(company))
+                        cmd.Parameters.AddWithValue("@Company", company.Trim());
 
                     using (var reader = cmd.ExecuteReader())
                     {

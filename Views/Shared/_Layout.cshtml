@@ -952,6 +952,12 @@
 
                 <!-- Logout always visible -->
                 <li class="menu-label">Settings</li>
+                <li class="@(currentController == "Account" && currentAction == "TrialStatus" ? "active" : "")">
+                    <a asp-controller="Account" asp-action="TrialStatus">
+                        <i class="fas fa-credit-card"></i>
+                        <span>Plan &amp; access</span>
+                    </a>
+                </li>
                 <li class="@(currentController == "ApiConfiguration" ? "active" : "")">
                     <a asp-controller="ApiConfiguration" asp-action="Index">
                         <i class="fas fa-plug"></i>
@@ -990,6 +996,20 @@
 
     <!-- MAIN CONTENT -->
     <div class="main-content">
+        @{
+            var tenantContext = Context.Items.TryGetValue(Erp_Aits.Services.CompanyContext.HttpContextItemKey, out var contextValue)
+                ? contextValue as Erp_Aits.Services.CompanyContext : null;
+            var showTrialNotice = tenantContext?.AccessState == Erp_Aits.Services.CompanyAccessState.TrialActive &&
+                tenantContext.TrialExpiresAtUtc is DateTime trialExpiry && trialExpiry - tenantContext.CheckedAtUtc <= TimeSpan.FromDays(3);
+        }
+        @if (showTrialNotice)
+        {
+            var days = Math.Max(0, (int)Math.Ceiling((tenantContext!.TrialExpiresAtUtc!.Value - tenantContext.CheckedAtUtc).TotalDays));
+            <div style="background:#fff7e8;border:1px solid #efd39b;border-radius:8px;color:#805b17;margin:16px 20px 0;padding:12px 15px;">
+                <strong>Your trial ends in @days day(s).</strong>
+                <a asp-controller="Account" asp-action="TrialStatus" style="color:#087f7b;font-weight:700;margin-left:8px;">View plan &amp; access</a>
+            </div>
+        }
         <!-- Page Content -->
         @RenderBody()
     </div>

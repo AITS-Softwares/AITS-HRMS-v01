@@ -12,11 +12,18 @@ namespace Erp_Aits.Services
     public class PageAccessService : IPageAccessService
     {
         private readonly string _connectionString;
+        private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly bool _legacyUnscopedModulesEnabled;
 
-        public PageAccessService(IConfiguration configuration)
+        public PageAccessService(IConfiguration configuration, IHttpContextAccessor httpContextAccessor)
         {
             _connectionString = configuration.GetConnectionString("DefaultConnection");
+            _httpContextAccessor = httpContextAccessor;
+            _legacyUnscopedModulesEnabled = configuration.GetValue<bool>("CompanyIsolation:EnableLegacyUnscopedModules");
         }
+
+        private int CurrentCompanyId => _httpContextAccessor.HttpContext?.GetCompanyContext()?.CompanyId
+            ?? throw new InvalidOperationException("A validated company context is required for page access operations.");
 
         public async Task<bool> HasAccess(int userId, string controller, string action)
         {
@@ -47,13 +54,15 @@ namespace Erp_Aits.Services
                                         AND rp.CanView = 1
                                   )
                               )
-                        ) THEN 1 ELSE 0 END AS HasAccess";
+                        ) AND EXISTS (SELECT 1 FROM Users owner WHERE owner.Id=@UserId AND owner.CompanyId=@CompanyId AND owner.IsDeleted=0)
+                        THEN 1 ELSE 0 END AS HasAccess";
 
                     using (var cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@UserId", userId);
                         cmd.Parameters.AddWithValue("@Controller", controller);
                         cmd.Parameters.AddWithValue("@Action", action);
+                        cmd.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
 
                         await conn.OpenAsync();
                         var result = await cmd.ExecuteScalarAsync();
@@ -84,6 +93,7 @@ namespace Erp_Aits.Services
                         SELECT p.*
                         FROM Permissions p
                         WHERE p.IsActive = 1
+                          AND EXISTS (SELECT 1 FROM Users owner WHERE owner.Id=@UserId AND owner.CompanyId=@CompanyId AND owner.IsDeleted=0)
                           AND (
                               EXISTS (
                                   SELECT 1 FROM UserPermissions up
@@ -105,6 +115,7 @@ namespace Erp_Aits.Services
                     using (var cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@UserId", userId);
+                        cmd.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
                         await conn.OpenAsync();
 
                         using (var reader = await cmd.ExecuteReaderAsync())
@@ -122,7 +133,7 @@ namespace Erp_Aits.Services
                 Console.WriteLine($"Error in GetUserPages: {ex.Message}");
             }
 
-            return pages;
+            return FilterDisabledPages(pages);
         }
 
         public async Task<List<Permission>> GetUserMenuPages(int userId)
@@ -137,10 +148,15 @@ namespace Erp_Aits.Services
 
             using (var conn = new SqlConnection(_connectionString))
             {
-                string query = "SELECT * FROM UserPermissions WHERE UserId = @UserId";
+                string query = """
+                    SELECT up.* FROM UserPermissions up
+                    INNER JOIN Users u ON u.Id=up.UserId
+                    WHERE up.UserId=@UserId AND u.CompanyId=@CompanyId AND u.IsDeleted=0
+                    """;
                 using (var cmd = new SqlCommand(query, conn))
                 {
                     cmd.Parameters.AddWithValue("@UserId", userId);
+                    cmd.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
                     await conn.OpenAsync();
 
                     using (var reader = await cmd.ExecuteReaderAsync())
@@ -175,6 +191,13 @@ namespace Erp_Aits.Services
                 using (var conn = new SqlConnection(_connectionString))
                 {
                     await conn.OpenAsync();
+
+                    using (var owner = new SqlCommand("SELECT COUNT(*) FROM Users WHERE Id=@UserId AND CompanyId=@CompanyId AND IsDeleted=0", conn))
+                    {
+                        owner.Parameters.AddWithValue("@UserId", userId);
+                        owner.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
+                        if (Convert.ToInt32(await owner.ExecuteScalarAsync()) != 1) return false;
+                    }
 
                     // First, get all permissions to know which ones are Create/Edit/Delete
                     string getPermissionsQuery = "SELECT Id, ActionName FROM Permissions WHERE IsActive = 1";
@@ -264,11 +287,17 @@ namespace Erp_Aits.Services
             {
                 using (var conn = new SqlConnection(_connectionString))
                 {
-                    string query = "DELETE FROM UserPermissions WHERE UserId = @UserId AND PermissionId = @PermissionId";
+                    string query = """
+                        DELETE up FROM UserPermissions up
+                        INNER JOIN Users u ON u.Id=up.UserId
+                        WHERE up.UserId=@UserId AND up.PermissionId=@PermissionId
+                          AND u.CompanyId=@CompanyId AND u.IsDeleted=0
+                        """;
                     using (var cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@UserId", userId);
                         cmd.Parameters.AddWithValue("@PermissionId", pageId);
+                        cmd.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
                         await conn.OpenAsync();
                         var rowsAffected = await cmd.ExecuteNonQueryAsync();
                         return rowsAffected > 0;
@@ -290,6 +319,7 @@ namespace Erp_Aits.Services
                         SELECT 1
                         FROM Permissions p
                         WHERE p.Id = @PermissionId
+                          AND EXISTS (SELECT 1 FROM Users owner WHERE owner.Id=@UserId AND owner.CompanyId=@CompanyId AND owner.IsDeleted=0)
                           AND (
                               EXISTS (
                                   SELECT 1 FROM UserPermissions up
@@ -311,6 +341,7 @@ namespace Erp_Aits.Services
                 {
                     cmd.Parameters.AddWithValue("@UserId", userId);
                     cmd.Parameters.AddWithValue("@PermissionId", pageId);
+                    cmd.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
                     await conn.OpenAsync();
                     var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
                     return count > 0;
@@ -339,7 +370,7 @@ namespace Erp_Aits.Services
                 }
             }
 
-            return pages;
+            return FilterDisabledPages(pages);
         }
 
         public async Task<UserPageAccessViewModel> GetUserPageAccessViewModel(int userId = 0)
@@ -528,6 +559,11 @@ namespace Erp_Aits.Services
                 Console.WriteLine($"Error getting user menu items: {ex.Message}");
             }
 
+            foreach (var key in menuItems.Keys.ToArray())
+            {
+                menuItems[key] = FilterDisabledPages(menuItems[key]);
+                if (menuItems[key].Count == 0) menuItems.Remove(key);
+            }
             return menuItems;
         }
 
@@ -641,7 +677,7 @@ namespace Erp_Aits.Services
                 Console.WriteLine($"Error getting user permissions: {ex.Message}");
             }
 
-            return permissions;
+            return FilterDisabledPages(permissions);
         }
 
         private List<User> GetUsers()
@@ -650,9 +686,10 @@ namespace Erp_Aits.Services
 
             using (var conn = new SqlConnection(_connectionString))
             {
-                string query = "SELECT Id, Name, Email, Role, IsActive FROM Users WHERE IsDeleted = 0 ORDER BY Name";
+                string query = "SELECT Id, Name, Email, Role, IsActive FROM Users WHERE IsDeleted = 0 AND CompanyId=@CompanyId ORDER BY Name";
                 using (var cmd = new SqlCommand(query, conn))
                 {
+                    cmd.Parameters.AddWithValue("@CompanyId", CurrentCompanyId);
                     conn.Open();
                     using (var reader = cmd.ExecuteReader())
                     {
@@ -673,5 +710,9 @@ namespace Erp_Aits.Services
 
             return users;
         }
+
+        private List<Permission> FilterDisabledPages(IEnumerable<Permission> pages) =>
+            pages.Where(page => _legacyUnscopedModulesEnabled ||
+                !TenantRoutePolicy.IsLegacyUnscopedModule(page.ControllerName)).ToList();
     }
 }

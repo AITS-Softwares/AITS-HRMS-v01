@@ -10,6 +10,7 @@ namespace Erp_Aits.Infrastructure.ErpNext
         private readonly HttpClient _httpClient;
         private readonly IErpNextAuditLogger _auditLogger;
         private readonly ILogger<ErpNextClient> _logger;
+        private readonly string _erpNextCompany;
 
         public ErpNextClient(
             HttpClient httpClient,
@@ -33,6 +34,7 @@ namespace Erp_Aits.Infrastructure.ErpNext
             _httpClient = httpClient;
             _auditLogger = auditLogger;
             _logger = logger;
+            _erpNextCompany = erpNextOptions.ErpNextCompany;
 
             _httpClient.BaseAddress ??= new Uri(erpNextOptions.BaseUrl.Trim().TrimEnd('/') + "/");
             _httpClient.Timeout = TimeSpan.FromSeconds(60);
@@ -112,6 +114,9 @@ namespace Erp_Aits.Infrastructure.ErpNext
             object? payload,
             CancellationToken cancellationToken)
         {
+            url = method == HttpMethod.Get
+                ? ErpNextRequestGuard.ScopeCompanyListRequest(url, _erpNextCompany)
+                : ErpNextRequestGuard.RequireRelativeApiPath(url);
             string correlationId = Guid.NewGuid().ToString("N");
             var stopwatch = Stopwatch.StartNew();
             string debugUrl = BuildDebugUrl(url);
@@ -154,6 +159,7 @@ namespace Erp_Aits.Infrastructure.ErpNext
                         details.ExceptionType);
                 }
 
+                ErpNextRequestGuard.EnsureCompanyBoundary(url, responseContent, _erpNextCompany);
                 return responseContent;
             }
             catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)

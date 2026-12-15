@@ -8,11 +8,15 @@ using Newtonsoft.Json.Linq;
 
 namespace Erp_Aits.Services;
 
-public sealed class ErpNextApprovalWorkflows(ErpNextService erp, ILogger<ErpNextApprovalWorkflows> logger)
+public sealed class ErpNextApprovalWorkflows(
+    ErpNextService erp,
+    ErpNextConnectionResolver resolver,
+    ILogger<ErpNextApprovalWorkflows> logger)
 {
     public static readonly string[] Modules = ["Employee", "Payroll Entry", "Expense Claim"];
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
     private readonly Dictionary<string, JObject?> _workflows = new();
+    private readonly string _tenantScope = resolver.Resolve().TenantScope;
     public static string DefaultName(string module) => "HRMS " + module + " Approval";
     private static void ValidateModule(string module)
     {
@@ -128,7 +132,7 @@ public sealed class ErpNextApprovalWorkflows(ErpNextService erp, ILogger<ErpNext
     public async Task<string?> ApplyAsync(string module, string id, string action, string modified, string? note, WorkflowActor actor, string[]? selectedEmployees = null)
     {
         if (string.IsNullOrWhiteSpace(action) || action.Length > 140 || (note?.Length ?? 0) > 2000) throw new InvalidOperationException("Invalid approval action or comment.");
-        var gate = Gates.GetOrAdd(module + "/" + id, _ => new SemaphoreSlim(1));
+        var gate = Gates.GetOrAdd(_tenantScope + ":" + module + "/" + id, _ => new SemaphoreSlim(1));
         if (!await gate.WaitAsync(0)) throw new InvalidOperationException("This record is being processed. Refresh before retrying.");
         try
         {

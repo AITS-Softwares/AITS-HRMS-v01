@@ -1,0 +1,24 @@
+@model Erp_Aits.Services.CompanyTrialAccess
+@{
+    ViewData["Title"] = "Plan & access";
+    var status = Model.IsLegacy ? "Legacy access" : Model.Activated
+        ? Model.IsExpired ? "Paid access expired" : "Paid access active"
+        : Model.IsExpired ? "Trial expired" : "Free trial";
+}
+<style>
+    .trial-page{max-width:1050px;margin:24px auto}.trial-hero{background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b);border-radius:10px;color:#fff;padding:28px}.trial-hero h1{color:#fff;margin:8px 0}.trial-hero p{color:#d8edf1;margin:0}.trial-tag{background:rgba(255,255,255,.16);border-radius:999px;display:inline-block;font-size:12px;font-weight:800;padding:7px 11px}.trial-grid{display:grid;gap:16px;grid-template-columns:repeat(3,1fr);margin-top:18px}.trial-card{background:#fff;border:1px solid #c9dce8;border-radius:9px;padding:20px}.trial-card span{color:#647c8f;font-size:12px;text-transform:uppercase}.trial-card strong{color:#153b5b;display:block;font-size:18px;margin-top:7px}.trial-notice{background:#fff;border-left:4px solid #087f7b;border-radius:8px;margin-top:18px;padding:18px}.trial-notice.urgent{border-color:#d48728}.trial-notice.expired{border-color:#b43c3c}@@media(max-width:760px){.trial-grid{grid-template-columns:1fr}}
+</style>
+<main class="trial-page">
+    <section class="trial-hero"><span class="trial-tag">@status</span><h1>@Model.CompanyName</h1><p>Your HRMS subscription and user allowance are shown in UTC.</p></section>
+    <section class="trial-notice @(Model.IsExpired ? "expired" : Model.IsEndingSoon ? "urgent" : "")">
+        @if (Model.IsExpired){<strong>Your company access has expired.</strong><p>Business pages are paused. Your data remains unchanged while the company administrator requests renewal.</p>}
+        else if(Model.IsEndingSoon){<strong>Your trial ends soon.</strong><p>@Model.DaysRemaining day(s) remain. Ask your company administrator to arrange an upgrade.</p>}
+        else{<strong>Your company access is active.</strong><p>Continue using HRMS from the navigation menu.</p>}
+    </section>
+    <section class="trial-grid">
+        <div class="trial-card"><span>Access</span><strong>@status</strong></div>
+        <div class="trial-card"><span>@(Model.Activated ? "Paid until (UTC)" : "Trial ends (UTC)")</span><strong>@((Model.Activated ? Model.PaidExpiresAtUtc : Model.ExpiresAtUtc)?.ToString("dd MMM yyyy, HH:mm") ?? "No expiry")</strong></div>
+        <div class="trial-card"><span>App user allowance</span><strong>@(Model.EffectiveUserLimit?.ToString() ?? "Unlimited") + company admin</strong></div>
+    </section>
+    <p style="margin-top:18px"><a class="btn btn-primary" asp-action="Upgrade">Request plan upgrade</a></p>
+</main>

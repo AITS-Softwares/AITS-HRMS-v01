@@ -1,0 +1,34 @@
+.admin-login-badge {
+    width: fit-content;
+    margin: 0 auto 18px;
+    padding: 7px 14px;
+    border: 1px solid #c5e9e4;
+    border-radius: 20px;
+    color: #087f7b;
+    background: #e8f8f5;
+    font-size: 12px;
+    font-weight: 650;
+}
+.admin-account-note {
+    color: #777981;
+    font-size: 12px;
+    line-height: 1.6;
+    text-align: center;
+    margin: 20px 0;
+}
+.login-field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.login-password-slash { display: none; }
+.password-toggle[aria-pressed="true"] .login-password-slash { display: inline; }
+.password-toggle:focus-visible { outline: 2px solid #087f7b; border-radius: 5px; }
+
+
+
+

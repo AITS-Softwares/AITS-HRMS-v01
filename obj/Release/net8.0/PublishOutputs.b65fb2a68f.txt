@@ -24,6 +24,8 @@ C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\Pu
 C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\artifacts\permission-check\Erp_Aits.staticwebassets.runtime.json
 C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\artifacts\permission-check\global.json
 C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\global.json
+C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\Infrastructure\ErpNext\ConnectionPageViews.json
+C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\Infrastructure\ErpNext\ConnectionsCatalog.json
 C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\Erp_Aits.dll
 C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\Erp_Aits.runtimeconfig.json
 C:\Users\komal himmat patil\Desktop\hrms\Erp_Aits\Erp_Aits\obj\Release\net8.0\PubTmp\Out\Erp_Aits.pdb

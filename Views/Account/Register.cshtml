@@ -1,258 +1,62 @@
-﻿@model Erp_Aits.Models.Company
-
+@model Erp_Aits.Models.Company
 @{
-    ViewData["Title"] = "Register";
     Layout = null;
+    ViewData["Title"] = "Start HRMS trial";
+    var trialDays = ViewData["TrialDays"] as int? ?? 14;
+    var verifiedEmail = ViewData["VerifiedSignupEmail"] as string ?? "";
+    var verifiedUntil = ViewData["SignupVerifiedUntilUtc"] as DateTime?;
 }
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - ERP System</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>@ViewData["Title"] - AITS HRMS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <style>
-        body {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .register-card {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-            padding: 40px;
-            max-width: 700px;
-            width: 100%;
-            margin: 20px;
-        }
-
-        .register-header {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-
-            .register-header i {
-                font-size: 50px;
-                color: #667eea;
-                margin-bottom: 10px;
-            }
-
-            .register-header h3 {
-                font-weight: 700;
-                color: #333;
-            }
-
-            .register-header p {
-                color: #666;
-                font-size: 14px;
-            }
-
-        .btn-register {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border: none;
-            color: white;
-            padding: 12px;
-            font-weight: 600;
-            width: 100%;
-            border-radius: 10px;
-        }
-
-            .btn-register:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
-                color: white;
-            }
-
-        .form-control {
-            border-radius: 10px;
-            padding: 12px;
-        }
-
-            .form-control:focus {
-                box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
-                border-color: #667eea;
-            }
-
-        .login-link {
-            color: #667eea;
-            text-decoration: none;
-            font-weight: 600;
-        }
-
-            .login-link:hover {
-                color: #764ba2;
-                text-decoration: underline;
-            }
-
-        .form-label {
-            font-weight: 500;
-            color: #555;
-        }
-
-        .required:after {
-            content: " *";
-            color: red;
-        }
-
-        .validation-summary-errors {
-            color: red;
-            margin-bottom: 15px;
-        }
-
-        .field-validation-error {
-            color: red;
-            font-size: 12px;
-        }
+        :root{--navy:#153b5b;--blue:#245e82;--teal:#087f7b;--ink:#18364d;--muted:#647c8f;--line:#c9dce8;--danger:#a73535}*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#eaf5fa,#f7fbfc 58%,#eaf2f8);color:var(--ink);font-family:Inter,Segoe UI,Arial,sans-serif;min-height:100vh}.page{display:grid;grid-template-columns:minmax(280px,.8fr) minmax(560px,1.35fr);max-width:1220px;margin:auto;min-height:100vh}.intro{background:linear-gradient(145deg,var(--navy),var(--blue) 60%,var(--teal));color:#fff;padding:64px 48px;display:flex;flex-direction:column;justify-content:center}.brand{font-size:13px;font-weight:800;letter-spacing:.12em;color:#a9dfe3}.intro h1{font-size:44px;line-height:1.08;margin:22px 0 16px}.intro p{color:#d7ecf1;line-height:1.7}.benefit{display:flex;gap:12px;margin-top:22px}.benefit i{color:#9ee1d8;margin-top:4px}.card-wrap{padding:38px;display:flex;align-items:center}.card{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 48px rgba(21,59,91,.12);padding:34px;width:100%}.card h2{color:var(--navy);margin:0 0 7px}.sub{color:var(--muted);margin:0 0 25px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:17px}.field{display:grid;gap:7px}.full{grid-column:1/-1}label{font-size:13px;font-weight:750}input,select,textarea{border:1px solid #b7d1e3;border-radius:7px;color:var(--ink);font:inherit;padding:11px 12px;width:100%}input:focus,select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(8,127,123,.12);outline:0}.email-row,.otp-row{display:flex;gap:8px}.email-row input,.otp-row input{flex:1}.btn{border:0;border-radius:7px;cursor:pointer;font-weight:750;padding:11px 15px}.primary{background:var(--navy);color:#fff}.secondary{background:#e8f4f6;color:var(--teal)}.btn:disabled{cursor:not-allowed;opacity:.5}.otp{background:#f2f8fa;border:1px solid var(--line);border-radius:8px;margin-top:10px;padding:13px}.status{display:block;font-size:12px;margin-top:6px;color:var(--muted)}.verified{color:#087f5b}.errors,.field-validation-error{color:var(--danger);font-size:12px}.actions{align-items:center;display:flex;gap:12px;justify-content:space-between;margin-top:24px}.signin{color:var(--muted);font-size:13px;margin:22px 0 0;text-align:center}.signin a{color:var(--teal);font-weight:700}.hidden{display:none!important}@@media(max-width:900px){.page{display:block}.intro{padding:34px}.intro h1{font-size:32px}.card-wrap{padding:18px}.grid{grid-template-columns:1fr}.full{grid-column:auto}}@@media(max-width:520px){.card{padding:22px}.email-row,.otp-row,.actions{align-items:stretch;flex-direction:column}}
     </style>
 </head>
 <body>
-    <div class="register-card">
-        <div class="register-header">
-            <i class="fas fa-user-plus"></i>
-            <h3>Company Registration</h3>
-            <p>Create your company account to get started</p>
+<main class="page">
+    <section class="intro">
+        <div class="brand">AITS HRMS</div>
+        <h1>Your people operations, ready in one workspace.</h1>
+        <p>Start a @trialDays-day trial with attendance, leave, payroll, recruitment and performance workflows.</p>
+        <div class="benefit"><i class="fa-solid fa-circle-check"></i><div><strong>No credit card required</strong><br /><small>Your trial starts only after final company creation.</small></div></div>
+        <div class="benefit"><i class="fa-solid fa-shield-halved"></i><div><strong>Verified company email</strong><br /><small>A six-digit code protects signup.</small></div></div>
+    </section>
+    <section class="card-wrap">
+        <div class="card">
+            <h2>Create your company</h2>
+            <p class="sub">Verify your official email, then complete the company details.</p>
+            <form asp-action="Register" method="post" id="signup-form"
+                  data-send-url="@Url.Action("SendSignupEmailOtp")" data-verify-url="@Url.Action("VerifySignupEmailOtp")"
+                  data-verified-email="@verifiedEmail" data-verified-until="@(verifiedUntil?.ToString("O") ?? "")">
+                <div asp-validation-summary="ModelOnly" class="errors"></div>
+                <div class="grid">
+                    <div class="field full"><label asp-for="CompanyName"></label><input asp-for="CompanyName" autocomplete="organization" /><span asp-validation-for="CompanyName"></span></div>
+                    <div class="field"><label asp-for="ContactPersonName"></label><input asp-for="ContactPersonName" autocomplete="name" /><span asp-validation-for="ContactPersonName"></span></div>
+                    <div class="field"><label asp-for="PhoneNumber"></label><input asp-for="PhoneNumber" autocomplete="tel" /><span asp-validation-for="PhoneNumber"></span></div>
+                    <div class="field full">
+                        <label asp-for="OfficialEmail"></label>
+                        <div class="email-row"><input asp-for="OfficialEmail" type="email" autocomplete="email" maxlength="320" /><button type="button" class="btn secondary" id="send-code">Send code</button></div>
+                        <span asp-validation-for="OfficialEmail"></span><span class="status" id="email-status" role="status"></span>
+                        <div class="otp hidden" id="otp-panel"><div class="otp-row"><input id="otp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" /><button type="button" class="btn secondary" id="verify-code">Verify</button><button type="button" class="btn secondary" id="resend-code">Resend</button></div></div>
+                    </div>
+                    <div class="field full"><label asp-for="CompanyAddress"></label><textarea asp-for="CompanyAddress" rows="2" autocomplete="street-address"></textarea><span asp-validation-for="CompanyAddress"></span></div>
+                    <div class="field"><label asp-for="CompanyType"></label><select asp-for="CompanyType"><option value="">Select company type</option><option>Private Limited</option><option>Public Limited</option><option>LLP</option><option>Sole Proprietorship</option><option>Partnership</option><option>One Person Company</option><option>Other</option></select><span asp-validation-for="CompanyType"></span></div>
+                    <div class="field"><label asp-for="GSTNumber"></label><input asp-for="GSTNumber" maxlength="15" /><span asp-validation-for="GSTNumber"></span></div>
+                    <div class="field"><label asp-for="PANNumber"></label><input asp-for="PANNumber" maxlength="20" /><span asp-validation-for="PANNumber"></span></div>
+                    <div class="field"><label asp-for="Password"></label><input asp-for="Password" type="password" autocomplete="new-password" /><span asp-validation-for="Password"></span></div>
+                    <div class="field"><label asp-for="ConfirmPassword"></label><input asp-for="ConfirmPassword" type="password" autocomplete="new-password" /><span asp-validation-for="ConfirmPassword"></span></div>
+                </div>
+                <div class="actions"><small id="create-help">Verify your email before creating the company.</small><button type="submit" class="btn primary" id="create-company" disabled>Create company &amp; start trial</button></div>
+            </form>
+            <p class="signin">Already registered? <a asp-action="Login">Sign in</a></p>
         </div>
-
-        @if (TempData["Error"] != null)
-        {
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-circle"></i> @TempData["Error"]
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        }
-
-        <form asp-action="Register" method="post">
-            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="CompanyName" class="form-label required">
-                            <i class="fas fa-building"></i> Company Name
-                        </label>
-                        <input asp-for="CompanyName" class="form-control" placeholder="Enter company name" />
-                        <span asp-validation-for="CompanyName" class="text-danger"></span>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="ContactPersonName" class="form-label required">
-                            <i class="fas fa-user"></i> Contact Person
-                        </label>
-                        <input asp-for="ContactPersonName" class="form-control" placeholder="Enter contact person name" />
-                        <span asp-validation-for="ContactPersonName" class="text-danger"></span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="OfficialEmail" class="form-label required">
-                            <i class="fas fa-envelope"></i> Official Email
-                        </label>
-                        <input asp-for="OfficialEmail" class="form-control" placeholder="Enter official email" type="email" />
-                        <span asp-validation-for="OfficialEmail" class="text-danger"></span>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="PhoneNumber" class="form-label required">
-                            <i class="fas fa-phone"></i> Phone Number
-                        </label>
-                        <input asp-for="PhoneNumber" class="form-control" placeholder="Enter phone number" />
-                        <span asp-validation-for="PhoneNumber" class="text-danger"></span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="CompanyAddress" class="form-label required">
-                    <i class="fas fa-map-marker-alt"></i> Company Address
-                </label>
-                <textarea asp-for="CompanyAddress" class="form-control" rows="2" placeholder="Enter company address"></textarea>
-                <span asp-validation-for="CompanyAddress" class="text-danger"></span>
-            </div>
-
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="GSTNumber" class="form-label">
-                            <i class="fas fa-file-invoice"></i> GST Number
-                        </label>
-                        <input asp-for="GSTNumber" class="form-control" placeholder="Enter GST number (optional)" />
-                        <span asp-validation-for="GSTNumber" class="text-danger"></span>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="PANNumber" class="form-label required">
-                            <i class="fas fa-id-card"></i> PAN Number
-                        </label>
-                        <input asp-for="PANNumber" class="form-control" placeholder="Enter PAN number" />
-                        <span asp-validation-for="PANNumber" class="text-danger"></span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label asp-for="CompanyType" class="form-label required">
-                    <i class="fas fa-business-time"></i> Company Type
-                </label>
-                <select asp-for="CompanyType" class="form-control">
-                    <option value="">Select company type</option>
-                    <option value="Private Limited">Private Limited</option>
-                    <option value="Public Limited">Public Limited</option>
-                    <option value="LLP">LLP</option>
-                    <option value="Sole Proprietorship">Sole Proprietorship</option>
-                    <option value="Partnership">Partnership</option>
-                    <option value="One Person Company">One Person Company</option>
-                    <option value="Other">Other</option>
-                </select>
-                <span asp-validation-for="CompanyType" class="text-danger"></span>
-            </div>
-
-            <div class="row">
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="Password" class="form-label required">
-                            <i class="fas fa-lock"></i> Password
-                        </label>
-                        <input asp-for="Password" class="form-control" type="password" placeholder="Enter password (min 6 characters)" />
-                        <span asp-validation-for="Password" class="text-danger"></span>
-                    </div>
-                </div>
-                <div class="col-md-6">
-                    <div class="mb-3">
-                        <label asp-for="ConfirmPassword" class="form-label required">
-                            <i class="fas fa-check-circle"></i> Confirm Password
-                        </label>
-                        <input asp-for="ConfirmPassword" class="form-control" type="password" placeholder="Confirm your password" />
-                        <span asp-validation-for="ConfirmPassword" class="text-danger"></span>
-                    </div>
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn-register">
-                <i class="fas fa-user-plus"></i> Register Company
-            </button>
-
-            <div class="text-center mt-3">
-                <p>Already have an account? <a asp-action="Login" class="login-link">Login here</a></p>
-            </div>
-        </form>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.19.5/jquery.validate.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validation-unobtrusive/3.2.12/jquery.validate.unobtrusive.min.js"></script>
+    </section>
+</main>
+<script src="~/js/signup-email-verification.js" asp-append-version="true"></script>
 </body>
 </html>

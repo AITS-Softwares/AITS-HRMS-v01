@@ -8,7 +8,8 @@ namespace Erp_Aits.Services;
 public sealed class PayrollEntryActionsService(
     Func<string, Task<string>> get,
     Func<string, object, Task<string>> post,
-    Func<string, Task<string>> delete)
+    Func<string, Task<string>> delete,
+    string tenantScope = "isolated-test")
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new();
     public static readonly string[] Actions = ["edit", "export", "assign", "clear-assignment", "assignment-rule", "tags", "submit", "cancel", "delete", "payout"];
@@ -34,7 +35,7 @@ public sealed class PayrollEntryActionsService(
 
     public async Task<PayrollEntryActionResult> ExecuteAsync(string id, string action, string? value, string? company, string? field = null)
     {
-        var gate = Gates.GetOrAdd(id, _ => new SemaphoreSlim(1));
+        var gate = Gates.GetOrAdd(tenantScope + ":" + id, _ => new SemaphoreSlim(1));
         if (!await gate.WaitAsync(0)) return new(id, false, "This Payroll Entry is already being processed. Refresh before retrying.");
         try
         {

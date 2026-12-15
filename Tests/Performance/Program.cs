@@ -46,7 +46,7 @@ using var handler = new FakeErp();
 using var http = new HttpClient(handler) { BaseAddress = new Uri("https://erp.test") };
 var erp = (ErpNextService)RuntimeHelpers.GetUninitializedObject(typeof(ErpNextService));
 void Field(object target, string name, object value) => target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(target, value);
-Field(erp, "_httpClient", http); Field(erp, "_isConfigured", true);
+Field(erp, "_httpClient", http); Field(erp, "_isConfigured", true); Field(erp, "_erpNextCompany", "Company A");
 var store = new PerformanceErpNextData(erp.GetAsync, cache, "controller");
 // SQL services intentionally remain uninitialized: any SQL-backed call would fail this harness.
 var controller = (HRController)RuntimeHelpers.GetUninitializedObject(typeof(HRController));

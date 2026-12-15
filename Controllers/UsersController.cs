@@ -205,6 +205,16 @@ namespace Erp_Aits.Controllers
 
                     using (SqlConnection conn = new SqlConnection(GetConnectionString()))
                     {
+                        conn.Open();
+                        using var transaction = conn.BeginTransaction(IsolationLevel.Serializable);
+                        var companyId = GetCompanyId() ?? throw new InvalidOperationException("A company context is required.");
+                        CompanyUserCapacityService.AssertCanCreate(conn, transaction, companyId);
+                        using (var duplicate = new SqlCommand("SELECT COUNT(*) FROM Users WITH (UPDLOCK,HOLDLOCK) WHERE LOWER(Email)=LOWER(@Email) AND IsDeleted=0", conn, transaction))
+                        {
+                            duplicate.Parameters.AddWithValue("@Email", viewModel.User.Email);
+                            if (Convert.ToInt32(duplicate.ExecuteScalar()) > 0)
+                                throw new InvalidOperationException("Email is already registered.");
+                        }
                         string query = @"INSERT INTO Users (
                             Name, Email, PasswordHash, Role, IsActive, OnLeave,
                             CreatedBy, CompanyId
@@ -214,7 +224,7 @@ namespace Erp_Aits.Controllers
                         );
                         SELECT SCOPE_IDENTITY();";
 
-                        using (SqlCommand cmd = new SqlCommand(query, conn))
+                        using (SqlCommand cmd = new SqlCommand(query, conn, transaction))
                         {
                             var user = viewModel.User;
                             string passwordHash = HashPassword(user.Password);
@@ -226,13 +236,13 @@ namespace Erp_Aits.Controllers
                             cmd.Parameters.AddWithValue("@IsActive", user.IsActive);
                             cmd.Parameters.AddWithValue("@OnLeave", user.OnLeave);
                             cmd.Parameters.AddWithValue("@CreatedBy", GetCurrentUser());
-                            cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId() ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@CompanyId", companyId);
 
-                            conn.Open();
                             int newId = Convert.ToInt32(cmd.ExecuteScalar());
 
                             if (newId > 0)
                             {
+                                transaction.Commit();
                                 TempData["Success"] = "User created successfully!";
                                 return RedirectToAction(nameof(Index));
                             }
@@ -247,7 +257,7 @@ namespace Erp_Aits.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error in Create POST action");
-                ModelState.AddModelError("", "An error occurred while creating the user.");
+                ModelState.AddModelError("", ex is InvalidOperationException ? ex.Message : "An error occurred while creating the user.");
             }
 
             viewModel.RoleList = GetRoles();
@@ -407,13 +417,14 @@ namespace Erp_Aits.Controllers
                             query += ", PasswordHash = @PasswordHash";
                         }
 
-                        query += " WHERE Id = @Id";
+                        query += " WHERE Id = @Id AND CompanyId = @CompanyId";
 
                         using (SqlCommand cmd = new SqlCommand(query, conn))
                         {
                             var user = viewModel.User;
 
                             cmd.Parameters.AddWithValue("@Id", id);
+                            cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                             cmd.Parameters.AddWithValue("@Name", user.Name);
                             cmd.Parameters.AddWithValue("@Email", user.Email);
                             cmd.Parameters.AddWithValue("@Role", user.Role);
@@ -503,11 +514,12 @@ namespace Erp_Aits.Controllers
                                     IsActive = 0,
                                     ModifiedDate = GETDATE(),
                                     ModifiedBy = @ModifiedBy 
-                                    WHERE Id = @Id";
+                                    WHERE Id = @Id AND CompanyId = @CompanyId";
 
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@Id", id);
+                        cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                         cmd.Parameters.AddWithValue("@ModifiedBy", GetCurrentUser());
 
                         conn.Open();
@@ -547,11 +559,12 @@ namespace Erp_Aits.Controllers
                                     IsActive = ~IsActive,
                                     ModifiedDate = GETDATE(),
                                     ModifiedBy = @ModifiedBy 
-                                    WHERE Id = @Id";
+                                    WHERE Id = @Id AND CompanyId = @CompanyId";
 
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@Id", id);
+                        cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                         cmd.Parameters.AddWithValue("@ModifiedBy", GetCurrentUser());
 
                         conn.Open();
@@ -587,11 +600,12 @@ namespace Erp_Aits.Controllers
                                     OnLeave = ~OnLeave,
                                     ModifiedDate = GETDATE(),
                                     ModifiedBy = @ModifiedBy 
-                                    WHERE Id = @Id";
+                                    WHERE Id = @Id AND CompanyId = @CompanyId";
 
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
                         cmd.Parameters.AddWithValue("@Id", id);
+                        cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                         cmd.Parameters.AddWithValue("@ModifiedBy", GetCurrentUser());
 
                         conn.Open();
@@ -623,7 +637,7 @@ namespace Erp_Aits.Controllers
 
             using (SqlConnection conn = new SqlConnection(GetConnectionString()))
             {
-                string query = "SELECT * FROM Users WHERE IsDeleted = 0";
+                string query = "SELECT * FROM Users WHERE IsDeleted = 0 AND CompanyId = @CompanyId";
 
                 if (search != null)
                 {
@@ -656,6 +670,7 @@ namespace Erp_Aits.Controllers
 
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
+                    cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                     if (search != null)
                     {
                         if (!string.IsNullOrEmpty(search.SearchTerm))
@@ -694,10 +709,11 @@ namespace Erp_Aits.Controllers
         {
             using (SqlConnection conn = new SqlConnection(GetConnectionString()))
             {
-                string query = "SELECT * FROM Users WHERE Id = @Id AND IsDeleted = 0";
+                string query = "SELECT * FROM Users WHERE Id = @Id AND CompanyId = @CompanyId AND IsDeleted = 0";
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
                     cmd.Parameters.AddWithValue("@Id", id);
+                    cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                     conn.Open();
 
                     using (SqlDataReader reader = cmd.ExecuteReader())
@@ -736,7 +752,7 @@ namespace Erp_Aits.Controllers
         {
             using (SqlConnection conn = new SqlConnection(GetConnectionString()))
             {
-                string query = "SELECT COUNT(*) FROM Users WHERE Email = @Email AND IsDeleted = 0";
+                string query = "SELECT COUNT(*) FROM Users WHERE Email = @Email AND CompanyId = @CompanyId AND IsDeleted = 0";
                 if (excludeId.HasValue)
                 {
                     query += " AND Id != @ExcludeId";
@@ -745,6 +761,7 @@ namespace Erp_Aits.Controllers
                 using (SqlCommand cmd = new SqlCommand(query, conn))
                 {
                     cmd.Parameters.AddWithValue("@Email", email);
+                    cmd.Parameters.AddWithValue("@CompanyId", GetCompanyId()!.Value);
                     if (excludeId.HasValue)
                     {
                         cmd.Parameters.AddWithValue("@ExcludeId", excludeId.Value);

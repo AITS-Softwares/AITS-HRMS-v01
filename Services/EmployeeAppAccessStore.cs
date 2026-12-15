@@ -78,6 +78,7 @@ public sealed class EmployeeAppAccessStore(IConfiguration configuration)
         if (password.Length < 6 || password.Length > 100) throw new InvalidOperationException("Use a password between 6 and 100 characters.");
         using var connection = Open();
         using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
+        CompanyUserCapacityService.AssertCanCreate(connection, transaction, companyId);
         using var existing = new SqlCommand("""
             SELECT COUNT(*) FROM Users WITH (UPDLOCK,HOLDLOCK)
             WHERE LOWER(Email)=LOWER(@Email) AND IsDeleted=0;

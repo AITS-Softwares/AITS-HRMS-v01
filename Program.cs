@@ -52,7 +52,7 @@ builder.Services.AddScoped<IDbConnection>(sp =>
     return new SqlConnection(connectionString);
 });
 
-builder.Services.AddSingleton<ErpNextConnectionResolver>();
+builder.Services.AddScoped<ErpNextConnectionResolver>();
 builder.Services.AddSingleton<IErpNextAuditLogger, FileErpNextAuditLogger>();
 builder.Services.AddHttpClient<IErpNextClient, ErpNextClient>();
 builder.Services.AddScoped<IErpNextMasterDataService, ErpNextMasterDataService>();
@@ -61,6 +61,12 @@ builder.Services.AddHttpClient<Erp_Aits.Services.ErpNextService>();
 // REGISTER PAGE ACCESS SERVICE - ADD THIS
 // ============================================
 builder.Services.AddScoped<IPageAccessService, PageAccessService>();
+builder.Services.AddScoped<ICompanyContextResolver, CompanyContextResolver>();
+builder.Services.AddPlatformAdminAuthentication();
+builder.Services.AddScoped<ICompanySignupEmailSender, CompanySignupEmailSender>();
+builder.Services.AddScoped<PlatformAdminStore>();
+builder.Services.AddScoped<IPlatformEmailSettings, PlatformEmailSettings>();
+builder.Services.AddScoped<IUpgradeRequestNotifier, UpgradeRequestNotifier>();
 builder.Services.AddScoped<PayrollEntryPermissions>();
 builder.Services.AddScoped<WorkflowAppAccess>();
 builder.Services.AddScoped<ErpNextApprovalWorkflows>();
@@ -73,8 +79,11 @@ builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
     options.IdleTimeout = TimeSpan.FromMinutes(30);
+    options.Cookie.Name = "Aits.Hrms.Session";
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 });
 
 // WhatsApp Service
@@ -91,7 +100,7 @@ builder.Services.AddScoped<WhatsAppService>();
 builder.Services.AddScoped<Erp_Aits.Controllers.CampaignsController>();
 // Campaign delivery is not needed while testing the local HRMS screens. It can
 // otherwise interrupt the debugger when its optional database tables are absent.
-if (!builder.Environment.IsDevelopment())
+if (builder.Configuration.GetValue<bool>("CompanyIsolation:EnableLegacyCampaignScheduler"))
 {
     builder.Services.AddHostedService<CampaignSchedulerService>();
 }
@@ -103,6 +112,26 @@ builder.Services.Configure<HostOptions>(options =>
 
 var app = builder.Build();
 
+// Import legacy appsettings SMTP values into the protected platform settings
+// row once. Signup OTP delivery reads from dbo.PlatformSettings, not directly
+// from appsettings.json. Existing database-configured SMTP values are retained.
+try
+{
+    using var emailScope = app.Services.CreateScope();
+    if (emailScope.ServiceProvider.GetRequiredService<IPlatformEmailSettings>() is PlatformEmailSettings legacyEmail)
+        legacyEmail.ImportLegacy();
+}
+catch (Exception ex)
+{
+    app.Logger.LogWarning(ex, "Platform SMTP settings could not be imported from appsettings.json.");
+}
+
+if (args.Length > 0 && string.Equals(args[0], "--provision-super-admin", StringComparison.Ordinal))
+{
+    Environment.ExitCode = await PlatformAdminProvisioning.RunAsync(args, builder.Configuration);
+    return;
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -110,10 +139,13 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseMiddleware<PrivateUploadBlockMiddleware>();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<TenantAuthorizationMiddleware>();
 
 app.MapControllerRoute(
     name: "default",
