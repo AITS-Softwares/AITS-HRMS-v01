@@ -11,6 +11,39 @@ using Newtonsoft.Json.Linq;
 
 var passed = 0;
 void Check(bool condition, string name) { if (!condition) throw new Exception("FAILED: " + name); Console.WriteLine("PASS: " + name); passed++; }
+var listRequests = new List<string>();
+var payrollList = await new PayrollEntryListReader(url =>
+{
+    listRequests.Add(Uri.UnescapeDataString(url));
+    if (listRequests[^1].Contains("\"workflow_state\""))
+        throw ErpNextErrorFormatter.ToException(System.Net.HttpStatusCode.ExpectationFailed,
+            """{"exception":"frappe.exceptions.DataError: Field not permitted in query: workflow_state"}""");
+    return Task.FromResult(url.Contains("limit_start=1") ? "{\"data\":[]}" :
+        """{"data":[{"name":"PR-1","company":"Company A","status":"Draft","docstatus":0}]}""");
+}).ReadAsync();
+Check(payrollList.Count == 1 && listRequests.Count == 3
+    && listRequests.Skip(1).All(url => !url.Contains("\"workflow_state\"") && url.Contains("\"company\"") && url.Contains("\"error_message\"")),
+    "Payroll lists tolerate a missing workflow field without dropping company scope or other processing fields");
+foreach (var failure in new[]
+{
+    ErpNextErrorFormatter.ToException(System.Net.HttpStatusCode.Forbidden, "Permission denied"),
+    ErpNextErrorFormatter.ToException(System.Net.HttpStatusCode.ExpectationFailed,
+        """{"exception":"frappe.exceptions.DataError: Field not permitted in query: company"}""")
+})
+{
+    var requests = 0;
+    try
+    {
+        await new PayrollEntryListReader(_ => { requests++; throw failure; }).ReadAsync();
+        throw new Exception("Read failure was hidden");
+    }
+    catch (ErpNextApiException ex) when (ReferenceEquals(ex, failure))
+    { Check(requests == 1, "Payroll list does not weaken permissions or remove required fields after a failure"); }
+}
+Check(ErpNextReadFailure.Describe(new ErpNextApiException("missing", System.Net.HttpStatusCode.NotFound), "ATS Candidate")
+    .Contains("required module"), "Missing ATS modules produce installation guidance rather than a misleading empty list");
+Check(ErpNextReadFailure.Describe(new ErpNextApiException("denied", System.Net.HttpStatusCode.Forbidden), "Payroll Entry")
+    .Contains("permissions"), "Read permission failures identify the new ERPNext account permissions");
 Check(PayrollEntryActionsService.ValidateSelection([" A ", "A", "B"]).SequenceEqual(new[] { "A", "B" }), "Duplicate selected IDs processed only once");
 try { PayrollEntryActionsService.ValidateSelection([]); throw new Exception("Empty selection accepted"); } catch (InvalidOperationException) { Check(true, "Empty selection rejected"); }
 Check(PayrollEntryActionsController.CsvCell("=SUM(A1)") == "\"'=SUM(A1)\"", "Export neutralizes spreadsheet formulas");
@@ -51,9 +84,95 @@ Check(!(await permissions.GetAsync(context)).CanEdit, "Signed-out callers cannot
 context.Session.SetString("UserId", "7");
 Check(!(await permissions.GetAsync(context)).CanDelete, "Regular caller without company mapping cannot delete payroll");
 context.Session.SetString("UserRole", "Admin");
+context.Items[CompanyContext.HttpContextItemKey] = new CompanyContext(1, "Local Company", "User", 7,
+    "actor@example.test", "Admin", false, CompanyAccessState.Legacy, DateTime.UtcNow, null, null, 1,
+    "https://erp.example.test", "Mapped ERP Company", 1, true);
+Check((await permissions.GetAsync(context)).Company == "Mapped ERP Company", "Payroll permissions use mapped ERP company rather than local company name");
 Check((await permissions.GetAsync(context)).CanEdit, "Administrator payroll access recognized without live database reads");
 
+Check(Uri.UnescapeDataString(PayrollEntryActionsService.SalarySlipFilters("PR/1 & 2")) ==
+    """[["payroll_entry","=","PR/1 & 2"]]""", "Salary Slip lookup keeps the payroll filter nested and preserves the entry ID");
 var api = new FakeErp();
+var validation = new JObject
+{
+    ["_server_messages"] = new JArray(new JObject { ["message"] = "Salary Slip already exists for <b>EMP-1</b> &amp; EMP-2" }.ToString()).ToString(),
+    ["exc"] = "private traceback"
+};
+var rejection = new ErpNextMethodException(417, validation.ToString()).WorkflowMessage();
+Check(rejection.Contains("Salary Slip already exists for EMP-1 & EMP-2") && !rejection.Contains("traceback"),
+    "Workflow validation shows ERPNext feedback without markup or traceback");
+Check(!new ErpNextMethodException(400, "private traceback").WorkflowMessage().Contains("traceback"),
+    "Malformed workflow responses do not expose raw errors");
+var pending = (JObject)api.Document.DeepClone();
+pending["start_date"] = "2026-12-01";
+pending["end_date"] = "2026-12-31";
+var duplicates = await PayrollSlipConflict.FindAsync(url =>
+{
+    var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("https://example.test" + url).Query);
+    Check(query["filters"] == """[["employee","in",["EMP-1"]],["start_date","=","2026-12-01"],["end_date","=","2026-12-31"],["docstatus","!=",2]]""",
+        "Check all non-cancelled slips for the employees and exact pay period");
+    return Task.FromResult(query["limit_start"] == "0"
+        ? """{"data":[{"employee":"EMP-1","name":"SS/001","docstatus":0}]}""" : """{"data":[]}""");
+}, pending);
+Check(duplicates.Single() == new PayrollSlipConflict("EMP-1", "SS/001", "Draft"), "Standalone draft slips are visible before approval");
+pending["docstatus"] = 1;
+Check((await PayrollSlipConflict.FindAsync(_ => throw new Exception("Unexpected lookup"), pending)).Count == 0,
+    "Submitted payroll does not flag its generated slips");
+var draft = (JObject)api.Document.DeepClone();
+var populated = (JObject)draft.DeepClone();
+populated["number_of_employees"] = 7;
+populated["employees"] = new JArray(Enumerable.Range(1, 7).Select(i =>
+    new JObject { ["employee"] = $"EMP-{i}", ["name"] = $"temporary-{i}", ["is_salary_withheld"] = i == 2 ? 1 : 0 }));
+var loader = new PayrollEmployeeLoader((url, payload) =>
+{
+    var request = JObject.FromObject(payload);
+    Check(url == "/api/method/run_doc_method" && request.Value<string>("method") == "fill_employee_details"
+        && JToken.DeepEquals(JObject.Parse(request.Value<string>("docs")!), draft), "Employee selection delegates the saved payroll to ERPNext");
+    return Task.FromResult(new JObject { ["docs"] = new JArray(populated), ["message"] = new JArray() }.ToString());
+});
+var loaded = await loader.LoadAsync("PR-1", draft);
+Check(loaded.Count == 7 && loaded[1].Value<int>("is_salary_withheld") == 1 && loaded[1]["name"] == null,
+    "Preserve ERPNext employee rows and withholding without temporary child names");
+populated["number_of_employees"] = 11;
+try { await loader.LoadAsync("PR-1", draft); throw new Exception("Accepted inconsistent row count"); }
+catch (InvalidOperationException) { Check(true, "Incomplete employee list cannot overwrite payroll"); }
+draft["docstatus"] = 1;
+try { await loader.LoadAsync("PR-1", draft); throw new Exception("Reloaded approved payroll"); }
+catch (InvalidOperationException) { Check(true, "Submitted payroll cannot reload employees"); }
+var payroll = JObject.Parse("""{"status":"Submitted","docstatus":1,"salary_slips_submitted":0,"employees":[]}""");
+var rows = new JArray();
+Task<string> ReadSlips(string url)
+{
+    var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(new Uri("https://example.test" + url).Query);
+    if (query["filters"] != """[["payroll_entry","=","PR-1"],["docstatus","!=",2]]""")
+        throw new Exception("Incorrect active salary slip filters");
+    return Task.FromResult(new JObject { ["data"] = query["limit_start"] == "0" ? rows : new JArray() }.ToString());
+}
+var state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(!state.CanSubmit && !state.Submitted && state.Blocker?.Contains("no employees") == true, "Approved empty payroll cannot process slips or payout");
+payroll["employees"] = api.Document["employees"]!.DeepClone();
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(!state.CanSubmit && state.Blocker != null, "Employees without slips cannot submit");
+rows.Add(new JObject { ["name"] = "SS-1", ["employee"] = "EMP-1", ["docstatus"] = 0 });
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(state.CanSubmit && !state.Submitted, "Submitted payroll with draft slips still needs salary slip submission");
+rows[0]["docstatus"] = 1;
+rows[0]["gross_pay"] = rows[0]["net_pay"] = rows[0]["total_deduction"] = rows[0]["payment_days"] = 0;
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(state.Submitted && !state.CanSubmit && state.Blocker?.Contains("Payment days are zero") == true
+    && !state.Blocker.Contains("Payment Account"), "Zero pay with no journal confirms submission and explains zero payment days");
+rows[0]["gross_pay"] = rows[0]["net_pay"] = 500;
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(state.Submitted && state.Blocker?.Contains("no payroll Journal Entry") == true, "Nonzero pay without a journal requires accounting review");
+rows[0]["journal_entry"] = "JV-1";
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(!state.CanSubmit && state.Journal == "JV-1" && state.Blocker?.Contains("Payment Account") == true, "Submitted slips require a payment account for payout");
+payroll["payment_account"] = "Bank";
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(state.Submitted && !state.CanSubmit && state.Blocker == null, "Submitted slips with an account allow bank entry without resubmission");
+rows.Add(new JObject { ["name"] = "SS-2", ["employee"] = "EMP-2", ["docstatus"] = 0 });
+state = await PayrollSlipState.ReadAsync(ReadSlips, "PR-1", payroll);
+Check(!state.CanSubmit && !state.Submitted && state.Blocker != null, "Partially submitted slips require review");
 var edit = await api.Service.ExecuteAsync("PR-1", "edit", "Branch A", "Company A", "branch");
 Check(edit.Success && api.Document["branch"]?.ToString() == "Branch A", "Bulk edit updates an allowed draft field and confirms it");
 Check(!(await api.Service.ExecuteAsync("PR-1", "edit", "Company B", "Company A", "company")).Success && api.Posts.Count == 1, "Bulk edit cannot change company or arbitrary fields");
@@ -83,6 +202,9 @@ api.Slips = new JArray();
 result = await api.Service.ExecuteAsync("PR-1", "payout", null, "Company A");
 Check(!result.Success && api.Posts.Count == 0, "Missing Salary Slips block payout preparation");
 
+api = new FakeErp(); api.Slips[0]!["net_pay"] = 0;
+result = await api.Service.ExecuteAsync("PR-1", "payout", null, "Company A");
+Check(!result.Success && api.Posts.Count == 0, "Zero net pay cannot initiate a bank entry");
 api = new FakeErp(); api.Document["payment_account"] = "";
 result = await api.Service.ExecuteAsync("PR-1", "payout", null, "Company A");
 Check(!result.Success && api.Posts.Count == 0, "Missing Payment Account blocks payout");
@@ -131,12 +253,50 @@ await started.Task;
 var second = await api.Service.ExecuteAsync("PR-1", "payout", null, "Company A");
 Check(!second.Success && api.Posts.Count == 1, "Concurrent processing of the same payroll is rejected");
 release.SetResult(); await first;
+var slipDoc = JObject.Parse("""{"doctype":"Salary Slip","name":"SS/1","company":"Company A","employee":"EMP-1","modified":"v1","docstatus":0,"payroll_entry":"PR-1","earnings":[{"name":"ROW-1","salary_component":"Basic","amount":100}]}""");
+var slipWrites = new List<(string Url, JObject Data)>();
+var rights = """{"message":{"permissions":{"read":1,"write":1,"delete":1,"cancel":1,"submit":1,"create":1,"amend":1,"print":1}}}""";
+Task<string> WriteSlip(string url, object data)
+{
+    slipWrites.Add((url,JObject.FromObject(data)));
+    return Task.FromResult("""{"message":{"name":"SS/1-1","amended_from":"SS/1","docstatus":0}}""");
+}
+var slipService = new SalarySlipActions(url => Task.FromResult(url.Contains("get_doc_permissions") ? rights :
+    url.EndsWith("SS%2F1") ? new JObject { ["data"] = slipDoc }.ToString() : throw new Exception("Bad slip path")),
+    WriteSlip, WriteSlip, url => WriteSlip(url,new {}));
+var full = new Erp_Aits.Models.PayrollEntryAccess(true,true,true,"Company A");
+var slipForm = new FormCollection(new Dictionary<string,Microsoft.Extensions.Primitives.StringValues> {
+    ["posting_date"]="2026-12-16", ["earnings"]="123.45", ["employee"]="OTHER", ["net_pay"]="999"
+});
+Check((await slipService.AllowedAsync(slipDoc,full)).SetEquals(["save","submit","delete","print"]), "Draft slip action permissions");
+await slipService.ExecuteAsync("SS/1","save","v1",full,slipForm);
+var savedPatch=slipWrites.Single().Data;
+Check(savedPatch["earnings"]![0]!["amount"]!.Value<decimal>()==123.45m && savedPatch["earnings"]![0]!["name"]!.ToString()=="ROW-1"
+    && savedPatch["net_pay"]==null && savedPatch["employee"]==null, "Draft updates preserve component IDs and exclude employee and calculated fields");
+foreach(var attempt in new[]{("submit","old",full),("cancel","v1",full),("delete","v1",full with {CanDelete=false}),("save","v1",full with {Company="Other"})})
+{
+    try { await slipService.ExecuteAsync("SS/1",attempt.Item1,attempt.Item2,attempt.Item3,slipForm); throw new Exception("Unexpected slip write"); }
+    catch(InvalidOperationException) { Check(slipWrites.Count==1, "Disallowed or stale slip action prevented before write"); }
+}
+await slipService.ExecuteAsync("SS/1","submit","v1",full,slipForm);
+Check(slipWrites.Last().Url.EndsWith("frappe.client.submit"), "Submit uses ERPNext document submission");
+slipDoc["docstatus"]=1;
+Check((await slipService.AllowedAsync(slipDoc,full)).SetEquals(["cancel","print"]), "Submitted slip is read-only");
+await slipService.ExecuteAsync("SS/1","cancel","v1",full,slipForm);
+Check(slipWrites.Last().Url.EndsWith("frappe.client.cancel"), "Cancel uses ERPNext document cancellation");
+slipDoc["docstatus"]=2;
+var amended=await slipService.ExecuteAsync("SS/1","amend","v1",full,slipForm);
+Check(amended=="SS/1-1" && slipWrites.Last().Data["doc"]!["earnings"]![0]!["name"]==null, "Amend creates a linked draft without original child IDs");
+await slipService.ExecuteAsync("SS/1","delete","v1",full,slipForm);
+Check(slipWrites.Last().Url.EndsWith("SS%2F1"),"Deletion targets only the selected document");
+rights="""{"message":{"permissions":{"read":1}}}""";
+Check((await slipService.AllowedAsync(slipDoc,full)).Count==0,"ERPNext read-only permissions suppress actions");
 Console.WriteLine($"{passed} checks passed. All ERPNext responses are mocked; no live payroll actions executed.");
 
 sealed class FakeErp
 {
     public JObject Document = JObject.Parse("""{"name":"PR-1","doctype":"Payroll Entry","docstatus":0,"company":"Company A","payment_account":"Bank","payroll_payable_account":"Payable","employees":[{"employee":"EMP-1"}]}""");
-    public JArray Slips = JArray.Parse("""[{"name":"SS-1","employee":"EMP-1","docstatus":1}]""");
+    public JArray Slips = JArray.Parse("""[{"name":"SS-1","employee":"EMP-1","docstatus":1,"net_pay":500,"journal_entry":"ACCRUAL-1"}]""");
     public JArray BankEntries = new();
     public List<string> Posts = new(), Gets = new();
     public bool FailPost, UserEnabled = true;

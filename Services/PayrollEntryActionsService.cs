@@ -15,6 +15,9 @@ public sealed class PayrollEntryActionsService(
     public static readonly string[] Actions = ["edit", "export", "assign", "clear-assignment", "assignment-rule", "tags", "submit", "cancel", "delete", "payout"];
     public static readonly string[] EditableFields = ["branch", "department", "designation", "cost_center", "project", "payment_account", "payroll_payable_account"];
 
+    public static string SalarySlipFilters(string id) =>
+        Uri.EscapeDataString(ErpNextListReader.Filters(("payroll_entry", "=", id)).ToString(Formatting.None));
+
     public static string[] ValidateSelection(IEnumerable<string>? ids)
     {
         var selected = (ids ?? []).Select(id => id?.Trim() ?? "").Where(id => id.Length > 0).Distinct(StringComparer.Ordinal).ToArray();
@@ -106,13 +109,13 @@ public sealed class PayrollEntryActionsService(
                     if (status == 2) throw new InvalidOperationException("Cancelled Payroll Entries cannot prepare salary payouts.");
                     var existing = await BankEntryAsync(id);
                     if (existing != null) return new(id, true, "A payout bank/cash entry already exists. No duplicate was created.", existing["name"]?.ToString());
-                    if (string.IsNullOrWhiteSpace(doc["payment_account"]?.ToString()) || string.IsNullOrWhiteSpace(doc["payroll_payable_account"]?.ToString()))
-                        throw new InvalidOperationException("Set the Payment Account and Payroll Payable Account first.");
                     var slips = await SalarySlipsAsync(id);
-                    var expected = (doc["employees"] as JArray ?? []).Select(row => row["employee"]?.ToString()).Where(name => !string.IsNullOrWhiteSpace(name)).ToHashSet();
-                    var actual = slips.Select(row => row["employee"]?.ToString()).ToHashSet();
-                    if (expected.Count == 0 || slips.Count == 0 || slips.Any(slip => slip["docstatus"]?.Value<int?>() != 1) || !expected.IsSubsetOf(actual))
+                    var slipState = PayrollSlipState.FromRows(doc, slips);
+                    if (slipState.Blocker != null) throw new InvalidOperationException(slipState.Blocker);
+                    if (!slipState.Submitted)
                         throw new InvalidOperationException("Complete Salary Slip submission for all employees before preparing payout.");
+                    if (string.IsNullOrWhiteSpace(doc["payroll_payable_account"]?.ToString()))
+                        throw new InvalidOperationException("Set the Payroll Payable Account first.");
                     // ERPNext's bank-entry method creates a draft journal, not a transfer.
                     // Do not retry this POST automatically if the connection is interrupted.
                     await post("/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/make_bank_entry",
@@ -148,7 +151,7 @@ public sealed class PayrollEntryActionsService(
         {
             var filters = new JArray(new JArray("payroll_entry", "=", id), new JArray("docstatus", "!=", 2));
             var response = JObject.Parse(await get("/api/resource/Salary%20Slip?fields="
-                + Uri.EscapeDataString("[\"name\",\"employee\",\"docstatus\"]") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None))
+                + Uri.EscapeDataString("[\"name\",\"employee\",\"docstatus\",\"net_pay\",\"journal_entry\"]") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None))
                 + "&order_by=name%20asc&limit_start=" + start + "&limit_page_length=500"));
             var rows = response["data"] as JArray ?? throw new InvalidOperationException("Salary Slip status could not be verified.");
             foreach (var row in rows) results.Add(row);

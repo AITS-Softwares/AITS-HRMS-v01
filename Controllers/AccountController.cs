@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using System.Data;
 using System.Security.Cryptography;
@@ -306,9 +306,18 @@ namespace Erp_Aits.Controllers
             // company/user identity.
             HttpContext.Session.Clear();
 
+            ViewData["ActiveLoginTab"] = "user";
+            model.Email = model.Email?.Trim();
+            IActionResult LoginFailure()
+            {
+                if (Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase))
+                    return BadRequest(new { success = false, errors = ModelState.Values.SelectMany(value => value.Errors)
+                        .Select(error => string.IsNullOrWhiteSpace(error.ErrorMessage) ? "Check the login details." : error.ErrorMessage).ToArray() });
+                return View("Login", model);
+            }
             if (!ModelState.IsValid)
             {
-                return View("Login", model);
+                return LoginFailure();
             }
 
             try
@@ -321,7 +330,7 @@ namespace Erp_Aits.Controllers
                                             u.IsActive, u.OnLeave, u.CompanyId
                                      FROM Users u
                                      INNER JOIN Companies c ON c.Id = u.CompanyId AND c.IsActive = 1
-                                     WHERE u.Email = @Email AND u.IsDeleted = 0";
+                                     WHERE LOWER(LTRIM(RTRIM(u.Email))) = LOWER(@Email) AND ISNULL(u.IsDeleted,0) = 0";
 
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
@@ -333,24 +342,24 @@ namespace Erp_Aits.Controllers
                             if (reader.Read())
                             {
                                 int userId = reader.GetInt32(0);
-                                string name = reader.GetString(1);
+                                string name = reader.IsDBNull(1) ? "" : reader.GetString(1);
                                 string email = reader.GetString(2);
-                                string storedHash = reader.GetString(3);
-                                string role = reader.GetString(4);
-                                bool isActive = reader.GetBoolean(5);
-                                bool onLeave = reader.GetBoolean(6);
+                                string storedHash = reader.IsDBNull(3) ? "" : reader.GetString(3);
+                                string role = reader.IsDBNull(4) ? "User" : reader.GetString(4);
+                                bool isActive = !reader.IsDBNull(5) && reader.GetBoolean(5);
+                                bool onLeave = !reader.IsDBNull(6) && reader.GetBoolean(6);
                                 int? companyId = reader.IsDBNull(7) ? null : reader.GetInt32(7);
 
                                 if (!isActive)
                                 {
                                     ModelState.AddModelError("", "Your account is deactivated. Please contact administrator.");
-                                    return View("Login", model);
+                                    return LoginFailure();
                                 }
 
                                 if (onLeave)
                                 {
                                     ModelState.AddModelError("", "Your account is on leave. Please contact administrator.");
-                                    return View("Login", model);
+                                    return LoginFailure();
                                 }
 
                                 if (VerifyPassword(model.Password, storedHash))
@@ -390,15 +399,19 @@ namespace Erp_Aits.Controllers
                                     _logger.LogInformation($"User {email} logged in successfully.");
                                     TempData["Success"] = $"Welcome back, {name}!";
 
+                                    if (Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase))
+                                        return Json(new { success = true, redirectUrl = Url.Action("Index", "Home") });
                                     return RedirectToAction("Index", "Home");
                                 }
                                 else
                                 {
+                                    _logger.LogWarning("User login rejected: password mismatch for user ID {UserId}.", userId);
                                     ModelState.AddModelError("", "Invalid email or password.");
                                 }
                             }
                             else
                             {
+                                _logger.LogWarning("User login rejected: no undeleted account matches the supplied email.");
                                 ModelState.AddModelError("", "Invalid email or password.");
                             }
                         }
@@ -407,11 +420,13 @@ namespace Erp_Aits.Controllers
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, $"Error during user login for email: {model.Email}");
-                ModelState.AddModelError("", GetLoginErrorMessage(ex));
+                var reference = Guid.NewGuid().ToString("N")[..8];
+                HttpContext.Session.Clear();
+                _logger.LogError(ex, "Error during user login. Reference {Reference}.", reference);
+                ModelState.AddModelError("", "Sign-in could not be completed. Please contact your administrator with reference " + reference + ".");
             }
 
-            return View("Login", model);
+            return LoginFailure();
         }
 
         // GET: Account/Logout

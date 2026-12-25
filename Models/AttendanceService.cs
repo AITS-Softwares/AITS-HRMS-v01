@@ -341,27 +341,37 @@ ALTER TABLE dbo.Attendances ADD Department NVARCHAR(255) NULL;", conn) { Command
             cmd.ExecuteNonQuery();
         }
 
-        public List<Attendance> GetAllAttendance(string employeeFilter = null, string statusFilter = null)
+        public List<Attendance> GetAllAttendance(string employeeFilter = null, string statusFilter = null, string company = null)
         {
+            if (string.IsNullOrWhiteSpace(company))
+                throw new InvalidOperationException("A mapped ERPNext company is required to read attendance.");
             var records = new List<Attendance>();
             using (var conn = new SqlConnection(_connectionString))
             {
-                string query = "SET LOCK_TIMEOUT 5000; SELECT Id, ErpNextId, DocStatus, AttendanceCode, Employee, EmployeeName, Department, Company, AttendanceDate, Status, Shift, LateEntry, EarlyExit FROM Attendances WITH (READPAST, READCOMMITTEDLOCK) WHERE IsDeleted = 0";
+                string query = "SET LOCK_TIMEOUT 5000; SELECT Id, ErpNextId, DocStatus, AttendanceCode, Employee, EmployeeName, Department, Company, AttendanceDate, Status, Shift, LateEntry, EarlyExit FROM Attendances WITH (READPAST, READCOMMITTEDLOCK) WHERE IsDeleted = 0 AND Company = @Company";
 
                 if (!string.IsNullOrEmpty(employeeFilter))
                     query += " AND (Employee LIKE @Employee OR EmployeeName LIKE @Employee)";
 
-                if (!string.IsNullOrEmpty(statusFilter))
+                if (string.Equals(statusFilter, "Draft", StringComparison.OrdinalIgnoreCase))
+                    query += " AND DocStatus = 0";
+                else if (string.Equals(statusFilter, "Submitted", StringComparison.OrdinalIgnoreCase))
+                    query += " AND DocStatus = 1";
+                else if (string.Equals(statusFilter, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                    query += " AND DocStatus = 2";
+                else if (!string.IsNullOrEmpty(statusFilter))
                     query += " AND Status = @Status";
 
                 query += " ORDER BY AttendanceDate DESC, Id DESC";
 
                 using (var cmd = new SqlCommand(query, conn) { CommandTimeout = 60 })
                 {
+                    cmd.Parameters.AddWithValue("@Company", company.Trim());
                     if (!string.IsNullOrEmpty(employeeFilter))
                         cmd.Parameters.AddWithValue("@Employee", $"%{employeeFilter}%");
 
-                    if (!string.IsNullOrEmpty(statusFilter))
+                    if (!string.IsNullOrEmpty(statusFilter)
+                        && !new[] { "Draft", "Submitted", "Cancelled" }.Contains(statusFilter, StringComparer.OrdinalIgnoreCase))
                         cmd.Parameters.AddWithValue("@Status", statusFilter);
 
                     conn.Open();

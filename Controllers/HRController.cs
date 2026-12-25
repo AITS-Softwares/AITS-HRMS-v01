@@ -271,10 +271,11 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/Payroll")]
-        public ActionResult Payroll()
+        public async Task<ActionResult> Payroll()
         {
             ViewBag.Title = "Payroll";
-            return View("~/Views/HR/Payroll.cshtml");
+            var drafts = await new ErpNextPayrollOverview(_erpNextService.GetAsync).ReadDraftsAsync();
+            return View("~/Views/HR/Payroll.cshtml", drafts);
         }
 
         [HttpGet]
@@ -284,12 +285,10 @@ namespace Erp_Aits.Controllers
             var registers = new List<SalaryRegister>();
             try
             {
-                var response = await _erpNextService.GetAsync(
-                    "/api/resource/Payroll%20Entry?fields=[\"name\",\"posting_date\",\"company\",\"payroll_frequency\",\"start_date\",\"end_date\",\"status\",\"workflow_state\",\"docstatus\",\"number_of_employees\",\"salary_slips_created\",\"salary_slips_submitted\",\"error_message\"]&order_by=modified%20desc&limit_page_length=100");
-                var data = JObject.Parse(response)["data"] as JArray;
+                var data = await new PayrollEntryListReader(_erpNextService.GetAsync).ReadAsync();
                 if (data != null)
                 {
-                    foreach (var item in data)
+                    foreach (var item in data.OrderByDescending(row => row.Value<DateTime?>("modified")).ThenBy(row => row.Value<string>("name")))
                     {
                         registers.Add(new SalaryRegister
                         {
@@ -312,7 +311,8 @@ namespace Erp_Aits.Controllers
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = "Payroll Entry could not be loaded: " + ShortErpNextError(ex.Message);
+                registers.Clear();
+                TempData["ErpNextError"] = ErpNextReadFailure.Describe(ex, "Payroll Entry");
             }
 
             return View("~/Views/HR/SalaryRegister.cshtml", registers);
@@ -322,6 +322,7 @@ namespace Erp_Aits.Controllers
         [Route("HR/SalaryRegister")]
         public async Task<ActionResult> SalaryRegister(DateTime? fromDate = null, DateTime? toDate = null, string? currency = null, string? company = null, string? employee = null, string? department = null, string? designation = null, string? branch = null, string? status = "Submitted")
         {
+            if (Request.Query.ContainsKey("status")) status = Request.Query["status"].ToString();
             var today = DateTime.Today;
             fromDate ??= today.AddMonths(-1);
             toDate ??= today;
@@ -341,6 +342,8 @@ namespace Erp_Aits.Controllers
 
             try
             {
+                if (fromDate.Value.Date > toDate.Value.Date)
+                    throw new InvalidOperationException("Choose a valid date range.");
                 var filters = new JObject
                 {
                     ["from_date"] = fromDate.Value.ToString("yyyy-MM-dd"),
@@ -354,15 +357,19 @@ namespace Erp_Aits.Controllers
                 if (!string.IsNullOrWhiteSpace(branch)) filters["branch"] = branch;
                 if (!string.IsNullOrWhiteSpace(status)) filters["status"] = status;
 
-                var response = await _erpNextService.GetAsync("/api/method/frappe.desk.query_report.run?report_name=" + Uri.EscapeDataString("Salary Register") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)));
+                var response = await _erpNextService.GetAsync("/api/method/frappe.desk.query_report.run?report_name=" + Uri.EscapeDataString("Salary Register") + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&ignore_prepared_report=true");
                 var payload = JObject.Parse(response);
                 var report = payload["message"] as JObject ?? payload;
-                ViewBag.ReportColumns = report["columns"] as JArray ?? new JArray();
-                ViewBag.ReportRows = report["result"] as JArray ?? report["data"] as JArray ?? new JArray();
+                if (report["prepared_report"]?.Value<bool?>() == true)
+                    throw new InvalidOperationException("The report is still being prepared.");
+                ViewBag.ReportColumns = report["columns"] as JArray
+                    ?? throw new InvalidOperationException("Missing report columns.");
+                ViewBag.ReportRows = report["result"] as JArray ?? report["data"] as JArray
+                    ?? throw new InvalidOperationException("Missing report rows.");
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = "Salary Register report could not be loaded: " + ShortErpNextError(ex.Message);
+                TempData["ErpNextError"] = "Salary register information could not be loaded. Check the selected filters and try again.";
                 ViewBag.ReportColumns = new JArray();
                 ViewBag.ReportRows = new JArray();
             }
@@ -376,11 +383,8 @@ namespace Erp_Aits.Controllers
         {
             await LoadSalaryRegisterOptionsAsync();
             var today = DateTime.Today;
-            const string preferredCompany = "Vinod Cookware India Private Limited";
-            var companies = ViewBag.Companies as List<string> ?? new List<string>();
-            var defaultCompany = companies.FirstOrDefault(x => string.Equals(x, preferredCompany, StringComparison.Ordinal))
-                ?? companies.FirstOrDefault()
-                ?? preferredCompany;
+            var defaultCompany = HttpContext.GetCompanyContext()?.ErpNextCompany?.Trim()
+                ?? throw new InvalidOperationException("The ERPNext company mapping is unavailable.");
             var currencies = ViewBag.Currencies as List<string> ?? new List<string>();
             if (!currencies.Contains("INR", StringComparer.OrdinalIgnoreCase)) currencies.Add("INR");
             ViewBag.Currencies = currencies;
@@ -434,6 +438,8 @@ namespace Erp_Aits.Controllers
         [Route("HR/CreatePayrollEntry")]
         public async Task<ActionResult> CreatePayrollEntry(SalaryRegister model, IFormCollection form)
         {
+            if (!string.Equals(model.Company, HttpContext.GetCompanyContext()?.ErpNextCompany, StringComparison.Ordinal))
+                return BadRequest("Select the ERPNext company saved in API Configuration.");
             if (string.IsNullOrWhiteSpace(model.Company) ||
                 string.IsNullOrWhiteSpace(model.Currency) ||
                 string.IsNullOrWhiteSpace(model.PayrollPayableAccount) ||
@@ -501,7 +507,7 @@ namespace Erp_Aits.Controllers
                 TempData["Success"] = selectedEmployees.Any()
                     ? $"Payroll Entry created in ERPNext with {selectedEmployees.Count} selected employee(s)."
                     : "Payroll Entry created in ERPNext.";
-                return RedirectToAction(nameof(PayrollEntryDetails), new { id = response["data"]?["name"]?.ToString(), readyToGetEmployees = true });
+                return RedirectToAction(nameof(PayrollEntryDetails), new { id = response["data"]?["name"]?.ToString() });
             }
             catch (Exception ex)
             {
@@ -513,7 +519,7 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/PayrollEntryDetails/{id}")]
-        public async Task<ActionResult> PayrollEntryDetails(string id, bool readyToGetEmployees = false)
+        public async Task<ActionResult> PayrollEntryDetails(string id)
         {
             try
             {
@@ -522,49 +528,74 @@ namespace Erp_Aits.Controllers
                 await LoadSalaryRegisterOptionsAsync();
                 ViewBag.IsPayrollEntryDetail = true;
                 ViewBag.DetailId = id;
-                ViewBag.ReadyToGetEmployees = readyToGetEmployees;
-                ViewBag.GeneratedEmployees = doc["employees"] as JArray ?? new JArray();
+                var savedEmployees = doc["employees"] as JArray ?? new JArray();
+                ViewBag.GeneratedEmployees = savedEmployees;
+                if (doc.Value<int?>("docstatus") == 1)
+                {
+                    try
+                    {
+                        await EnsurePayrollPaymentUpdateAllowedAsync(id, doc);
+                        ViewBag.PaymentAccountOptions = await new ErpNextListReader(_erpNextService.GetAsync).ReadAsync("Account",
+                            "[\"name\"]", ErpNextListReader.Filters(("company", "=", doc.Value<string>("company")!),
+                                ("is_group", "=", 0), ("disabled", "=", 0), ("account_type", "in", new JArray("Bank", "Cash"))));
+                        ViewBag.CanUpdatePaymentAccount = true;
+                        ViewBag.PayrollModified = doc.Value<string>("modified");
+                    }
+                    catch { ViewBag.CanUpdatePaymentAccount = false; }
+                }
+                if (savedEmployees.Count > 0 && doc.Value<int?>("docstatus") == 0)
+                {
+                    try { ViewBag.SlipConflicts = await PayrollSlipConflict.FindAsync(_erpNextService.GetAsync, doc); }
+                    catch { ViewBag.SlipCheckUnavailable = true; }
+                }
                 var salarySlipsCreated = doc["salary_slips_created"]?.ToString() == "1";
-                var salarySlipsSubmitted = doc["salary_slips_submitted"]?.ToString() == "1" ||
-                    string.Equals(doc["status"]?.ToString(), "Submitted", StringComparison.OrdinalIgnoreCase);
+                PayrollSlipState? slips = null;
                 try
                 {
-                    var salarySlipResponse = JObject.Parse(await _erpNextService.GetAsync(
-                        "/api/resource/Salary%20Slip?fields=[\"name\",\"docstatus\"]&filters=" +
-                        Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
-                        "&limit_page_length=500"));
-                    var payrollSalarySlips = salarySlipResponse["data"] as JArray ?? new JArray();
-                    salarySlipsCreated |= payrollSalarySlips.Any();
-                    // A Payroll Entry can remain Draft after its Salary Slips are
-                    // submitted. Never replace the saved submitted flag with a
-                    // failed/partial list lookup; either source confirms the state.
-                    salarySlipsSubmitted |= payrollSalarySlips.Any() &&
-                        payrollSalarySlips.All(slip => slip["docstatus"]?.ToObject<int?>() == 1);
+                    slips = await PayrollSlipState.ReadAsync(_erpNextService.GetAsync, id, doc);
                 }
                 catch
                 {
-                    // A Salary Slip lookup must never prevent an existing Payroll
-                    // Entry from opening. Its saved ERPNext flags remain the fallback.
+                    ViewBag.PayrollProcessingWarning = "Salary slip status is unavailable. Refresh before processing payroll.";
                 }
-                ViewBag.SalarySlipsCreated = salarySlipsCreated;
-                ViewBag.SalarySlipsSubmitted = salarySlipsSubmitted;
+                ViewBag.SalarySlipsCreated = salarySlipsCreated || slips?.HasSlips == true;
+                ViewBag.SalarySlipsSubmitted = slips?.Submitted ?? doc.Value<int?>("salary_slips_submitted") == 1;
+                ViewBag.PayrollSlipState = slips;
+                if (doc.Value<int?>("docstatus") == 1 && slips != null)
+                    ViewBag.PayrollProcessingWarning = slips.Blocker;
                 ViewBag.PayrollProcessingError = PlainErpNextText(doc["error_message"]?.ToString());
                 return View("~/Views/HR/CreateSalaryRegister.cshtml", new SalaryRegister
                 {
-                    Name = doc["name"]?.ToString() ?? id, DocStatus = doc["docstatus"]?.ToObject<int?>() ?? 0,
-                    PostingDate = ParseErpDate(doc["posting_date"]?.ToString()), Company = doc["company"]?.ToString() ?? "", Currency = doc["currency"]?.ToString() ?? "",
-                    ExchangeRate = doc["exchange_rate"]?.ToObject<decimal?>() ?? 1, PayrollPayableAccount = doc["payroll_payable_account"]?.ToString() ?? "", Status = doc["status"]?.ToString() ?? "Draft",
-                    SalarySlipBasedOnTimesheet = doc["salary_slip_based_on_timesheet"]?.ToString() == "1", PayrollFrequency = doc["payroll_frequency"]?.ToString() ?? "Monthly",
-                    StartDate = ParseErpDate(doc["start_date"]?.ToString()), EndDate = ParseErpDate(doc["end_date"]?.ToString()), Branch = doc["branch"]?.ToString() ?? "",
-                    Department = doc["department"]?.ToString() ?? "", Designation = doc["designation"]?.ToString() ?? "", Grade = doc["grade"]?.ToString() ?? "", CostCenter = doc["cost_center"]?.ToString() ?? "",
-                    Project = doc["project"]?.ToString() ?? "", PaymentAccount = doc["payment_account"]?.ToString() ?? "", BankAccount = doc["bank_account"]?.ToString() ?? "", NumberOfEmployees = doc["number_of_employees"]?.ToObject<int?>(),
-                    WorkflowState = doc["workflow_state"]?.ToString() ?? "", SalarySlipsCreated = salarySlipsCreated, SalarySlipsSubmitted = salarySlipsSubmitted,
+                    Name = doc["name"]?.ToString() ?? id,
+                    DocStatus = doc["docstatus"]?.ToObject<int?>() ?? 0,
+                    PostingDate = ParseErpDate(doc["posting_date"]?.ToString()),
+                    Company = doc["company"]?.ToString() ?? "",
+                    Currency = doc["currency"]?.ToString() ?? "",
+                    ExchangeRate = doc["exchange_rate"]?.ToObject<decimal?>() ?? 1,
+                    PayrollPayableAccount = doc["payroll_payable_account"]?.ToString() ?? "",
+                    Status = doc["status"]?.ToString() ?? "Draft",
+                    SalarySlipBasedOnTimesheet = doc["salary_slip_based_on_timesheet"]?.ToString() == "1",
+                    PayrollFrequency = doc["payroll_frequency"]?.ToString() ?? "Monthly",
+                    StartDate = ParseErpDate(doc["start_date"]?.ToString()),
+                    EndDate = ParseErpDate(doc["end_date"]?.ToString()),
+                    Branch = doc["branch"]?.ToString() ?? "",
+                    Department = doc["department"]?.ToString() ?? "",
+                    Designation = doc["designation"]?.ToString() ?? "",
+                    Grade = doc["grade"]?.ToString() ?? "",
+                    CostCenter = doc["cost_center"]?.ToString() ?? "",
+                    Project = doc["project"]?.ToString() ?? "",
+                    PaymentAccount = doc["payment_account"]?.ToString() ?? "",
+                    BankAccount = doc["bank_account"]?.ToString() ?? "",
+                    NumberOfEmployees = savedEmployees.Count,
+                    WorkflowState = doc["workflow_state"]?.ToString() ?? "",
+                    SalarySlipsCreated = salarySlipsCreated || slips?.HasSlips == true,
+                    SalarySlipsSubmitted = slips?.Submitted ?? doc.Value<int?>("salary_slips_submitted") == 1,
                     ErrorMessage = PlainErpNextText(doc["error_message"]?.ToString())
                 });
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = "Payroll Entry details could not be loaded: " + ShortErpNextError(ex.Message);
+                TempData["ErpNextError"] = "Payroll entry details are temporarily unavailable. Please try again.";
             }
             return RedirectToAction(nameof(PayrollEntry));
         }
@@ -576,6 +607,8 @@ namespace Erp_Aits.Controllers
         {
             try
             {
+                if (!string.Equals(model.Company, HttpContext.GetCompanyContext()?.ErpNextCompany, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Select the ERPNext company saved in API Configuration.");
                 await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "edit");
                 if (string.IsNullOrWhiteSpace(model.Company) || string.IsNullOrWhiteSpace(model.Currency) || string.IsNullOrWhiteSpace(model.PayrollPayableAccount) || model.StartDate == default || model.EndDate == default || model.EndDate < model.StartDate)
                     throw new InvalidOperationException("Complete the required company, currency, payable account, and valid payroll dates.");
@@ -599,7 +632,7 @@ namespace Erp_Aits.Controllers
                     !string.Equals(saved["payment_account"]?.ToString(), paymentAccount, StringComparison.Ordinal))
                     throw new InvalidOperationException("ERPNext did not save the selected Payment Account.");
                 TempData["Success"] = "Payroll Entry saved in ERPNext.";
-                return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+                return RedirectToAction(nameof(PayrollEntryDetails), new { id });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Payroll Entry update failed: " + ShortErpNextError(ex.Message); return RedirectToAction(nameof(PayrollEntryDetails), new { id }); }
         }
@@ -613,45 +646,49 @@ namespace Erp_Aits.Controllers
             {
                 await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "edit");
                 var doc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
-                var start = doc["start_date"]?.ToObject<DateTime?>() ?? throw new InvalidOperationException("Set the payroll Start Date first.");
-                var end = doc["end_date"]?.ToObject<DateTime?>() ?? throw new InvalidOperationException("Set the payroll End Date first.");
-                var company = doc["company"]?.ToString() ?? throw new InvalidOperationException("Set the Company first.");
-                // ERPNext can create a Salary Slip only when the submitted Salary
-                // Structure Assignment is already effective on the payroll start date.
-                var assignmentResponse = await _erpNextService.GetAsync("/api/resource/Salary%20Structure%20Assignment?fields=[\"employee\",\"employee_name\",\"department\",\"designation\",\"from_date\"]&filters=" + Uri.EscapeDataString(new JArray(new JArray("company", "=", company), new JArray("docstatus", "=", 1), new JArray("from_date", "<=", start.ToString("yyyy-MM-dd"))).ToString(Formatting.None)) + "&limit_page_length=500");
-                var assignedEmployeeIds = new HashSet<string>((JObject.Parse(assignmentResponse)["data"] as JArray ?? new JArray()).Select(x => x["employee"]?.ToString() ?? ""));
-                var employees = (await GetPayrollEmployeeOptionsAsync()).Where(employee => assignedEmployeeIds.Contains(employee.Id) && string.Equals(employee.Status, "Active", StringComparison.OrdinalIgnoreCase) && string.Equals(employee.Company, company, StringComparison.Ordinal) && (string.IsNullOrWhiteSpace(employee.DateOfJoining) || DateTime.Parse(employee.DateOfJoining) <= end) && (string.IsNullOrWhiteSpace(employee.RelievingDate) || DateTime.Parse(employee.RelievingDate) >= start) && (string.IsNullOrWhiteSpace(doc["branch"]?.ToString()) || employee.Branch == doc["branch"]?.ToString()) && (string.IsNullOrWhiteSpace(doc["department"]?.ToString()) || employee.Department == doc["department"]?.ToString()) && (string.IsNullOrWhiteSpace(doc["designation"]?.ToString()) || employee.Designation == doc["designation"]?.ToString()) && (string.IsNullOrWhiteSpace(doc["grade"]?.ToString()) || employee.Grade == doc["grade"]?.ToString())).ToList();
-                var rows = new JArray(employees.Select(employee => new JObject { ["employee"] = employee.Id, ["employee_name"] = employee.EmployeeName, ["department"] = employee.Department, ["designation"] = employee.Designation }));
-                await _erpNextService.PutAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id), new JObject { ["employees"] = rows });
-                TempData["Success"] = employees.Any() ? $"Loaded {employees.Count} eligible employee(s) from ERPNext criteria." : "No eligible employees matched the saved ERPNext criteria.";
+                var rows = await new PayrollEmployeeLoader(_erpNextService.PostMethodAsync).LoadAsync(id, doc);
+                await _erpNextService.PutAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id),
+                    new JObject { ["employees"] = rows, ["number_of_employees"] = rows.Count });
+                TempData["Success"] = $"Loaded {rows.Count} employee(s) selected by ERPNext.";
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Get Employees failed: " + ShortErpNextError(ex.Message); }
-            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id });
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("HR/PayrollEntryCreateSalarySlips/{id}")]
-        public async Task<ActionResult> CreatePayrollEntrySalarySlips(string id)
+        public async Task<ActionResult> CreatePayrollEntrySalarySlips(string id, string[] selectedEmployees)
         {
             try
             {
-                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "process");
-                var doc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
+                var path = "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id);
+                var doc = JObject.Parse(await _erpNextService.GetAsync(path))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
-                if (doc["docstatus"]?.ToObject<int?>() != 1)
-                    throw new InvalidOperationException("Approve and submit the Payroll Entry before creating Salary Slips.");
-
-                var loadedRows = doc["employees"] as JArray ?? new JArray();
-                if (!loadedRows.Any())
-                    throw new InvalidOperationException("This Payroll Entry has no employees. Cancel it and create a new draft with eligible employees.");
-
-                // The approved Payroll Entry is immutable. ERPNext normally creates
-                // its slips during Payroll Entry submission; this endpoint is only a
-                // recovery action and therefore uses the already-approved child rows.
-                await _erpNextService.PostMethodAsync(
-                    "/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/create_salary_slips",
-                    new { });
+                var draft = doc.Value<int?>("docstatus") == 0;
+                if (!draft && doc.Value<int?>("docstatus") != 1)
+                    throw new InvalidOperationException("Cancelled Payroll Entries cannot create Salary Slips.");
+                await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, draft ? "submit" : "process");
+                if (draft)
+                {
+                    var selected = new HashSet<string>((selectedEmployees ?? Array.Empty<string>())
+                        .Where(x => !string.IsNullOrWhiteSpace(x)), StringComparer.Ordinal);
+                    var loadedRows = doc["employees"] as JArray ?? new JArray();
+                    var selectedRows = new JArray(loadedRows.Where(row => selected.Contains(row["employee"]?.ToString() ?? "")));
+                    if (!selectedRows.Any() || selectedRows.Count != selected.Count)
+                        throw new InvalidOperationException("Select employees saved on this Payroll Entry. Refresh if the list has changed.");
+                    await _erpNextService.PutAsync(path, new JObject { ["employees"] = selectedRows });
+                    doc = JObject.Parse(await _erpNextService.GetAsync(path))["data"] as JObject
+                        ?? throw new InvalidOperationException("Payroll Entry could not be reloaded after saving selected employees.");
+                    // ERPNext submits the Payroll Entry and creates its Salary Slips
+                    // together. Custom workflows must use their permitted transition.
+                    await _erpNextService.PostMethodAsync("/api/method/frappe.client.submit", new { doc });
+                }
+                else
+                {
+                    await _erpNextService.PostMethodAsync(
+                        "/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/create_salary_slips", new { });
+                }
 
                 // ERPNext can create Salary Slips in the background. Do not claim
                 // success until the saved Payroll Entry confirms its outcome.
@@ -674,7 +711,7 @@ namespace Erp_Aits.Controllers
 
                 var salarySlipResponse = JObject.Parse(await _erpNextService.GetAsync(
                     "/api/resource/Salary%20Slip?fields=[\"name\"]&filters=" +
-                    Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
+                    PayrollEntryActionsService.SalarySlipFilters(id) +
                     "&limit_page_length=500"));
                 var createdSlips = salarySlipResponse["data"] as JArray ?? new JArray();
                 if (createdSlips.Count == 0)
@@ -693,7 +730,7 @@ namespace Erp_Aits.Controllers
             {
                 TempData["ErpNextError"] = "Create Salary Slip failed: " + ShortErpNextError(ex.Message);
             }
-            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id });
         }
 
         [HttpPost]
@@ -730,7 +767,7 @@ namespace Erp_Aits.Controllers
             {
                 TempData["ErpNextError"] = "Delete employees failed: " + ShortErpNextError(ex.Message);
             }
-            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id });
         }
 
         [HttpPost]
@@ -773,14 +810,15 @@ namespace Erp_Aits.Controllers
         [Route("HR/PayrollEntrySubmitSalarySlips/{id}")]
         public async Task<ActionResult> SubmitPayrollEntrySalarySlips(string id)
         {
+            var verifying = false;
             try
             {
                 await EnsureWorkflowActionAllowedAsync("Payroll Entry", id, "process");
                 var doc = JObject.Parse(await _erpNextService.GetAsync(
                     "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
-                if (doc["docstatus"]?.ToObject<int?>() != 1)
-                    throw new InvalidOperationException("Approve and submit the Payroll Entry before submitting Salary Slips.");
+                if (doc.Value<int?>("docstatus") != 1)
+                    throw new InvalidOperationException("Submit the Payroll Entry before submitting its Salary Slips.");
 
                 var slips = await GetPayrollSalarySlipsAsync(id);
                 if (!slips.Any())
@@ -807,6 +845,7 @@ namespace Erp_Aits.Controllers
 
                 // API v2 identifies the document in the URL. This avoids the legacy
                 // run_doc_method `docs` parsing that produced "DocType p not found".
+                verifying = true;
                 await _erpNextService.PostMethodAsync(
                     "/api/v2/document/Payroll%20Entry/" + Uri.EscapeDataString(id) + "/method/submit_salary_slips",
                     new { });
@@ -839,14 +878,16 @@ namespace Erp_Aits.Controllers
                 if (string.IsNullOrWhiteSpace(journalEntryId))
                     throw new InvalidOperationException("Salary Slips were submitted but the accrual Journal Entry is not linked yet. Refresh once; if it remains missing, check Salary Component accounts and ERPNext Error Log.");
 
-                TempData["Success"] = "Salary Slips submitted and Journal Entry created: " + journalEntryId + ".";
+                TempData["Success"] = "Salary Slips submitted. Linked Journal Entry: " + journalEntryId + ".";
                 return RedirectToAction(nameof(JournalEntry), new { id = journalEntryId });
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = "Submit Salary Slips failed: " + ShortErpNextError(ex.Message);
+                TempData["ErpNextError"] = (verifying
+                    ? "Could not verify the Journal Entry. Check the Salary Slips in ERPNext before retrying. "
+                    : "Submit Salary Slips failed: ") + ShortErpNextError(ex.Message);
             }
-            return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+            return RedirectToAction(nameof(PayrollEntryDetails), new { id });
         }
 
         private async Task<JArray> GetPayrollSalarySlipsAsync(string payrollEntryId)
@@ -879,21 +920,9 @@ namespace Erp_Aits.Controllers
                 var doc = JObject.Parse(await _erpNextService.GetAsync(
                     "/api/resource/Payroll%20Entry/" + Uri.EscapeDataString(id)))["data"] as JObject
                     ?? throw new InvalidOperationException("Payroll Entry was not found in ERPNext.");
-                if (string.IsNullOrWhiteSpace(doc["payment_account"]?.ToString()))
-                    throw new InvalidOperationException("Payment Account is mandatory.");
-                var salarySlipsAreSubmitted = doc["salary_slips_submitted"]?.ToString() == "1" ||
-                    string.Equals(doc["status"]?.ToString(), "Submitted", StringComparison.OrdinalIgnoreCase);
-                if (!salarySlipsAreSubmitted)
-                {
-                    var salarySlipResponse = JObject.Parse(await _erpNextService.GetAsync(
-                        "/api/resource/Salary%20Slip?fields=[\"name\",\"docstatus\"]&filters=" +
-                        Uri.EscapeDataString(new JArray(new JArray("payroll_entry", "=", id)).ToString(Formatting.None)) +
-                        "&limit_page_length=500"));
-                    var payrollSalarySlips = salarySlipResponse["data"] as JArray ?? new JArray();
-                    salarySlipsAreSubmitted = payrollSalarySlips.Any() &&
-                        payrollSalarySlips.All(slip => slip["docstatus"]?.ToObject<int?>() == 1);
-                }
-                if (!salarySlipsAreSubmitted)
+                var slips = await PayrollSlipState.ReadAsync(_erpNextService.GetAsync, id, doc);
+                if (slips.Blocker != null) throw new InvalidOperationException(slips.Blocker);
+                if (!slips.Submitted)
                     throw new InvalidOperationException("Submit the Salary Slips before making the Bank Entry.");
 
                 await _erpNextService.PostMethodAsync(
@@ -924,7 +953,7 @@ namespace Erp_Aits.Controllers
             catch (Exception ex)
             {
                 TempData["ErpNextError"] = "Make Bank Entry failed: " + ShortErpNextError(ex.Message);
-                return RedirectToAction(nameof(PayrollEntryDetails), new { id, readyToGetEmployees = true });
+                return RedirectToAction(nameof(PayrollEntryDetails), new { id });
             }
         }
 
@@ -969,6 +998,8 @@ namespace Erp_Aits.Controllers
 
         private async Task<string> GetCompanyDefaultPayrollPayableAccountAsync(string company)
         {
+            if (!string.Equals(company, HttpContext.GetCompanyContext()?.ErpNextCompany, StringComparison.Ordinal))
+                throw new InvalidOperationException("Select the ERPNext company saved in API Configuration.");
             if (string.IsNullOrWhiteSpace(company)) return "";
             var filters = Uri.EscapeDataString(new JObject { ["name"] = company }.ToString(Formatting.None));
             var response = await _erpNextService.GetAsync("/api/method/frappe.client.get_value?doctype=Company&filters=" + filters
@@ -987,7 +1018,7 @@ namespace Erp_Aits.Controllers
                 var companyFilters = Uri.EscapeDataString(
                     new JArray { new JArray("company", "=", tenantCompany) }.ToString(Formatting.None));
                 var response = await _erpNextService.GetAsync(
-                    "/api/resource/Employee?fields=[\"name\",\"employee_name\",\"department\",\"designation\",\"company\",\"status\",\"date_of_joining\",\"relieving_date\"]&filters=" + companyFilters + "&limit_page_length=500");
+                    "/api/resource/Employee?fields=[\"name\",\"employee_name\",\"department\",\"designation\",\"branch\",\"grade\",\"company\",\"status\",\"date_of_joining\",\"relieving_date\"]&filters=" + companyFilters + "&limit_page_length=500");
 
                 var employees = (JObject.Parse(response)["data"] as JArray ?? new JArray())
                     .Select(item => new PayrollEmployeeOption
@@ -1062,8 +1093,8 @@ namespace Erp_Aits.Controllers
                 );
 
                 JObject parsed = JObject.Parse(json);
-                JObject data = 
-                    
+                JObject data =
+
                     parsed["data"] as JObject;
 
                 if (data != null)
@@ -1726,9 +1757,19 @@ namespace Erp_Aits.Controllers
         {
             var payload = new JObject
             {
-                ["company"] = form["Company"].ToString(), ["letter_head"] = form["LetterHead"].ToString(), ["is_active"] = form["IsActive"].ToString(), ["is_default"] = form["IsDefault"].ToString(), ["currency"] = form["Currency"].ToString(),
-                ["leave_encashment_amount_per_day"] = form["LeaveEncashmentAmountPerDay"].ToString(), ["max_benefits"] = form["MaxBenefitsAmount"].ToString(), ["salary_slip_based_on_timesheet"] = form.ContainsKey("SalarySlipBasedOnTimesheet") ? 1 : 0, ["payroll_frequency"] = form["PayrollFrequency"].ToString(), ["salary_component"] = form["SalaryComponent"].ToString(), ["hour_rate"] = form["HourRate"].ToString(),
-                ["mode_of_payment"] = form["ModeOfPayment"].ToString(), ["payment_account"] = form["PaymentAccount"].ToString(),
+                ["company"] = form["Company"].ToString(),
+                ["letter_head"] = form["LetterHead"].ToString(),
+                ["is_active"] = form["IsActive"].ToString(),
+                ["is_default"] = form["IsDefault"].ToString(),
+                ["currency"] = form["Currency"].ToString(),
+                ["leave_encashment_amount_per_day"] = form["LeaveEncashmentAmountPerDay"].ToString(),
+                ["max_benefits"] = form["MaxBenefitsAmount"].ToString(),
+                ["salary_slip_based_on_timesheet"] = form.ContainsKey("SalarySlipBasedOnTimesheet") ? 1 : 0,
+                ["payroll_frequency"] = form["PayrollFrequency"].ToString(),
+                ["salary_component"] = form["SalaryComponent"].ToString(),
+                ["hour_rate"] = form["HourRate"].ToString(),
+                ["mode_of_payment"] = form["ModeOfPayment"].ToString(),
+                ["payment_account"] = form["PaymentAccount"].ToString(),
                 ["earnings"] = BuildSalaryStructureComponentRows(form, "Earnings"),
                 ["deductions"] = BuildSalaryStructureComponentRows(form, "Deductions")
             };
@@ -2222,10 +2263,20 @@ namespace Erp_Aits.Controllers
             {
                 var payload = new JObject
                 {
-                    ["disabled"] = form.ContainsKey("Disabled") ? 1 : 0, ["account_name"] = form["AccountName"].ToString(), ["account_number"] = form["AccountNumber"].ToString(), ["is_group"] = form.ContainsKey("IsGroup") ? 1 : 0,
-                    ["company"] = form["Company"].ToString(), ["root_type"] = form["RootType"].ToString(), ["report_type"] = form["ReportType"].ToString(), ["account_currency"] = form["AccountCurrency"].ToString(),
-                    ["parent_account"] = form["ParentAccount"].ToString(), ["account_type"] = form["AccountType"].ToString(), ["tax_rate"] = form["TaxRate"].ToString(), ["freeze_account"] = form["FreezeAccount"].ToString(),
-                    ["balance_must_be"] = form["BalanceMustBe"].ToString(), ["include_in_gross"] = form.ContainsKey("IncludeInGross") ? 1 : 0
+                    ["disabled"] = form.ContainsKey("Disabled") ? 1 : 0,
+                    ["account_name"] = form["AccountName"].ToString(),
+                    ["account_number"] = form["AccountNumber"].ToString(),
+                    ["is_group"] = form.ContainsKey("IsGroup") ? 1 : 0,
+                    ["company"] = form["Company"].ToString(),
+                    ["root_type"] = form["RootType"].ToString(),
+                    ["report_type"] = form["ReportType"].ToString(),
+                    ["account_currency"] = form["AccountCurrency"].ToString(),
+                    ["parent_account"] = form["ParentAccount"].ToString(),
+                    ["account_type"] = form["AccountType"].ToString(),
+                    ["tax_rate"] = form["TaxRate"].ToString(),
+                    ["freeze_account"] = form["FreezeAccount"].ToString(),
+                    ["balance_must_be"] = form["BalanceMustBe"].ToString(),
+                    ["include_in_gross"] = form.ContainsKey("IncludeInGross") ? 1 : 0
                 };
                 var response = JObject.Parse(await _erpNextService.PostAsync("/api/resource/Account", payload));
                 TempData["Success"] = "Account created in ERPNext.";
@@ -3141,7 +3192,7 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/JournalEntry")]
-        public async Task<ActionResult> JournalEntry(string id, string company, string title, string entryType)
+        public async Task<ActionResult> JournalEntry(string id, string company, string title, string entryType, string? connectionsFrom = null, string? referenceType = null, string? referenceName = null)
         {
             var entries = new List<JournalEntryErpListItem>();
             try
@@ -3154,11 +3205,24 @@ namespace Erp_Aits.Controllers
                 {
                     new JArray("company", "=", tenantCompany)
                 };
+                if (!string.IsNullOrWhiteSpace(connectionsFrom))
+                {
+                    var connected = await HttpContext.RequestServices.GetRequiredService<ErpConnectionsService>().RecordsAsync(HttpContext, connectionsFrom, "Journal Entry");
+                    return RedirectToAction(nameof(JournalEntry), new { id, company, title, entryType,
+                        referenceType = connected.Source.Doctype, referenceName = connected.Source.Name });
+                }
+                if (!string.IsNullOrWhiteSpace(referenceType)) filters.Add(new JArray("Journal Entry Account", "reference_type", "=", referenceType.Trim()));
+                if (!string.IsNullOrWhiteSpace(referenceName)) filters.Add(new JArray("Journal Entry Account", "reference_name", "=", referenceName.Trim()));
                 if (!string.IsNullOrWhiteSpace(id)) filters.Add(new JArray("name", "like", "%" + id + "%"));
                 if (!string.IsNullOrWhiteSpace(title)) filters.Add(new JArray("title", "like", "%" + title + "%"));
                 if (!string.IsNullOrWhiteSpace(entryType)) filters.Add(new JArray("voucher_type", "=", entryType));
-                var response = await _erpNextService.GetAsync("/api/resource/Journal%20Entry?fields=[\"name\",\"title\",\"company\",\"voucher_type\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100");
-                foreach (var item in JObject.Parse(response)["data"] as JArray ?? new JArray()) entries.Add(new JournalEntryErpListItem { Name = item["name"]?.ToString() ?? "", Title = item["title"]?.ToString() ?? "", Company = item["company"]?.ToString() ?? "", EntryType = item["voucher_type"]?.ToString() ?? "", Status = item["docstatus"]?.Value<int>() == 1 ? "Submitted" : item["docstatus"]?.Value<int>() == 2 ? "Cancelled" : "Draft", PostingDate = item["posting_date"]?.ToString() ?? "", TotalDebit = item["total_debit"]?.ToString() ?? "", ReferenceNumber = item["cheque_no"]?.ToString() ?? "" });
+                JArray rows;
+                if (!string.IsNullOrWhiteSpace(referenceType) || !string.IsNullOrWhiteSpace(referenceName))
+                    rows = await new ErpNextListReader(_erpNextService.GetAsync).ReadAsync("Journal Entry",
+                        "[\"name\",\"title\",\"company\",\"voucher_type\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]", filters, distinctNames: true);
+                else
+                    rows = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Journal%20Entry?fields=[\"name\",\"title\",\"company\",\"voucher_type\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100"))["data"] as JArray ?? new JArray();
+                foreach (var item in rows) entries.Add(new JournalEntryErpListItem { Name = item["name"]?.ToString() ?? "", Title = item["title"]?.ToString() ?? "", Company = item["company"]?.ToString() ?? "", EntryType = item["voucher_type"]?.ToString() ?? "", Status = item["docstatus"]?.Value<int>() == 1 ? "Submitted" : item["docstatus"]?.Value<int>() == 2 ? "Cancelled" : "Draft", PostingDate = item["posting_date"]?.ToString() ?? "", TotalDebit = item["total_debit"]?.ToString() ?? "", ReferenceNumber = item["cheque_no"]?.ToString() ?? "" });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Journal Entries could not be loaded: " + ShortErpNextError(ex.Message); }
             ViewBag.IdFilter = id; ViewBag.CompanyFilter = company; ViewBag.TitleFilter = title; ViewBag.EntryTypeFilter = entryType;
@@ -3341,7 +3405,25 @@ namespace Erp_Aits.Controllers
             {
                 var payload = new JObject
                 {
-                    ["employee"] = form["Employee"].ToString(), ["salary_structure"] = form["SalaryStructure"].ToString(), ["from_date"] = form["FromDate"].ToString(), ["income_tax_slab"] = form["IncomeTaxSlab"].ToString(), ["company"] = form["Company"].ToString(), ["payroll_payable_account"] = form["PayrollPayableAccount"].ToString(), ["currency"] = form["Currency"].ToString(), ["branch"] = form["Branch"].ToString(), ["department"] = form["Department"].ToString(), ["designation"] = form["Designation"].ToString(), ["employee_grade"] = form["EmployeeGrade"].ToString(), ["grade"] = form["EmployeeGrade"].ToString(), ["employee_type"] = form["EmployeeType"].ToString(), ["base"] = form["Base"].ToString(), ["variable"] = form["Variable"].ToString(), ["leave_encashment_amount_per_day"] = form["LeaveEncashmentAmountPerDay"].ToString(), ["taxable_earnings_till_date"] = form["TaxableEarningsTillDate"].ToString(), ["tax_deducted_till_date"] = form["TaxDeductedTillDate"].ToString(), ["payroll_cost_centers"] = BuildAssignmentCostCenters(form["CostCenters"], form["CostCenterPercentages"])
+                    ["employee"] = form["Employee"].ToString(),
+                    ["salary_structure"] = form["SalaryStructure"].ToString(),
+                    ["from_date"] = form["FromDate"].ToString(),
+                    ["income_tax_slab"] = form["IncomeTaxSlab"].ToString(),
+                    ["company"] = form["Company"].ToString(),
+                    ["payroll_payable_account"] = form["PayrollPayableAccount"].ToString(),
+                    ["currency"] = form["Currency"].ToString(),
+                    ["branch"] = form["Branch"].ToString(),
+                    ["department"] = form["Department"].ToString(),
+                    ["designation"] = form["Designation"].ToString(),
+                    ["employee_grade"] = form["EmployeeGrade"].ToString(),
+                    ["grade"] = form["EmployeeGrade"].ToString(),
+                    ["employee_type"] = form["EmployeeType"].ToString(),
+                    ["base"] = form["Base"].ToString(),
+                    ["variable"] = form["Variable"].ToString(),
+                    ["leave_encashment_amount_per_day"] = form["LeaveEncashmentAmountPerDay"].ToString(),
+                    ["taxable_earnings_till_date"] = form["TaxableEarningsTillDate"].ToString(),
+                    ["tax_deducted_till_date"] = form["TaxDeductedTillDate"].ToString(),
+                    ["payroll_cost_centers"] = BuildAssignmentCostCenters(form["CostCenters"], form["CostCenterPercentages"])
                 };
                 var response = JObject.Parse(await _erpNextService.PostAsync("/api/resource/Salary%20Structure%20Assignment", payload));
                 return RedirectToAction(nameof(SalaryStructureAssignmentDetails), new { id = response["data"]?["name"]?.ToString() });
@@ -3570,13 +3652,17 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/SalarySlip")]
-        public async Task<ActionResult> SalarySlip(string id, string employee, string employeeName, string company, string department, string branch, string salaryStructure)
+        public async Task<ActionResult> SalarySlip(string id, string employee, string employeeName, string company, string department, string branch, string salaryStructure, string? payrollEntry = null)
         {
+            var access = await SalarySlipAccessAsync();
+            if (!access.CanView) return StatusCode(403);
             ViewBag.Title = "Salary Slip";
             var slips = new List<SalarySlipListItem>();
             try
             {
                 var filters = new JArray();
+                if (access.Company != null) filters.Add(new JArray("company", "=", access.Company));
+                if (!string.IsNullOrWhiteSpace(payrollEntry)) filters.Add(new JArray("payroll_entry", "=", payrollEntry.Trim()));
                 if (!string.IsNullOrWhiteSpace(id)) filters.Add(new JArray("name", "like", "%" + id + "%"));
                 if (!string.IsNullOrWhiteSpace(employee)) filters.Add(new JArray("employee", "like", "%" + employee + "%"));
                 if (!string.IsNullOrWhiteSpace(employeeName)) filters.Add(new JArray("employee_name", "like", "%" + employeeName + "%"));
@@ -3584,8 +3670,11 @@ namespace Erp_Aits.Controllers
                 if (!string.IsNullOrWhiteSpace(department)) filters.Add(new JArray("department", "like", "%" + department + "%"));
                 if (!string.IsNullOrWhiteSpace(branch)) filters.Add(new JArray("branch", "like", "%" + branch + "%"));
                 if (!string.IsNullOrWhiteSpace(salaryStructure)) filters.Add(new JArray("salary_structure", "like", "%" + salaryStructure + "%"));
-                var response = await _erpNextService.GetAsync("/api/resource/Salary%20Slip?fields=[\"name\",\"employee\",\"employee_name\",\"company\",\"salary_structure\",\"posting_date\",\"status\",\"modified\"]&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100");
-                foreach (var item in JObject.Parse(response)["data"] as JArray ?? new JArray())
+                const string fields = "[\"name\",\"employee\",\"employee_name\",\"company\",\"salary_structure\",\"posting_date\",\"status\",\"modified\"]";
+                var rows = string.IsNullOrWhiteSpace(payrollEntry)
+                    ? JObject.Parse(await _erpNextService.GetAsync("/api/resource/Salary%20Slip?fields=" + Uri.EscapeDataString(fields) + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None)) + "&order_by=modified%20desc&limit_page_length=100"))["data"] as JArray ?? new JArray()
+                    : await new ErpNextListReader(_erpNextService.GetAsync).ReadAsync("Salary Slip", fields, filters);
+                foreach (var item in rows.OrderByDescending(row => row.Value<string>("modified"), StringComparer.Ordinal))
                     slips.Add(new SalarySlipListItem { Name = NormalizeErpDocumentName(item["name"]?.ToString() ?? ""), Employee = item["employee"]?.ToString() ?? "", EmployeeName = item["employee_name"]?.ToString() ?? "", Company = item["company"]?.ToString() ?? "", SalaryStructure = item["salary_structure"]?.ToString() ?? "", PostingDate = item["posting_date"]?.ToString() ?? "", Status = item["status"]?.ToString() ?? "", Modified = item["modified"]?.ToString() ?? "" });
             }
             catch (Exception ex) { TempData["ErpNextError"] = "Salary Slips could not be loaded: " + ShortErpNextError(ex.Message); }
@@ -3597,14 +3686,16 @@ namespace Erp_Aits.Controllers
         [Route("HR/SalarySlipDetails")]
         public async Task<ActionResult> SalarySlipDetails(string id)
         {
+            var access = await SalarySlipAccessAsync();
+            if (!access.CanView) return StatusCode(403);
             try
             {
                 id = NormalizeErpDocumentName(id);
-                var response = await _erpNextService.GetAsync(
-                    "/api/resource/Salary%20Slip/" + Uri.EscapeDataString(id));
-                ViewBag.Document = JObject.Parse(response)["data"] as JObject
-                    ?? throw new InvalidOperationException("Salary Slip was not found in ERPNext.");
-                ViewBag.SalarySlipAccountingIssue = SalarySlipAccountingValidator.FindIssue((JObject)ViewBag.Document);
+                var doc = await SlipActions().LoadAsync(id, access);
+                ViewBag.Document = doc;
+                try { ViewBag.SlipActions = await SlipActions().AllowedAsync(doc, access); }
+                catch { ViewBag.SlipPermissionsUnavailable = true; }
+                ViewBag.SalarySlipAccountingIssue = SalarySlipAccountingValidator.FindIssue(doc);
                 return View("~/Views/HR/SalarySlipDetails.cshtml");
             }
             catch (Exception ex)
@@ -3724,9 +3815,11 @@ namespace Erp_Aits.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         [Route("HR/CreateSalarySlip")]
         public async Task<ActionResult> CreateSalarySlip(IFormCollection form)
         {
+            ViewBag.SalarySlipSubmittedForm = form.ToDictionary(item => item.Key, item => item.Value.ToArray());
             var employee = form["Employee"].ToString();
             var company = form["Company"].ToString();
             if (string.IsNullOrWhiteSpace(employee) || string.IsNullOrWhiteSpace(company))
@@ -3738,6 +3831,28 @@ namespace Erp_Aits.Controllers
 
             try
             {
+                if (!DateTime.TryParseExact(form["PostingDate"], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out _))
+                    throw new ArgumentException("Enter a valid posting date.");
+                DateTime? ReadDate(string field)
+                {
+                    if (string.IsNullOrWhiteSpace(form[field])) return null;
+                    if (DateTime.TryParseExact(form[field], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date)) return date;
+                    throw new ArgumentException("Enter valid payroll dates.");
+                }
+                var start = ReadDate("StartDate");
+                var end = ReadDate("EndDate");
+                if (start.HasValue != end.HasValue || start > end) throw new ArgumentException("Enter a valid payroll period with the end date on or after the start date.");
+                var employeeDoc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee/" + Uri.EscapeDataString(employee)))["data"];
+                if (employeeDoc?["company"]?.ToString() != company) throw new ArgumentException("Select the employee's company.");
+                var earnings = SalarySlipComponentRows(form["EarningsComponents"], form["EarningsAmounts"]);
+                var deductions = SalarySlipComponentRows(form["DeductionsComponents"], form["DeductionsAmounts"]);
+                decimal? unpaidDays = null;
+                if (!string.IsNullOrWhiteSpace(form["LeaveWithoutPay"]))
+                {
+                    if (!decimal.TryParse(form["LeaveWithoutPay"], System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var days) || days < 0)
+                        throw new ArgumentException("Enter a valid leave without pay value.");
+                    unpaidDays = days;
+                }
                 var payload = new JObject
                 {
                     ["employee"] = employee,
@@ -3747,24 +3862,24 @@ namespace Erp_Aits.Controllers
                     ["start_date"] = form["StartDate"].ToString(),
                     ["end_date"] = form["EndDate"].ToString(),
                     ["letter_head"] = form["LetterHead"].ToString(),
-                    ["leave_without_pay"] = form["LeaveWithoutPay"].ToString(),
+                    ["leave_without_pay"] = unpaidDays,
                     ["journal_entry"] = form["JournalEntry"].ToString(),
                     ["bank_name"] = form["BankName"].ToString(),
                     ["bank_account_no"] = form["BankAccountNo"].ToString(),
-                    ["earnings"] = BuildSalaryComponentRows(form["EarningsComponents"], form["EarningsAmounts"]),
-                    ["deductions"] = BuildSalaryComponentRows(form["DeductionsComponents"], form["DeductionsAmounts"]),
-                    ["salary_slip_based_on_timesheet"] = form.ContainsKey("SalarySlipBasedOnTimesheet") ? 1 : 0,
                     ["deduct_tax_for_unclaimed_employee_benefits"] = form.ContainsKey("DeductTaxForUnclaimedEmployeeBenefits") ? 1 : 0,
                     ["deduct_tax_for_unsubmitted_tax_exemption_proof"] = form.ContainsKey("DeductTaxForUnsubmittedTaxExemptionProof") ? 1 : 0
                 };
+                foreach (var property in payload.Properties().Where(property => property.Value.Type == JTokenType.Null || property.Value.Type == JTokenType.String && string.IsNullOrWhiteSpace(property.Value.ToString())).ToList()) property.Remove();
+                if (earnings.Count > 0) payload["earnings"] = earnings;
+                if (deductions.Count > 0) payload["deductions"] = deductions;
 
                 await _erpNextService.PostAsync("/api/resource/Salary%20Slip", payload);
-                TempData["Success"] = "Salary Slip created in ERPNext.";
+                TempData["Success"] = "Salary slip created.";
                 return RedirectToAction(nameof(SalarySlip));
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = "Salary Slip creation failed: " + ShortErpNextError(ex.Message);
+                TempData["ErpNextError"] = ex is ArgumentException ? ex.Message : "The salary slip could not be saved. Please check the details and try again.";
                 await LoadSalarySlipOptionsAsync();
                 return View("~/Views/HR/CreateSalarySlip.cshtml");
             }
@@ -3772,13 +3887,37 @@ namespace Erp_Aits.Controllers
 
         private async Task LoadSalarySlipOptionsAsync()
         {
-            ViewBag.SalarySlipEmployees = await GetPayrollEmployeeOptionsAsync();
-            ViewBag.SalarySlipCompanies = await GetSalaryRegisterLinkOptionsAsync("Company");
-            ViewBag.SalarySlipLetterHeads = await GetSalaryRegisterLinkOptionsAsync("Letter Head");
-            ViewBag.SalarySlipEarnings = await GetSalaryComponentOptionsAsync("Earning");
-            ViewBag.SalarySlipDeductions = await GetSalaryComponentOptionsAsync("Deduction");
-            ViewBag.SalarySlipJournalEntries = await GetSalaryRegisterLinkOptionsAsync("Journal Entry");
-            ViewBag.SalarySlipBankAccounts = await GetSalaryRegisterLinkOptionsAsync("Bank Account");
+            var reader = new ErpNextListReader(_erpNextService.GetAsync);
+            async Task<List<string>> Names(string doctype, JArray? filters = null) =>
+                (await reader.ReadAsync(doctype, "[\"name\"]", filters)).Select(row => row.Value<string>("name")!).ToList();
+            try
+            {
+                ViewBag.SalarySlipEmployees = (await reader.ReadAsync("Employee", "[\"name\",\"employee_name\",\"company\"]"))
+                    .Select(row => new PayrollEmployeeOption { Id = row.Value<string>("name")!, EmployeeName = row.Value<string>("employee_name") ?? "", Company = row.Value<string>("company") ?? "" }).ToList();
+                ViewBag.SalarySlipCompanies = await Names("Company");
+                ViewBag.SalarySlipLetterHeads = await Names("Letter Head");
+                ViewBag.SalarySlipEarnings = await Names("Salary Component", ErpNextListReader.Filters(("type", "=", "Earning")));
+                ViewBag.SalarySlipDeductions = await Names("Salary Component", ErpNextListReader.Filters(("type", "=", "Deduction")));
+                ViewBag.SalarySlipJournalEntries = await Names("Journal Entry");
+            }
+            catch
+            {
+                ViewBag.SalarySlipOptionsUnavailable = true;
+            }
+        }
+
+        private static JArray SalarySlipComponentRows(IEnumerable<string> components, IEnumerable<string> amounts)
+        {
+            var names = components.ToList(); var values = amounts.ToList(); var rows = new JArray();
+            if (names.Count != values.Count) throw new ArgumentException("Check the salary component rows.");
+            for (var index = 0; index < names.Count; index++)
+            {
+                if (string.IsNullOrWhiteSpace(names[index])) throw new ArgumentException("Select a component for each row or remove the empty row.");
+                if (!decimal.TryParse(values[index], System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var amount) || amount < 0)
+                    throw new ArgumentException("Enter a valid non-negative component amount.");
+                rows.Add(new JObject { ["salary_component"] = names[index], ["amount"] = amount });
+            }
+            return rows;
         }
 
         [HttpGet]
@@ -3993,67 +4132,67 @@ namespace Erp_Aits.Controllers
 
 
 
-    //    [HttpGet]
-    //    [Route("HR/SearchTravelRequestMaster")]
-    //    public async Task<JsonResult> SearchTravelRequestMaster(
-    //string master,
-    //string search = "")
-    //    {
-    //        var allowed = new Dictionary<string, string>(
-    //            StringComparer.OrdinalIgnoreCase)
-    //{
-    //    { "Employee", "Employee" },
-    //    { "PurposeOfTravel", "Purpose of Travel" },
-    //    { "IdentificationDocumentType", "Identification Document Type" },
-    //    { "ExpenseType", "Expense Claim Type" },
-    //    { "CostCenter", "Cost Center" }
-    //};
+        //    [HttpGet]
+        //    [Route("HR/SearchTravelRequestMaster")]
+        //    public async Task<JsonResult> SearchTravelRequestMaster(
+        //string master,
+        //string search = "")
+        //    {
+        //        var allowed = new Dictionary<string, string>(
+        //            StringComparer.OrdinalIgnoreCase)
+        //{
+        //    { "Employee", "Employee" },
+        //    { "PurposeOfTravel", "Purpose of Travel" },
+        //    { "IdentificationDocumentType", "Identification Document Type" },
+        //    { "ExpenseType", "Expense Claim Type" },
+        //    { "CostCenter", "Cost Center" }
+        //};
 
-    //        if (string.IsNullOrWhiteSpace(master) ||
-    //            !allowed.TryGetValue(master, out string doctype))
-    //        {
-    //            return Json(new
-    //            {
-    //                success = false,
-    //                message = "Invalid Travel Request master."
-    //            });
-    //        }
+        //        if (string.IsNullOrWhiteSpace(master) ||
+        //            !allowed.TryGetValue(master, out string doctype))
+        //        {
+        //            return Json(new
+        //            {
+        //                success = false,
+        //                message = "Invalid Travel Request master."
+        //            });
+        //        }
 
-    //        try
-    //        {
-    //            string url =
-    //                "/api/method/frappe.desk.search.search_link" +
-    //                "?doctype=" + Uri.EscapeDataString(doctype) +
-    //                "&txt=" + Uri.EscapeDataString(search ?? "") +
-    //                "&page_length=20" +
-    //                "&reference_doctype=" +
-    //                    Uri.EscapeDataString("Travel Request");
+        //        try
+        //        {
+        //            string url =
+        //                "/api/method/frappe.desk.search.search_link" +
+        //                "?doctype=" + Uri.EscapeDataString(doctype) +
+        //                "&txt=" + Uri.EscapeDataString(search ?? "") +
+        //                "&page_length=20" +
+        //                "&reference_doctype=" +
+        //                    Uri.EscapeDataString("Travel Request");
 
-    //            string response = await _erpNextService.GetAsync(url);
+        //            string response = await _erpNextService.GetAsync(url);
 
-    //            JObject parsed = JObject.Parse(response);
+        //            JObject parsed = JObject.Parse(response);
 
-    //            JArray results = parsed["message"] as JArray ?? new JArray();
+        //            JArray results = parsed["message"] as JArray ?? new JArray();
 
-    //            return Json(new
-    //            {
-    //                success = true,
-    //                items = results.Select(x => new
-    //                {
-    //                    value = x["value"]?.ToString(),
-    //                    description = x["description"]?.ToString()
-    //                }).ToList()
-    //            });
-    //        }
-    //        catch (Exception ex)
-    //        {
-    //            return Json(new
-    //            {
-    //                success = false,
-    //                message = CleanTravelRequestErpError(ex.Message)
-    //            });
-    //        }
-    //    }
+        //            return Json(new
+        //            {
+        //                success = true,
+        //                items = results.Select(x => new
+        //                {
+        //                    value = x["value"]?.ToString(),
+        //                    description = x["description"]?.ToString()
+        //                }).ToList()
+        //            });
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            return Json(new
+        //            {
+        //                success = false,
+        //                message = CleanTravelRequestErpError(ex.Message)
+        //            });
+        //        }
+        //    }
 
 
 
@@ -4183,9 +4322,10 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/SalaryPayout")]
-        public ActionResult SalaryPayout()
+        public async Task<ActionResult> SalaryPayout()
         {
-            return View("~/Views/HR/SalaryPayout.cshtml");
+            var counts = await new ErpNextPayrollOverview(_erpNextService.GetAsync).ReadAsync();
+            return View("~/Views/HR/SalaryPayout.cshtml", counts);
         }
 
         //[HttpGet]
@@ -4198,9 +4338,10 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/TaxBenefits")]
-        public ActionResult TaxBenefits()
+        public async Task<ActionResult> TaxBenefits()
         {
             ViewBag.Title = "Tax & Benefits";
+            ViewBag.AdditionalSalaryCount = await ReadErpNextWorkspaceCountAsync("Additional Salary", new JArray());
             return View("~/Views/HR/TaxBenefits.cshtml");
         }
 
@@ -6056,20 +6197,28 @@ namespace Erp_Aits.Controllers
                 return Json(new { success = false, message = "Select company, payment type, party and party account first." });
             try
             {
-                var args = new Dictionary<string, object> {
-                    ["company"] = company, ["party_type"] = partyType, ["party"] = party,
-                    ["payment_type"] = paymentType, ["party_account"] = partyAccount,
-                    ["posting_date"] = postingDate, ["cost_center"] = costCenter,
+                var args = new Dictionary<string, object>
+                {
+                    ["company"] = company,
+                    ["party_type"] = partyType,
+                    ["party"] = party,
+                    ["payment_type"] = paymentType,
+                    ["party_account"] = partyAccount,
+                    ["posting_date"] = postingDate,
+                    ["cost_center"] = costCenter,
                     [kind == "invoices" ? "get_outstanding_invoices" : "get_orders_to_be_billed"] = true
                 };
                 var json = await _erpNextService.PostMethodAsync("/api/method/erpnext.accounts.doctype.payment_entry.payment_entry.get_outstanding_reference_documents", new { args });
                 var rows = JObject.Parse(json)["message"] as JArray ?? new JArray();
-                var documents = rows.Select(r => new {
-                    voucher_type = r["voucher_type"]?.ToString(), voucher_no = r["voucher_no"]?.ToString(),
+                var documents = rows.Select(r => new
+                {
+                    voucher_type = r["voucher_type"]?.ToString(),
+                    voucher_no = r["voucher_no"]?.ToString(),
                     invoice_amount = r["invoice_amount"]?.ToObject<decimal?>() ?? 0,
                     outstanding_amount = r["outstanding_amount"]?.ToObject<decimal?>() ?? 0,
                     allocated_amount = r["allocated_amount"]?.ToObject<decimal?>() ?? 0,
-                    payment_term = r["payment_term"]?.ToString(), due_date = r["due_date"]?.ToString(),
+                    payment_term = r["payment_term"]?.ToString(),
+                    due_date = r["due_date"]?.ToString(),
                     exchange_rate = r["exchange_rate"]?.ToObject<decimal?>()
                 }).ToList();
                 return Json(new { success = true, documents });
@@ -6097,9 +6246,13 @@ namespace Erp_Aits.Controllers
                     customer = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Customer/" + Uri.EscapeDataString(party)))["data"] as JObject;
                 var stateNumber = customerAddress?["gst_state_number"]?.ToString();
                 var state = customerAddress?["gst_state"]?.ToString() ?? customerAddress?["state"]?.ToString();
-                return Json(new {
-                    success = true, companyAddress = companyAddress?["name"]?.ToString(), companyGstin = companyAddress?["gstin"]?.ToString(),
-                    customerAddress = customerAddress?["name"]?.ToString(), customerGstin = customerAddress?["gstin"]?.ToString(),
+                return Json(new
+                {
+                    success = true,
+                    companyAddress = companyAddress?["name"]?.ToString(),
+                    companyGstin = companyAddress?["gstin"]?.ToString(),
+                    customerAddress = customerAddress?["name"]?.ToString(),
+                    customerGstin = customerAddress?["gstin"]?.ToString(),
                     gstCategory = customerAddress?["gst_category"]?.ToString() ?? customer?["gst_category"]?.ToString(),
                     placeOfSupply = !string.IsNullOrWhiteSpace(stateNumber) && !string.IsNullOrWhiteSpace(state) ? stateNumber + "-" + state : ""
                 });
@@ -7998,7 +8151,7 @@ namespace Erp_Aits.Controllers
             return RedirectToAction("EmployeeOnboardingTemplate");
         }
 
-       
+
 
         // POST: HR/CreateEmployeeOnboardingTemplate
         [HttpPost]
@@ -10760,50 +10913,46 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/EmployeeCheckin")]
-        public ActionResult EmployeeCheckin(string? id = null, string? employee = null, string? employeeName = null, int page = 1, int pageSize = 20)
+        public async Task<ActionResult> EmployeeCheckin(string? id = null, string? employee = null, string? employeeName = null, int page = 1, int pageSize = 20)
         {
             var linkedEmployeeId = HttpContext.Session.GetString("EmployeeErpNextId");
-            ViewBag.SelfCheckinEmployee = HttpContext.Session.GetString("LoginType") == "User"
-                && !string.IsNullOrWhiteSpace(linkedEmployeeId) ? linkedEmployeeId : null;
-
-            List<EmployeeCheckin> list;
-            try
-            {
-                list = _employeeCheckinService.GetAllCheckins();
-            }
-            catch (SqlException)
-            {
-                TempData["ErpNextError"] = "Employee check-ins could not be loaded from the HRMS database. Please try again.";
-                list = new List<EmployeeCheckin>();
-            }
-
-            if (!string.IsNullOrWhiteSpace(id))
-                list = list.Where(x =>
-                    (x.Employee ?? "").Contains(id, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (!string.IsNullOrWhiteSpace(employee))
-                list = list.Where(x => ($"{x.Employee} {x.EmployeeName}").Contains(employee, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (!string.IsNullOrWhiteSpace(employeeName))
-                list = list.Where(x => (x.EmployeeName ?? "").Contains(employeeName, StringComparison.OrdinalIgnoreCase)).ToList();
-
-            pageSize = pageSize is 20 or 50 or 100 ? pageSize : 20;
-            var totalRecords = list.Count;
-            var totalPages = Math.Max(1, (int)Math.Ceiling(totalRecords / (double)pageSize));
-            page = Math.Clamp(page, 1, totalPages);
-
+            ViewBag.SelfCheckinEmployee = HttpContext.Session.GetString("LoginType") == "User" && !string.IsNullOrWhiteSpace(linkedEmployeeId) ? linkedEmployeeId : null;
             ViewBag.CheckinIdFilter = id;
             ViewBag.CheckinEmployeeFilter = employee;
             ViewBag.CheckinEmployeeNameFilter = employeeName;
-            ViewBag.CheckinPage = page;
-            ViewBag.CheckinPageSize = pageSize;
-            ViewBag.CheckinTotalPages = totalPages;
-            ViewBag.CheckinTotalRecords = totalRecords;
-            ViewBag.CheckinEmployees = _employeeService.GetAllEmployees()
-                .Where(x => !string.IsNullOrWhiteSpace(x.EmployeeCode))
-                .OrderBy(x => x.EmployeeCode)
-                .Select(x => new { Code = x.EmployeeCode, Name = x.FullName })
-                .ToList();
-
-            return View("~/Views/HR/EmployeeCheckin.cshtml", list.Skip((page - 1) * pageSize).Take(pageSize).ToList());
+            ViewBag.CheckinPageSize = pageSize is 20 or 50 or 100 ? pageSize : 20;
+            var list = new List<EmployeeCheckin>();
+            try
+            {
+                var tenantCompany = HttpContext.GetCompanyContext()?.ErpNextCompany ?? "";
+                var selfOnly = string.Equals(HttpContext.Session.GetString("UserRole"), "User", StringComparison.OrdinalIgnoreCase)
+                    && HttpContext.Session.GetString("LoginType") != "Company";
+                if (selfOnly && string.IsNullOrWhiteSpace(linkedEmployeeId))
+                    throw new InvalidOperationException("Your employee mapping is unavailable.");
+                var rows = await new CompanyCheckinReader(_erpNextService.GetAsync)
+                    .ReadAsync(tenantCompany, selfOnly ? linkedEmployeeId : null);
+                foreach (var row in rows)
+                {
+                    if (!DateTime.TryParse(row.Value<string>("time"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time))
+                        throw new InvalidOperationException("Invalid check-in time.");
+                    list.Add(new EmployeeCheckin
+                    {
+                        EmployeeCheckinCode = row.Value<string>("name")!,
+                        Employee = row.Value<string>("employee") ?? "",
+                        EmployeeName = row.Value<string>("employee_name") ?? "",
+                        Time = time,
+                        LogType = row.Value<string>("log_type") ?? "",
+                        LocationDeviceId = row.Value<string>("device_id") ?? "",
+                        SkipAutoAttendance = row.Value<int?>("skip_auto_attendance") == 1
+                    });
+                }
+            }
+            catch
+            {
+                list.Clear();
+                ViewBag.CheckinLoadError = "Check-ins could not be loaded. Please try again.";
+            }
+            return View("~/Views/HR/EmployeeCheckin.cshtml", list);
         }
 
         [HttpGet]
@@ -10995,16 +11144,8 @@ namespace Erp_Aits.Controllers
         [HttpGet]
         public async Task<ActionResult> CreateEmployeeCheckin()
         {
-            try
-            {
-                // Fetch Employees for dropdown datalist
-                var empsJson = await _erpNextService.GetAsync("/api/resource/Employee?fields=[\"name\",\"employee_name\"]&limit_page_length=1000");
-                dynamic empsParsed = JsonConvert.DeserializeObject(empsJson);
-                ViewBag.Employees = empsParsed?.data;
-            }
-            catch { }
-
-            return View(new EmployeeCheckin());
+            await LoadEmployeeCheckinMasters();
+            return View(new EmployeeCheckin { Time = DateTime.Now });
         }
 
         // POST: HR/SyncEmployeeCheckinsFromErpNext
@@ -11088,57 +11229,43 @@ namespace Erp_Aits.Controllers
         [ValidateAntiForgeryToken]
         public async Task<ActionResult> CreateEmployeeCheckin(EmployeeCheckin model)
         {
-            if (model.Latitude is null || model.Longitude is null || model.LocationAccuracyMeters is null || model.LocationAccuracyMeters <= 0
-                || model.Latitude is < -90 or > 90 || model.Longitude is < -180 or > 180)
+            async Task<ActionResult> InvalidCheckin(string message)
             {
-                TempData["ErpNextError"] = "Fetch a device location with 5 metres accuracy or better before saving the check-in.";
-                try
-                {
-                    var employeesJson = await _erpNextService.GetAsync("/api/resource/Employee?fields=[\"name\",\"employee_name\"]&limit_page_length=1000");
-                    ViewBag.Employees = JObject.Parse(employeesJson)["data"];
-                }
-                catch { ViewBag.Employees = null; }
+                ViewBag.CheckinError = message;
+                await LoadEmployeeCheckinMasters();
                 return View("~/Views/HR/CreateEmployeeCheckin.cshtml", model);
             }
-
-            // 1. Save locally in SQL Server first
-            model.EmployeeCheckinCode = _employeeCheckinService.GetNextCheckinCode();
-            _employeeCheckinService.InsertCheckin(model);
-
+            if (string.IsNullOrWhiteSpace(model.Employee)) return await InvalidCheckin("Select an employee.");
+            if (!model.Time.HasValue) return await InvalidCheckin("Enter a valid check-in time.");
+            if (!string.IsNullOrEmpty(model.LogType) && model.LogType != "IN" && model.LogType != "OUT")
+                return await InvalidCheckin("Select IN or OUT, or leave the log type empty.");
+            if (model.Latitude is null || model.Longitude is null || model.LocationAccuracyMeters is null
+                || !double.IsFinite(model.Latitude.Value) || !double.IsFinite(model.Longitude.Value) || !double.IsFinite(model.LocationAccuracyMeters.Value)
+                || model.LocationAccuracyMeters <= 0 || model.Latitude is < -90 or > 90 || model.Longitude is < -180 or > 180)
+                return await InvalidCheckin("Fetch a valid device location before saving the check-in.");
             try
             {
-                // 2. Ensure Employee exists in ERPNext
-                if (!string.IsNullOrWhiteSpace(model.Employee))
-                {
-                    await _erpNextService.EnsureLinkExistsAsync("Employee", model.Employee, "name");
-                }
-
-                // 3. Build ERPNext API Payload using an Anonymous Object (preserves standard C# types)
+                var employeeDoc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee/" + Uri.EscapeDataString(model.Employee)))["data"] as JObject;
+                if (employeeDoc?.Value<string>("name") != model.Employee) return await InvalidCheckin("Select an existing employee.");
                 var payload = new
                 {
                     employee = model.Employee,
-                    time = model.Time?.ToString("yyyy-MM-dd HH:mm:ss") ?? DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
-                    log_type = string.IsNullOrWhiteSpace(model.LogType) ? "IN" : model.LogType,
+                    time = model.Time.Value.ToString("yyyy-MM-dd HH:mm:ss"),
+                    log_type = string.IsNullOrWhiteSpace(model.LogType) ? null : model.LogType,
                     device_id = string.IsNullOrWhiteSpace(model.LocationDeviceId) ? null : model.LocationDeviceId,
                     latitude = model.Latitude,
                     longitude = model.Longitude,
-                    skip_auto_attendance = model.SkipAutoAttendance ? 1 : 0,
-                    shift = string.IsNullOrWhiteSpace(model.Shift) ? null : model.Shift
+                    skip_auto_attendance = model.SkipAutoAttendance ? 1 : 0
                 };
-
-                // 4. Post directly to ERPNext REST API
-                var resultJson = await _erpNextService.PostAsync("/api/resource/Employee%20Checkin", payload);
-                dynamic parsed = JsonConvert.DeserializeObject(resultJson);
-                string erpNextId = parsed?.data?.name;
-
-                TempData["Success"] = $"Employee Checkin created locally and synced to ERPNext (ID: {erpNextId})!";
+                var result = JObject.Parse(await _erpNextService.PostAsync("/api/resource/Employee%20Checkin", payload));
+                if (string.IsNullOrWhiteSpace(result["data"]?.Value<string>("name"))) throw new InvalidOperationException("No saved check-in was returned.");
+                TempData["Success"] = "Employee check-in created.";
+                return RedirectToAction(nameof(EmployeeCheckin));
             }
-            catch (Exception ex)
+            catch
             {
-                TempData["ErpNextError"] = "Saved locally, but ERPNext sync failed: " + ex.Message;
+                return await InvalidCheckin("The check-in could not be saved. Check the details and try again.");
             }
-
-            return RedirectToAction("EmployeeCheckin");
         }
 
         // GET: HR/EmployeeAdvance
@@ -12426,7 +12553,7 @@ namespace Erp_Aits.Controllers
 
 
 
-      
+
 
 
 
@@ -12496,7 +12623,7 @@ namespace Erp_Aits.Controllers
 
 
         // Shared automatic ERPNext -> HRMS synchronization.
-      
+
 
 
 
@@ -14860,7 +14987,7 @@ namespace Erp_Aits.Controllers
             }
         }
 
-      
+
 
         [HttpGet]
         [Route("HR/EmployeeOnboardingTemplate")]
@@ -15414,7 +15541,7 @@ namespace Erp_Aits.Controllers
 
         [HttpGet]
         [Route("HR/Attendance")]
-        public async Task<ActionResult> Attendance(string employee, string status, int page = 1, int pageSize = 20)
+        public async Task<ActionResult> Attendance(string employee, string status, int page = 1, int pageSize = 20, string sort = null)
         {
             var service = new AttendanceService(_connectionString);
 
@@ -15430,7 +15557,8 @@ namespace Erp_Aits.Controllers
             ViewBag.EmployeeFilter = employee;
             ViewBag.StatusFilter = status;
             var attendanceEmployees = _employeeService.GetAllEmployees(null)
-                .Where(x => string.Equals(x.Status, "Active", StringComparison.OrdinalIgnoreCase))
+                .Where(x => string.Equals(x.Status, "Active", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(x.Company, HttpContext.GetCompanyContext()?.ErpNextCompany, StringComparison.Ordinal))
                 .OrderBy(x => x.FullName)
                 .ToList();
             ViewBag.AttendanceEmployees = attendanceEmployees;
@@ -15447,7 +15575,7 @@ namespace Erp_Aits.Controllers
             List<Attendance> list;
             try
             {
-                list = service.GetAllAttendance(employee, status);
+                list = service.GetAllAttendance(employee, status, HttpContext.GetCompanyContext()?.ErpNextCompany);
             }
             catch (SqlException)
             {
@@ -15456,6 +15584,15 @@ namespace Erp_Aits.Controllers
             }
             var allowedPageSizes = new[] { 20, 50, 100, 200, 500 };
             if (!allowedPageSizes.Contains(pageSize)) pageSize = 20;
+
+            var sortAscending = string.Equals(sort, "asc", StringComparison.OrdinalIgnoreCase);
+            if (sortAscending)
+                list = list.OrderBy(x => x.AttendanceDate).ThenBy(x => x.Id).ToList();
+            ViewBag.SortAscending = sortAscending;
+
+            ViewBag.DraftCount = list.Count(x => x.DocStatus == 0);
+            ViewBag.SubmittedCount = list.Count(x => x.DocStatus == 1);
+            ViewBag.CancelledCount = list.Count(x => x.DocStatus == 2);
 
             var totalRecords = list.Count;
             var totalPages = Math.Max(1, (int)Math.Ceiling(totalRecords / (double)pageSize));
@@ -15467,6 +15604,43 @@ namespace Erp_Aits.Controllers
             ViewBag.TotalRecords = totalRecords;
             ViewBag.TotalPages = totalPages;
             return View("Attendance", list);
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> SearchAttendanceEmployees(string query = "")
+        {
+            try
+            {
+                var fields = Uri.EscapeDataString("[\"name\",\"employee_name\",\"holiday_list\"]");
+                var filters = Uri.EscapeDataString("[[\"status\",\"=\",\"Active\"]]");
+                var url = "/api/resource/Employee?fields=" + fields
+                    + "&filters=" + filters
+                    + "&order_by=employee_name%20asc&limit_page_length=5000";
+                var response = await _erpNextService.GetAsync(url);
+                var rows = JObject.Parse(response)["data"] as JArray ?? new JArray();
+                var localEmployees = _employeeService.GetAllEmployees(null);
+                var search = (query ?? string.Empty).Trim();
+                var results = rows.Select(row =>
+                {
+                    var code = row["name"]?.ToString();
+                    if (string.IsNullOrWhiteSpace(code)) return null;
+                    var name = row["employee_name"]?.ToString() ?? code;
+                    var local = localEmployees.FirstOrDefault(x =>
+                        string.Equals(x.ErpNextId, code, StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(x.EmployeeCode, code, StringComparison.OrdinalIgnoreCase));
+                    return new { employeeCode = code, fullName = name, holidayList = row["holiday_list"]?.ToString() ?? local?.HolidayList };
+                }).Where(x => x != null)
+                  .Where(x => string.IsNullOrWhiteSpace(search)
+                      || x.employeeCode.Contains(search, StringComparison.OrdinalIgnoreCase)
+                      || x.fullName.Contains(search, StringComparison.OrdinalIgnoreCase))
+                  .ToList();
+                return Json(results);
+            }
+            catch (Exception ex)
+            {
+                Response.StatusCode = 502;
+                return Json(new { error = "Could not load ERPNext employee suggestions. " + ExtractErpNextErrorMessage(ex.Message) });
+            }
         }
 
         [HttpPost]
@@ -15485,8 +15659,30 @@ namespace Erp_Aits.Controllers
                 string.Equals(x.ErpNextId, request.EmployeeCode, StringComparison.OrdinalIgnoreCase));
             if (employee == null)
             {
-                TempData["ErpNextError"] = "The selected employee was not found in Employee Master.";
-                return RedirectToAction(nameof(Attendance));
+                try
+                {
+                    var employeePath = "/api/resource/Employee/" + Uri.EscapeDataString(request.EmployeeCode);
+                    var employeeResponse = await _erpNextService.GetAsync(employeePath);
+                    var employeeDoc = JObject.Parse(employeeResponse)["data"];
+                    if (employeeDoc != null)
+                    {
+                        employee = new Employee
+                        {
+                            ErpNextId = request.EmployeeCode,
+                            EmployeeCode = request.EmployeeCode,
+                            FullName = employeeDoc["employee_name"]?.ToString() ?? request.EmployeeCode,
+                            Company = employeeDoc["company"]?.ToString(),
+                            Department = employeeDoc["department"]?.ToString(),
+                            HolidayList = employeeDoc["holiday_list"]?.ToString()
+                        };
+                    }
+                }
+                catch { }
+                if (employee == null)
+                {
+                    TempData["ErpNextError"] = "The selected employee could not be loaded from ERPNext.";
+                    return RedirectToAction(nameof(Attendance));
+                }
             }
 
             var holidayDates = new HashSet<DateTime>();
@@ -15499,7 +15695,7 @@ namespace Erp_Aits.Controllers
             }
 
             var employeeCode = string.IsNullOrWhiteSpace(employee.ErpNextId) ? employee.EmployeeCode : employee.ErpNextId;
-            var existingDates = _attendanceService.GetAllAttendance(employeeCode, null)
+            var existingDates = _attendanceService.GetAllAttendance(employeeCode, null, HttpContext.GetCompanyContext()?.ErpNextCompany)
                 .Where(x => string.Equals(x.Employee, employeeCode, StringComparison.OrdinalIgnoreCase))
                 .Select(x => x.AttendanceDate.Date)
                 .ToHashSet();
@@ -15518,7 +15714,7 @@ namespace Erp_Aits.Controllers
 
                 try
                 {
-                    await CreateAttendanceInErpNextAndMirrorAsync(new Attendance
+                    var attendance = await CreateAttendanceInErpNextAndMirrorAsync(new Attendance
                     {
                         Employee = employeeCode,
                         EmployeeName = employee.FullName,
@@ -15527,6 +15723,15 @@ namespace Erp_Aits.Controllers
                         AttendanceDate = date,
                         Status = request.Status
                     });
+                    var attendanceResponse = await _erpNextService.GetAsync(
+                        "/api/resource/Attendance/" + Uri.EscapeDataString(attendance.ErpNextId));
+                    var attendanceDoc = JObject.Parse(attendanceResponse)["data"];
+                    if (attendanceDoc == null)
+                        throw new Exception("Attendance draft was created but could not be loaded for submission.");
+
+                    await _erpNextService.PostMethodAsync("/api/method/frappe.client.submit", new { doc = attendanceDoc });
+                    attendance.DocStatus = 1;
+                    _attendanceService.UpdateDocStatus(attendance.Id, 1);
                     marked++;
                 }
                 catch (Exception ex)
@@ -15536,9 +15741,9 @@ namespace Erp_Aits.Controllers
             }
 
             if (marked > 0)
-                TempData["Success"] = $"Bulk attendance marked for {employee.FullName}: {marked} date(s)." + (skipped > 0 ? $" {skipped} date(s) skipped." : "");
+                TempData["Success"] = $"Attendance submitted for {employee.FullName}: {marked} date(s)." + (skipped > 0 ? $" {skipped} date(s) skipped." : "");
             if (errors.Count > 0)
-                TempData["ErpNextError"] = $"Could not mark {errors.Count} date(s): {string.Join(" | ", errors.Take(3))}";
+                TempData["ErpNextError"] = $"Could not complete attendance for {errors.Count} date(s). Some records may remain Draft; review before retrying. {string.Join(" | ", errors.Take(3))}";
             if (marked == 0 && errors.Count == 0)
                 TempData["ErpNextError"] = "No attendance was marked. The selected dates are holidays, Sundays, or already marked.";
 
@@ -16485,6 +16690,7 @@ VALUES
         }
         public async Task<ActionResult> SmartATS()
         {
+            if (!await ATSAccessAsync(nameof(SmartATS))) return StatusCode(403);
             var candidates = ReadErpNextWorkspaceCountAsync("ATS Candidate", new JArray());
             var jobs = ReadErpNextWorkspaceCountAsync("ATS Job Opening", new JArray());
             await Task.WhenAll(candidates, jobs);
@@ -16496,8 +16702,12 @@ VALUES
         [HttpGet]
         public async Task<ActionResult> ATSResumeAnalysisReport(string? job, string? status, decimal? minScore)
         {
-            var model = new ATSResumeAnalysisReport {
-                Job = job ?? "", Status = status ?? "", MinScore = minScore
+            if (!await ATSAccessAsync(nameof(ATSResumeAnalysisReport))) return StatusCode(403);
+            var model = new ATSResumeAnalysisReport
+            {
+                Job = job ?? "",
+                Status = status ?? "",
+                MinScore = minScore
             };
             try
             {
@@ -16506,37 +16716,57 @@ VALUES
             }
             catch (Exception ex)
             {
-                model.Error = ex is InvalidOperationException ? ex.Message : "Resume analysis could not load from ERPNext. Check the API connection and report access, then refresh.";
+                model.Error = !ModelState.IsValid || minScore is < 0 or > 100
+                    ? "Enter a minimum ATS score between 0 and 100."
+                    : "Resume analysis is temporarily unavailable. Please try again.";
             }
             return View(model);
         }
 
         // ---- ATS Job Opening actions ----
 
-        public ActionResult ATSJobOpening(string id = null, string jobTitle = null)
+        public async Task<ActionResult> ATSJobOpening(string id = null, string jobTitle = null)
         {
-            var list = _atsJobOpeningService.GetAll(id, jobTitle);
+            if (!await ATSAccessAsync(nameof(ATSJobOpening))) return StatusCode(403);
+            var list = new List<ATSJobOpening>();
+            try { list = await new ATSDataService(_erpNextService).JobsAsync(); }
+            catch (Exception ex) { ViewBag.ATSLoadError = ErpNextReadFailure.Describe(ex, "ATS Job Opening"); }
             ViewBag.IdFilter = id;
             ViewBag.JobTitleFilter = jobTitle;
             return View(list);
         }
 
-        public ActionResult CreateATSJobOpening()
+        public async Task<ActionResult> CreateATSJobOpening()
         {
+            if (!await ATSAccessAsync(nameof(ATSJobOpening), edit: true)) return StatusCode(403);
             return View(new ATSJobOpening { OpenPositions = 1, Status = "Open" });
         }
 
-        [HttpPost]
-        public ActionResult CreateATSJobOpening(ATSJobOpening model)
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> CreateATSJobOpening(ATSJobOpening model)
         {
-            model.ATSJobOpeningCode = _atsJobOpeningService.GetNextCode();
-            int newId = _atsJobOpeningService.Insert(model);
-            return RedirectToAction("ATSJobOpeningDetails", new { id = newId });
+            if (!await ATSAccessAsync(nameof(ATSJobOpening), edit: true)) return StatusCode(403);
+            foreach (var key in new[] { "ATSJobOpeningCode", "ErpNextId", "Department", "ExperienceRequired", "RequiredSkills", "JobDescription", "HiringManager" }) ModelState.Remove(key);
+            if (string.IsNullOrWhiteSpace(model.JobTitle)) ModelState.AddModelError(nameof(model.JobTitle), "Enter a job title.");
+            if (!ModelState.IsValid) return View(model);
+            try
+            {
+                var name = await new ATSDataService(_erpNextService).CreateJobAsync(model);
+                return RedirectToAction("ATSJobOpeningDetails", new { erpId = name });
+            }
+            catch { ModelState.AddModelError("", "The job opening could not be saved. Check the details and try again."); return View(model); }
         }
 
-        public ActionResult ATSJobOpeningDetails(int id)
+        public async Task<ActionResult> ATSJobOpeningDetails(int? id, string? erpId)
         {
-            var model = _atsJobOpeningService.GetById(id);
+            if (!await ATSAccessAsync(nameof(ATSJobOpening))) return StatusCode(403);
+            if (!string.IsNullOrWhiteSpace(erpId))
+            {
+                try { return View(await new ATSDataService(_erpNextService).JobAsync(erpId)); }
+                catch { TempData["ATSLoadError"] = "This job opening is temporarily unavailable. Please try again."; return RedirectToAction(nameof(ATSJobOpening)); }
+            }
+            // Existing numeric links remain available; never infer a server identity from a local ID.
+            var model = id.HasValue ? _atsJobOpeningService.GetById(id.Value) : null;
             if (model == null)
             {
                 return NotFound();
@@ -16552,30 +16782,52 @@ VALUES
 
         // ---- ATS Candidate actions ----
 
-        public ActionResult ATSCandidate(string id = null, string candidateName = null)
+        public async Task<ActionResult> ATSCandidate(string id = null, string candidateName = null)
         {
-            var list = _atsCandidateService.GetAll(id, candidateName);
+            if (!await ATSAccessAsync(nameof(ATSCandidate))) return StatusCode(403);
+            var list = new List<ATSCandidate>();
+            try { list = await new ATSDataService(_erpNextService).CandidatesAsync(); }
+            catch (Exception ex) { ViewBag.ATSLoadError = ErpNextReadFailure.Describe(ex, "ATS Candidate"); }
             ViewBag.IdFilter = id;
             ViewBag.CandidateNameFilter = candidateName;
             return View(list);
         }
 
-        public ActionResult CreateATSCandidate()
+        public async Task<ActionResult> CreateATSCandidate()
         {
+            if (!await ATSAccessAsync(nameof(ATSCandidate), edit: true)) return StatusCode(403);
             return View(new ATSCandidate { CandidateStatus = "Applied", ResumeParseStatus = "Not Parsed" });
         }
 
-        [HttpPost]
-        public ActionResult CreateATSCandidate(ATSCandidate model)
+        [HttpPost, ValidateAntiForgeryToken]
+        public async Task<ActionResult> CreateATSCandidate(ATSCandidate model)
         {
-            model.ATSCandidateCode = _atsCandidateService.GetNextCode();
-            int newId = _atsCandidateService.Insert(model);
-            return RedirectToAction("ATSCandidateDetails", new { id = newId });
+            if (!await ATSAccessAsync(nameof(ATSCandidate), edit: true)) return StatusCode(403);
+            model.SkillMatrix ??= new List<ATSCandidateSkill>();
+            foreach (var key in ModelState.Keys.Where(key => key.StartsWith("SkillMatrix[") && key.EndsWith(".Experience")).ToList()) ModelState.Remove(key);
+            foreach (var key in new[] { "ATSCandidateCode", "ErpNextId", "Email", "Phone", "Source", "ResumeAttachment", "ResumeParseStatus", "Skills", "Experience", "CurrentCompany", "NoticePeriod", "RecruiterNotes" }) ModelState.Remove(key);
+            if (string.IsNullOrWhiteSpace(model.CandidateName)) ModelState.AddModelError(nameof(model.CandidateName), "Enter a candidate name.");
+            if (string.IsNullOrWhiteSpace(model.AppliedJob)) ModelState.AddModelError(nameof(model.AppliedJob), "Select an applied job.");
+            if (!string.IsNullOrWhiteSpace(model.Email) && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(model.Email)) ModelState.AddModelError(nameof(model.Email), "Enter a valid email address.");
+            if (model.InterviewRating is < 0 or > 5) ModelState.AddModelError(nameof(model.InterviewRating), "Interview rating must be between 0 and 5.");
+            if (!ModelState.IsValid) return View(model);
+            try
+            {
+                var name = await new ATSDataService(_erpNextService).CreateCandidateAsync(model);
+                return RedirectToAction("ATSCandidateDetails", new { erpId = name });
+            }
+            catch { ModelState.AddModelError("", "The candidate could not be saved. Check the details and try again."); return View(model); }
         }
 
-        public ActionResult ATSCandidateDetails(int id)
+        public async Task<ActionResult> ATSCandidateDetails(int? id, string? erpId)
         {
-            var model = _atsCandidateService.GetById(id);
+            if (!await ATSAccessAsync(nameof(ATSCandidate))) return StatusCode(403);
+            if (!string.IsNullOrWhiteSpace(erpId))
+            {
+                try { return View(await new ATSDataService(_erpNextService).CandidateAsync(erpId)); }
+                catch { TempData["ATSLoadError"] = "This candidate is temporarily unavailable. Please try again."; return RedirectToAction(nameof(ATSCandidate)); }
+            }
+            var model = id.HasValue ? _atsCandidateService.GetById(id.Value) : null;
             if (model == null)
             {
                 return NotFound();
@@ -18434,9 +18686,24 @@ VALUES
 
         // ---- Employee Lifecycle (dashboard page) ----
 
-        public ActionResult EmployeeLifecycle()
+        public async Task<ActionResult> EmployeeLifecycle()
         {
-            return View();
+            return View(await new ErpNextWorkspaceOverview(_erpNextService.GetAsync).LifecycleAsync());
+        }
+
+        [HttpGet]
+        public async Task<ActionResult> EmployeeLifecycleRecords(string section, DateTime? fromDate, DateTime? toDate)
+        {
+            var titles = new Dictionary<string, string> { ["hires"] = "New Hires", ["exits"] = "Employee Exits", ["training"] = "Training Events" };
+            if (section == null || !titles.TryGetValue(section, out var title)) return NotFound();
+            var today = DateTime.Today;
+            var from = fromDate?.Date ?? (section == "training" ? ErpNextWorkspaceOverview.WeekStart(today) : new DateTime(today.Year, today.Month, 1));
+            var to = toDate?.Date ?? (section == "training" ? from.AddDays(6) : from.AddMonths(1).AddDays(-1));
+            if (to < from || to == DateTime.MaxValue.Date) return BadRequest("Choose a valid date range.");
+            var model = new LifecycleRecordsViewModel { Section = section, Title = title, FromDate = from, ToDate = to };
+            try { model.Rows = await new ErpNextWorkspaceOverview(_erpNextService.GetAsync).PeriodAsync(section, from, to); }
+            catch { /* The view distinguishes an unavailable list from an empty one. */ }
+            return View(model);
         }
 
         // ---- Leave Encashment ----
@@ -21312,8 +21579,9 @@ VALUES
             // One compact ERP request keeps the local list current without the previous
             // one-request-per-document timeout behaviour.
             try { await PullLeaveAllocationsFromErpNext(); }
-            catch { /* Keep the available HRMS records usable when ERPNext is unavailable. */ }
-            var list = _leaveAllocationService.GetAll(id, employee, employeeName, leaveType, leavePeriod, leavePolicy, expired);
+            catch { ViewBag.AllocationSyncWarning = "Leave allocations could not be refreshed. Please try again."; }
+            // Keep every row available for in-page filtering, including direct-link filters.
+            var list = _leaveAllocationService.GetAll(null, null, null, null, null, null, false);
             ViewBag.IdFilter = id;
             ViewBag.EmployeeFilter = employee;
             ViewBag.EmployeeNameFilter = employeeName;
@@ -21366,9 +21634,9 @@ VALUES
         {
             try
             {
-            ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.LeavePeriod));
-            ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.LeavePolicy));
-            ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.Description));
+                ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.LeavePeriod));
+                ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.LeavePolicy));
+                ModelState.Remove(nameof(Erp_Aits.Models.LeaveAllocation.Description));
                 model.Description = string.IsNullOrWhiteSpace(model.Description)
                     ? $"Leave allocation for {model.LeaveType}"
                     : model.Description.Trim();
@@ -21382,11 +21650,11 @@ VALUES
 
                 try
                 {
-            // A leave-policy assignment is an ERP-side dependency. Keep the HRMS
-            // draft first, then resolve and sync it when that dependency exists.
-            await ResolveLeaveAllocationDependenciesAsync(model);
-            model.Id = localId;
-            _leaveAllocationService.Update(model);
+                    // A leave-policy assignment is an ERP-side dependency. Keep the HRMS
+                    // draft first, then resolve and sync it when that dependency exists.
+                    await ResolveLeaveAllocationDependenciesAsync(model);
+                    model.Id = localId;
+                    _leaveAllocationService.Update(model);
 
                     var response = await _erpNextService.PostAsync(
                         $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}",
@@ -21403,7 +21671,7 @@ VALUES
                 }
                 catch (Exception syncEx)
                 {
-            TempData["ErpNextError"] = "Saved in HRMS as Draft. ERP sync is pending: " + ExtractErpNextErrorMessage(syncEx.Message);
+                    TempData["ErpNextError"] = "Saved in HRMS as Draft. ERP sync is pending: " + ExtractErpNextErrorMessage(syncEx.Message);
                 }
 
                 return RedirectToAction("LeaveAllocationDetails", "HR", new { id = localId });
@@ -21916,7 +22184,8 @@ VALUES
                 {
                     string detailJson = await _erpNextService.GetAsync(
                         $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(model.ErpNextId)}");
-                    var refreshed = MapErpLeaveAllocation(JObject.Parse(detailJson)["data"]);
+                    var refreshed = MapErpLeaveAllocation(JObject.Parse(detailJson)["data"])
+                        ?? throw new InvalidOperationException("The allocation response was incomplete.");
                     if (refreshed != null)
                     {
                         refreshed.Id = id;
@@ -21926,7 +22195,7 @@ VALUES
                 }
                 catch
                 {
-                    // Keep the locally saved allocation available when ERPNext is temporarily unavailable.
+                    ViewBag.AllocationSyncWarning = "This allocation could not be refreshed. Please try again before making changes.";
                 }
             }
 
@@ -21949,50 +22218,50 @@ VALUES
                 }
 
                 model.Id = id;
-        model.Series = string.IsNullOrWhiteSpace(model.Series) ? existing.Series : model.Series;
-        model.ErpNextId = existing.ErpNextId;
+                model.Series = string.IsNullOrWhiteSpace(model.Series) ? existing.Series : model.Series;
+                model.ErpNextId = existing.ErpNextId;
                 model.EmployeeName = string.IsNullOrWhiteSpace(model.EmployeeName) ? existing.EmployeeName : model.EmployeeName;
                 model.Company = string.IsNullOrWhiteSpace(model.Company) ? existing.Company : model.Company;
-        model.LeavePeriod = string.IsNullOrWhiteSpace(model.LeavePeriod) ? existing.LeavePeriod : model.LeavePeriod;
-        model.LeavePolicy = string.IsNullOrWhiteSpace(model.LeavePolicy) ? existing.LeavePolicy : model.LeavePolicy;
-        model.Description = string.IsNullOrWhiteSpace(model.Description) ? existing.Description : model.Description;
+                model.LeavePeriod = string.IsNullOrWhiteSpace(model.LeavePeriod) ? existing.LeavePeriod : model.LeavePeriod;
+                model.LeavePolicy = string.IsNullOrWhiteSpace(model.LeavePolicy) ? existing.LeavePolicy : model.LeavePolicy;
+                model.Description = string.IsNullOrWhiteSpace(model.Description) ? existing.Description : model.Description;
                 model.DocStatus = 0;
                 model.Status = "Draft";
-        ValidateLeaveAllocation(model);
+                ValidateLeaveAllocation(model);
                 _leaveAllocationService.Update(model);
 
-        try
-        {
-            await ResolveLeaveAllocationDependenciesAsync(model);
-            _leaveAllocationService.Update(model);
+                try
+                {
+                    await ResolveLeaveAllocationDependenciesAsync(model);
+                    _leaveAllocationService.Update(model);
 
-            string erpId = model.ErpNextId;
-            if (string.IsNullOrWhiteSpace(erpId))
-            {
-                var createResponse = await _erpNextService.PostAsync(
-                    $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}",
-                    BuildLeaveAllocationPayload(model));
-                erpId = ExtractErpDocName(createResponse);
-            }
-            else
-            {
-                await _erpNextService.PutAsync(
-                    $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}",
-                    BuildLeaveAllocationPayload(model));
-            }
+                    string erpId = model.ErpNextId;
+                    if (string.IsNullOrWhiteSpace(erpId))
+                    {
+                        var createResponse = await _erpNextService.PostAsync(
+                            $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}",
+                            BuildLeaveAllocationPayload(model));
+                        erpId = ExtractErpDocName(createResponse);
+                    }
+                    else
+                    {
+                        await _erpNextService.PutAsync(
+                            $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}",
+                            BuildLeaveAllocationPayload(model));
+                    }
 
-            string detailJson = await _erpNextService.GetAsync(
-                $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}");
+                    string detailJson = await _erpNextService.GetAsync(
+                        $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}/{Uri.EscapeDataString(erpId)}");
 
-            var updated = MapErpLeaveAllocation(JObject.Parse(detailJson)["data"]);
-            updated.Id = id;
-            _leaveAllocationService.Update(updated);
-            TempData["Success"] = "Leave Allocation saved in ERPNext and HRMS.";
-        }
-        catch (Exception syncEx)
-        {
-            TempData["ErpNextError"] = "Saved in HRMS as Draft. ERP sync is pending: " + ExtractErpNextErrorMessage(syncEx.Message);
-        }
+                    var updated = MapErpLeaveAllocation(JObject.Parse(detailJson)["data"]);
+                    updated.Id = id;
+                    _leaveAllocationService.Update(updated);
+                    TempData["Success"] = "Leave Allocation saved in ERPNext and HRMS.";
+                }
+                catch (Exception syncEx)
+                {
+                    TempData["ErpNextError"] = "Saved in HRMS as Draft. ERP sync is pending: " + ExtractErpNextErrorMessage(syncEx.Message);
+                }
                 return RedirectToAction("LeaveAllocationDetails", new { id });
             }
             catch (Exception ex)
@@ -22105,17 +22374,14 @@ VALUES
 
         private async Task<(int imported, int updated)> PullLeaveAllocationsFromErpNext()
         {
-            string listJson = await _erpNextService.GetAsync(
-                $"/api/resource/{Uri.EscapeDataString("Leave Allocation")}?fields=[\"name\",\"naming_series\",\"employee\",\"employee_name\",\"company\",\"leave_type\",\"leave_period\",\"leave_policy\",\"from_date\",\"to_date\",\"new_leaves_allocated\",\"carry_forward\",\"description\",\"expired\",\"docstatus\"]&limit_page_length=1000&order_by=modified%20desc");
-
-            dynamic listParsed = JsonConvert.DeserializeObject(listJson);
+            var rows = await new ErpNextListReader(_erpNextService.GetAsync).ReadAsync("Leave Allocation", "[\"*\"]");
             int importedCount = 0;
             int updatedCount = 0;
             var erpIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            if (listParsed?.data != null)
+            if (rows != null)
             {
-                foreach (var item in listParsed.data)
+                foreach (dynamic item in rows)
                 {
                     string erpId = item.name?.ToString();
                     if (string.IsNullOrWhiteSpace(erpId)) continue;
@@ -22252,7 +22518,7 @@ VALUES
             if (string.IsNullOrWhiteSpace(model.LeaveType)) throw new Exception("Leave Type is required.");
             if (model.FromDate == default) throw new Exception("From Date is required.");
             if (model.ToDate == default) throw new Exception("To Date is required.");
-        if (model.ToDate < model.FromDate) throw new Exception("To Date cannot be before From Date.");
+            if (model.ToDate < model.FromDate) throw new Exception("To Date cannot be before From Date.");
         }
 
 
@@ -22261,7 +22527,7 @@ VALUES
         public async Task<ActionResult> Leaves()
         {
             var applicationsTask = ReadErpNextWorkspaceCountAsync("Leave Application",
-                new JArray(new JArray("status", "=", "Open")));
+                new JArray { new JArray("status", "=", "Open") });
             var allocationsTask = ReadErpNextWorkspaceCountAsync("Leave Allocation", new JArray());
             await Task.WhenAll(applicationsTask, allocationsTask);
             ViewBag.OpenLeaveApplicationCount = applicationsTask.Result;
@@ -22655,7 +22921,7 @@ VALUES
 
 
         // Quick-add (from the modal)
-     
+
 
         // Full form (from "Edit Full Form")
         //public ActionResult CreateVehicle()
@@ -22710,7 +22976,7 @@ VALUES
         }
 
 
-       
+
 
 
 
@@ -24221,7 +24487,7 @@ VALUES
 
 
 
-      
+
 
 
 
@@ -24503,8 +24769,10 @@ VALUES
                 {
                     if (model.References.Any(r => string.IsNullOrWhiteSpace(r.ReferenceDoctype) || string.IsNullOrWhiteSpace(r.ReferenceName)))
                         throw new Exception("Payment references require both type and name.");
-                    payload["references"] = model.References.Select(r => new {
-                        reference_doctype = r.ReferenceDoctype, reference_name = r.ReferenceName,
+                    payload["references"] = model.References.Select(r => new
+                    {
+                        reference_doctype = r.ReferenceDoctype,
+                        reference_name = r.ReferenceName,
                         allocated_amount = r.AllocatedAmount,
                         payment_term = r.PaymentTerm,
                         due_date = r.DueDate?.ToString("yyyy-MM-dd"),
@@ -25533,35 +25801,39 @@ VALUES
             var erpCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             int limitStart = 0;
-            int pageLength = 500;
+            const int pageLength = 500;
+            var fields = Uri.EscapeDataString("[\"name\",\"employee\",\"employee_name\",\"department\",\"company\",\"attendance_date\",\"status\",\"shift\",\"late_entry\",\"early_exit\",\"docstatus\"]");
+            var orderBy = Uri.EscapeDataString("name asc");
 
             while (true)
             {
-                var fields = Uri.EscapeDataString("[\"name\",\"employee\",\"employee_name\",\"company\",\"attendance_date\",\"status\",\"shift\",\"late_entry\",\"early_exit\",\"docstatus\"]");
-
-                string url =
-                    "/api/resource/Attendance" +
-                    "?fields=" + fields +
-                    "&limit_page_length=" + pageLength +
-                    "&limit_start=" + limitStart;
+                string url = "/api/resource/Attendance?fields=" + fields +
+                             "&order_by=" + orderBy +
+                             "&limit_page_length=" + pageLength +
+                             "&limit_start=" + limitStart;
 
                 var response = await _erpNextService.GetAsync(url);
                 var parsed = Newtonsoft.Json.Linq.JObject.Parse(response);
-                var dataList = parsed["data"] as Newtonsoft.Json.Linq.JArray;
 
-                if (dataList == null || dataList.Count == 0)
+                var dataList = parsed["data"] as Newtonsoft.Json.Linq.JArray;
+                if (dataList == null)
+                    throw new InvalidOperationException("ERPNext returned an unexpected reply while loading attendance.");
+
+                if (dataList.Count == 0)
                     break;
 
                 foreach (var item in dataList)
                 {
                     string erpId = item["name"]?.ToString();
-                    string emp = item["employee"]?.ToString();
-
-                    if (string.IsNullOrWhiteSpace(erpId) || string.IsNullOrWhiteSpace(emp))
+                    if (string.IsNullOrWhiteSpace(erpId))
                         continue;
 
                     erpId = erpId.Trim();
                     erpCodes.Add(erpId);
+
+                    string emp = item["employee"]?.ToString();
+                    if (string.IsNullOrWhiteSpace(emp))
+                        continue;
 
                     DateTime attendanceDate = DateTime.Today;
                     if (DateTime.TryParse(item["attendance_date"]?.ToString(), out DateTime parsedDate))
@@ -25573,6 +25845,7 @@ VALUES
                         ErpNextId = erpId,
                         Employee = emp,
                         EmployeeName = item["employee_name"]?.ToString() ?? "",
+                        Department = item["department"]?.ToString() ?? "",
                         Company = item["company"]?.ToString() ?? "",
                         AttendanceDate = attendanceDate,
                         Status = item["status"]?.ToString() ?? "Present",
@@ -25582,9 +25855,9 @@ VALUES
                         DocStatus = int.TryParse(item["docstatus"]?.ToString(), out int ds) ? ds : 0
                     };
 
-                    if (service.ExistsByErpNextId(erpId))
+                    var existing = service.GetByErpNextId(erpId);
+                    if (existing != null)
                     {
-                        var existing = service.GetByErpNextId(erpId);
                         attendance.Id = existing.Id;
                         service.UpdateAttendance(attendance);
                     }
@@ -27012,7 +27285,7 @@ VALUES
         }
 
 
-       
+
 
 
 
@@ -28866,41 +29139,41 @@ VALUES
                 "/api/resource/Activity%20Type?fields=[\"name\"]&limit_page_length=1000"
             );
 
-                dynamic listParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(listJson);
-                int synced = 0;
+            dynamic listParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(listJson);
+            int synced = 0;
 
-                foreach (var row in listParsed.data)
+            foreach (var row in listParsed.data)
+            {
+                string erpName = row.name?.ToString();
+
+                if (string.IsNullOrWhiteSpace(erpName))
+                    continue;
+
+                string detailJson = await _erpNextService.GetAsync(
+                    "/api/resource/Activity%20Type/" + Uri.EscapeDataString(erpName)
+                );
+
+                dynamic detailParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(detailJson);
+                var d = detailParsed.data;
+
+                decimal billingRate;
+                decimal costingRate;
+
+                var model = new ActivityType
                 {
-                    string erpName = row.name?.ToString();
+                    Name = d.activity_type?.ToString() ?? erpName,
+                    DefaultBillingRate = d.billing_rate == null || string.IsNullOrWhiteSpace(d.billing_rate.ToString())
+                        ? null
+                        : decimal.TryParse(d.billing_rate.ToString(), out billingRate) ? billingRate : null,
+                    DefaultCostingRate = d.costing_rate == null || string.IsNullOrWhiteSpace(d.costing_rate.ToString())
+                        ? null
+                        : decimal.TryParse(d.costing_rate.ToString(), out costingRate) ? costingRate : null,
+                    Disabled = d.disabled != null && d.disabled.ToString() == "1"
+                };
 
-                    if (string.IsNullOrWhiteSpace(erpName))
-                        continue;
-
-                    string detailJson = await _erpNextService.GetAsync(
-                        "/api/resource/Activity%20Type/" + Uri.EscapeDataString(erpName)
-                    );
-
-                    dynamic detailParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(detailJson);
-                    var d = detailParsed.data;
-
-                    decimal billingRate;
-                    decimal costingRate;
-
-                    var model = new ActivityType
-                    {
-                        Name = d.activity_type?.ToString() ?? erpName,
-                        DefaultBillingRate = d.billing_rate == null || string.IsNullOrWhiteSpace(d.billing_rate.ToString())
-                            ? null
-                            : decimal.TryParse(d.billing_rate.ToString(), out billingRate) ? billingRate : null,
-                        DefaultCostingRate = d.costing_rate == null || string.IsNullOrWhiteSpace(d.costing_rate.ToString())
-                            ? null
-                            : decimal.TryParse(d.costing_rate.ToString(), out costingRate) ? costingRate : null,
-                        Disabled = d.disabled != null && d.disabled.ToString() == "1"
-                    };
-
-                    _activityTypeService.UpsertFromErpNext(model);
-                    synced++;
-                }
+                _activityTypeService.UpsertFromErpNext(model);
+                synced++;
+            }
 
             return synced;
         }
@@ -29107,42 +29380,42 @@ VALUES
                 "/api/resource/Activity%20Cost?fields=[\"name\"]&limit_page_length=1000"
             );
 
-                dynamic listParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(listJson);
-                int synced = 0;
+            dynamic listParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(listJson);
+            int synced = 0;
 
-                foreach (var row in listParsed.data)
+            foreach (var row in listParsed.data)
+            {
+                string erpName = row.name?.ToString();
+
+                if (string.IsNullOrWhiteSpace(erpName))
+                    continue;
+
+                string detailJson = await _erpNextService.GetAsync(
+                    "/api/resource/Activity%20Cost/" + Uri.EscapeDataString(erpName)
+                );
+
+                dynamic detailParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(detailJson);
+                var d = detailParsed.data;
+
+                decimal billingRate;
+                decimal costingRate;
+
+                var model = new ActivityCost
                 {
-                    string erpName = row.name?.ToString();
+                    ErpNextId = erpName,
+                    ActivityType = d.activity_type?.ToString(),
+                    Employee = d.employee?.ToString(),
+                    BillingRate = d.billing_rate == null || string.IsNullOrWhiteSpace(d.billing_rate.ToString())
+                        ? 0
+                        : decimal.TryParse(d.billing_rate.ToString(), out billingRate) ? billingRate : 0,
+                    CostingRate = d.costing_rate == null || string.IsNullOrWhiteSpace(d.costing_rate.ToString())
+                        ? 0
+                        : decimal.TryParse(d.costing_rate.ToString(), out costingRate) ? costingRate : 0
+                };
 
-                    if (string.IsNullOrWhiteSpace(erpName))
-                        continue;
-
-                    string detailJson = await _erpNextService.GetAsync(
-                        "/api/resource/Activity%20Cost/" + Uri.EscapeDataString(erpName)
-                    );
-
-                    dynamic detailParsed = Newtonsoft.Json.JsonConvert.DeserializeObject(detailJson);
-                    var d = detailParsed.data;
-
-                    decimal billingRate;
-                    decimal costingRate;
-
-                    var model = new ActivityCost
-                    {
-                        ErpNextId = erpName,
-                        ActivityType = d.activity_type?.ToString(),
-                        Employee = d.employee?.ToString(),
-                        BillingRate = d.billing_rate == null || string.IsNullOrWhiteSpace(d.billing_rate.ToString())
-                            ? 0
-                            : decimal.TryParse(d.billing_rate.ToString(), out billingRate) ? billingRate : 0,
-                        CostingRate = d.costing_rate == null || string.IsNullOrWhiteSpace(d.costing_rate.ToString())
-                            ? 0
-                            : decimal.TryParse(d.costing_rate.ToString(), out costingRate) ? costingRate : 0
-                    };
-
-                    _activityCostService.UpsertFromErpNext(model);
-                    synced++;
-                }
+                _activityCostService.UpsertFromErpNext(model);
+                synced++;
+            }
 
             return synced;
         }
@@ -29774,15 +30047,12 @@ VALUES
                 docstatus = 0
             };
 
-            var createJson = await _erpNextService.PostAsync("/api/resource/Attendance", payload);
-            var erpName = ExtractErpDocName(createJson);
-
-            if (string.IsNullOrWhiteSpace(erpName))
-                throw new Exception("ERPNext created Attendance but did not return document name.");
-
+            var submitted = await new AttendanceSubmission(_erpNextService.GetAsync, _erpNextService.PostMethodAsync)
+                .CreateAsync(JObject.FromObject(payload), HttpContext.GetCompanyContext()?.ErpNextCompany ?? "");
+            var erpName = submitted.Value<string>("name")!;
             model.ErpNextId = erpName;
             model.AttendanceCode = erpName;
-            model.DocStatus = 0;
+            model.DocStatus = 1;
 
             var existing = _attendanceService.GetByErpNextId(erpName);
             if (existing != null)
@@ -31423,11 +31693,43 @@ VALUES
             }
         }
 
-        public ActionResult ShiftAndAttendance()
+        public async Task<ActionResult> ShiftAndAttendance()
         {
-            ViewBag.EmployeeCheckinCount = _employeeCheckinService.GetAllCheckins().Count;
-            ViewBag.AttendanceCount = _attendanceService.GetAllAttendance(null, null).Count;
-            ViewBag.ShiftRequestPendingCount = 0; // wire to real Shift Request service once built
+            var unavailable = new List<string>();
+
+            // Read permission-filtered totals directly from ERPNext, without
+            // downloading records or relying on the local SQL business tables.
+            async Task<long?> ReadCountAsync(string doctype, string label, JArray filters)
+            {
+                try
+                {
+                    var fields = Uri.EscapeDataString("[\"count(name) as total\"]");
+                    var response = await _erpNextService.GetAsync(
+                        "/api/resource/" + Uri.EscapeDataString(doctype)
+                        + "?fields=" + fields
+                        + "&filters=" + Uri.EscapeDataString(filters.ToString(Formatting.None))
+                        + "&order_by=&limit_page_length=1");
+                    var rows = JObject.Parse(response)["data"] as JArray;
+                    var total = rows?.Count == 1 ? rows[0]["total"] : null;
+                    if (total?.Type != JTokenType.Integer || total.Value<long>() < 0)
+                        throw new InvalidOperationException("ERPNext did not return a valid count.");
+                    return total.Value<long>();
+                }
+                catch (Exception)
+                {
+                    unavailable.Add(label);
+                    return null;
+                }
+            }
+
+            ViewBag.EmployeeCheckinCount = await ReadCountAsync("Employee Checkin", "Employee Checkin", new JArray());
+            ViewBag.AttendanceCount = await ReadCountAsync("Attendance", "Attendance", new JArray());
+            // ERPNext uses Draft for requests still awaiting a decision.
+            ViewBag.ShiftRequestPendingCount = await ReadCountAsync("Shift Request", "Pending Shift Requests",
+                new JArray(new JArray("status", "=", "Draft"), new JArray("docstatus", "=", 0)));
+            ViewBag.ShiftAttendanceSyncError = unavailable.Count == 0 ? null
+                : "Some counts are temporarily unavailable: " + string.Join(", ", unavailable)
+                    + ". Please refresh the page to try again.";
             return View();
         }
 
@@ -36705,10 +37007,16 @@ ELSE INSERT INTO EmployeeReferrals (ErpNextId, DocStatus, FirstName, LastName, R
 
         private static object BuildJobRequisitionPayload(JobRequisition model) => new
         {
-            no_of_positions = model.NoOfPositions, company = model.Company, designation = model.Designation,
-            expected_compensation = model.ExpectedCompensation, status = model.Status, department = model.Department,
-            requested_by = model.RequestedBy, posting_date = model.PostingDate.ToString("yyyy-MM-dd"),
-            expected_by = model.ExpectedBy?.ToString("yyyy-MM-dd"), description = model.JobDescription,
+            no_of_positions = model.NoOfPositions,
+            company = model.Company,
+            designation = model.Designation,
+            expected_compensation = model.ExpectedCompensation,
+            status = model.Status,
+            department = model.Department,
+            requested_by = model.RequestedBy,
+            posting_date = model.PostingDate.ToString("yyyy-MM-dd"),
+            expected_by = model.ExpectedBy?.ToString("yyyy-MM-dd"),
+            description = model.JobDescription,
             reason_for_requesting = model.ReasonForRequesting
         };
 
@@ -36844,7 +37152,7 @@ ELSE INSERT INTO EmployeeReferrals (ErpNextId, DocStatus, FirstName, LastName, R
             if (model == null) return NotFound();
             try
             {
-                var document = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Staffing%20Plan/" + Uri.EscapeDataString(model.ErpNextId))) ["data"] as JObject;
+                var document = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Staffing%20Plan/" + Uri.EscapeDataString(model.ErpNextId)))["data"] as JObject;
                 if (status == 1 && model.DocStatus == 0) await _erpNextService.PostMethodAsync("/api/method/frappe.client.submit", new { doc = document });
                 else if (status == 2 && model.DocStatus == 1) await _erpNextService.PostMethodAsync("/api/method/frappe.client.cancel", new { doctype = "Staffing Plan", name = model.ErpNextId });
                 else throw new InvalidOperationException("This document status has changed. Refresh and try again.");
@@ -36856,12 +37164,17 @@ ELSE INSERT INTO EmployeeReferrals (ErpNextId, DocStatus, FirstName, LastName, R
 
         private static object BuildStaffingPlanPayload(StaffingPlan model) => new
         {
-            name = model.Name, company = model.Company, from_date = model.FromDate.ToString("yyyy-MM-dd"),
-            to_date = model.ToDate.ToString("yyyy-MM-dd"), department = model.Department,
+            name = model.Name,
+            company = model.Company,
+            from_date = model.FromDate.ToString("yyyy-MM-dd"),
+            to_date = model.ToDate.ToString("yyyy-MM-dd"),
+            department = model.Department,
             staffing_details = model.Details.Where(d => !string.IsNullOrWhiteSpace(d.Designation)).Select(d => new
             {
-                designation = d.Designation, vacancies = d.Vacancies,
-                estimated_cost_per_position = d.EstimatedCostPerPosition, number_of_positions = d.NumberOfPositions
+                designation = d.Designation,
+                vacancies = d.Vacancies,
+                estimated_cost_per_position = d.EstimatedCostPerPosition,
+                number_of_positions = d.NumberOfPositions
             })
         };
 
@@ -37015,8 +37328,8 @@ ELSE INSERT INTO EmployeeReferrals (ErpNextId, DocStatus, FirstName, LastName, R
                 var response = await _erpNextService.PostAsync("/api/resource/Interview", payload);
                 model.ErpNextId = JObject.Parse(response)["data"]?["name"]?.ToString();
                 model.DocStatus = 0;
-        var localId = _interviewService.InsertInterview(model);
-        return RedirectToAction(nameof(CreateInterview), new { id = localId });
+                var localId = _interviewService.InsertInterview(model);
+                return RedirectToAction(nameof(CreateInterview), new { id = localId });
             }
             catch (Exception ex)
             {
@@ -37068,11 +37381,20 @@ ELSE INSERT INTO EmployeeReferrals (ErpNextId, DocStatus, FirstName, LastName, R
 
         private static object BuildInterviewPayload(Interview model) => new
         {
-            interview_round = model.InterviewRound, job_applicant = model.JobApplicant, job_opening = model.JobOpening,
-            designation = model.Designation, status = model.Status, scheduled_on = model.ScheduledOn.ToString("yyyy-MM-dd"),
-            from_time = model.FromTime.ToString(@"hh\:mm\:ss"), to_time = model.ToTime.ToString(@"hh\:mm\:ss"),
-            resume_link = model.ResumeLink, interview_summary = model.InterviewSummary, feedback = model.Feedback,
-            expected_average_rating = model.ExpectedAverageRating, average_rating = model.AverageRating, reminded = model.Reminded ? 1 : 0,
+            interview_round = model.InterviewRound,
+            job_applicant = model.JobApplicant,
+            job_opening = model.JobOpening,
+            designation = model.Designation,
+            status = model.Status,
+            scheduled_on = model.ScheduledOn.ToString("yyyy-MM-dd"),
+            from_time = model.FromTime.ToString(@"hh\:mm\:ss"),
+            to_time = model.ToTime.ToString(@"hh\:mm\:ss"),
+            resume_link = model.ResumeLink,
+            interview_summary = model.InterviewSummary,
+            feedback = model.Feedback,
+            expected_average_rating = model.ExpectedAverageRating,
+            average_rating = model.AverageRating,
+            reminded = model.Reminded ? 1 : 0,
             interview_details = (model.Interviewers ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => new { interviewer = x.Trim() })
         };
 
@@ -37159,16 +37481,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         private async Task LoadInterviewDropdownsAsync()
         {
             ViewBag.InterviewFormRounds = await FetchErpNextDropdownOptionsAsync("Interview Round", "[\"name\",\"round_name\",\"designation\",\"expected_average_rating\"]", 1000);
-    ViewBag.InterviewFormApplicants = await FetchAllErpNextDropdownOptionsAsync("Job Applicant", "[\"name\",\"applicant_name\",\"designation\",\"job_title\",\"resume_link\",\"email_id\"]");
+            ViewBag.InterviewFormApplicants = await FetchAllErpNextDropdownOptionsAsync("Job Applicant", "[\"name\",\"applicant_name\",\"designation\",\"job_title\",\"resume_link\",\"email_id\"]");
             ViewBag.InterviewFormUsers = await FetchErpNextDropdownOptionsAsync("User", "[\"name\",\"full_name\"]", 1000);
             ViewBag.InterviewFormDesignations = await FetchErpNextDropdownOptionsAsync("Designation", "[\"name\"]", 1000);
         }
 
 
-        public async Task<ActionResult> JobOffer(string id, string applicantName, string status = "Awaiting Response")
+        public async Task<ActionResult> JobOffer(string id, string applicantName, string status = null)
         {
-            await SyncRecruitmentFromErpAsync();
-            var list = _jobOfferService.GetAllOffers(id, applicantName, status);
+            await SyncRecruitmentFromErpAsync("Job Offer");
+            // Load every status so in-page filters can switch without navigation.
+            var list = _jobOfferService.GetAllOffers(null, null, null);
             ViewBag.IdFilter = id;
             ViewBag.ApplicantNameFilter = applicantName;
             ViewBag.StatusFilter = status;
@@ -37183,17 +37506,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
 
         public async Task<ActionResult> CreateJobOffer(bool returnToOnboarding = false)
-{
-    ViewBag.ReturnToOnboarding = returnToOnboarding;
-    await LoadJobOfferDropdownsAsync();
+        {
+            ViewBag.ReturnToOnboarding = returnToOnboarding;
+            await LoadJobOfferDropdownsAsync();
 
-    return View(new JobOffer
-    {
-        Status = "Awaiting Response",
-        OfferDate = DateTime.Now,
-        Company = "AITS"
-    });
-}
+            return View(new JobOffer
+            {
+                Status = "Awaiting Response",
+                OfferDate = DateTime.Now,
+                Company = "AITS"
+            });
+        }
 
         public async Task<ActionResult> JobOfferDetails(int id)
         {
@@ -37241,108 +37564,108 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         private async Task LoadJobOfferDropdownsAsync()
         {
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Job%20Applicant" +
-            "?fields=[\"name\",\"applicant_name\",\"status\"]" +
-            "&limit_page_length=1000");
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Job%20Applicant" +
+                    "?fields=[\"name\",\"applicant_name\",\"status\"]" +
+                    "&limit_page_length=1000");
 
-        ViewBag.JobApplicants =
-            JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.JobApplicants = null;
-    }
+                ViewBag.JobApplicants =
+                    JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.JobApplicants = null;
+            }
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Designation" +
-            "?fields=[\"name\"]" +
-            "&limit_page_length=1000");
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Designation" +
+                    "?fields=[\"name\"]" +
+                    "&limit_page_length=1000");
 
-        ViewBag.Designations =
-            JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.Designations = null;
-    }
+                ViewBag.Designations =
+                    JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.Designations = null;
+            }
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Company" +
-            "?fields=[\"name\"]" +
-            "&limit_page_length=1000");
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Company" +
+                    "?fields=[\"name\"]" +
+                    "&limit_page_length=1000");
 
-        ViewBag.Companies =
-            JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.Companies = null;
-    }
+                ViewBag.Companies =
+                    JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.Companies = null;
+            }
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Terms%20and%20Conditions" +
-            "?fields=[\"name\",\"title\"]" +
-            "&limit_page_length=1000");
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Terms%20and%20Conditions" +
+                    "?fields=[\"name\",\"title\"]" +
+                    "&limit_page_length=1000");
 
-        ViewBag.TermsAndConditions =
-            JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.TermsAndConditions = null;
-    }
+                ViewBag.TermsAndConditions =
+                    JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.TermsAndConditions = null;
+            }
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Offer%20Term" +
-            "?fields=[\"name\"]" +
-            "&limit_page_length=1000");
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Offer%20Term" +
+                    "?fields=[\"name\"]" +
+                    "&limit_page_length=1000");
 
-        ViewBag.OfferTerms =
-            JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.OfferTerms = null;
-    }
+                ViewBag.OfferTerms =
+                    JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.OfferTerms = null;
+            }
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Job%20Offer%20Term%20Template" +
-            "?fields=[\"name\"]" +
-            "&limit_page_length=1000");
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Job%20Offer%20Term%20Template" +
+                    "?fields=[\"name\"]" +
+                    "&limit_page_length=1000");
 
-        ViewBag.JobOfferTermTemplates =
-            JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.JobOfferTermTemplates = null;
-    }
+                ViewBag.JobOfferTermTemplates =
+                    JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.JobOfferTermTemplates = null;
+            }
 
-    try
-    {
-        var json = await _erpNextService.GetAsync(
-            "/api/resource/Letter%20Head?fields=[\"name\"]&limit_page_length=1000");
-        ViewBag.JobOfferLetterHeads = JsonConvert.DeserializeObject<dynamic>(json)?.data;
-    }
-    catch
-    {
-        ViewBag.JobOfferLetterHeads = null;
-    }
+            try
+            {
+                var json = await _erpNextService.GetAsync(
+                    "/api/resource/Letter%20Head?fields=[\"name\"]&limit_page_length=1000");
+                ViewBag.JobOfferLetterHeads = JsonConvert.DeserializeObject<dynamic>(json)?.data;
+            }
+            catch
+            {
+                ViewBag.JobOfferLetterHeads = null;
+            }
 
-}
+        }
 
 
 
@@ -37467,10 +37790,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
                 await _erpNextService.PutAsync("/api/resource/Job%20Offer/" + Uri.EscapeDataString(model.ErpNextId), new
                 {
-                    job_applicant = model.JobApplicant, applicant_name = model.ApplicantName, status = model.Status,
-                    offer_date = model.OfferDate.ToString("yyyy-MM-dd"), designation = model.Designation, company = model.Company,
-                    job_offer_term_template = model.JobOfferTermTemplate, select_terms = model.SelectTermsAndConditions,
-                    terms = model.TermsAndConditions, letter_head = model.LetterHead, select_print_heading = model.PrintHeading,
+                    job_applicant = model.JobApplicant,
+                    applicant_name = model.ApplicantName,
+                    status = model.Status,
+                    offer_date = model.OfferDate.ToString("yyyy-MM-dd"),
+                    designation = model.Designation,
+                    company = model.Company,
+                    job_offer_term_template = model.JobOfferTermTemplate,
+                    select_terms = model.SelectTermsAndConditions,
+                    terms = model.TermsAndConditions,
+                    letter_head = model.LetterHead,
+                    select_print_heading = model.PrintHeading,
                     offer_terms = offerTermsPayload
                 });
                 model.OfferTermsJson = JsonConvert.SerializeObject(offerTermsPayload);
@@ -37509,10 +37839,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
 
                     await _erpNextService.PutAsync("/api/resource/Job%20Offer/" + Uri.EscapeDataString(existing.ErpNextId), new
                     {
-                        job_applicant = model.JobApplicant, applicant_name = model.ApplicantName, status = model.Status,
-                        offer_date = model.OfferDate.ToString("yyyy-MM-dd"), designation = model.Designation, company = model.Company,
-                        job_offer_term_template = model.JobOfferTermTemplate, select_terms = model.SelectTermsAndConditions,
-                        terms = model.TermsAndConditions, letter_head = model.LetterHead, select_print_heading = model.PrintHeading,
+                        job_applicant = model.JobApplicant,
+                        applicant_name = model.ApplicantName,
+                        status = model.Status,
+                        offer_date = model.OfferDate.ToString("yyyy-MM-dd"),
+                        designation = model.Designation,
+                        company = model.Company,
+                        job_offer_term_template = model.JobOfferTermTemplate,
+                        select_terms = model.SelectTermsAndConditions,
+                        terms = model.TermsAndConditions,
+                        letter_head = model.LetterHead,
+                        select_print_heading = model.PrintHeading,
                         offer_terms = offerTermsPayload
                     });
                     model.ErpNextId = existing.ErpNextId;
@@ -37647,10 +37984,10 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             return Json(new { error = "No file uploaded" });
         }
 
-        public async Task<ActionResult> JobOpening(string status = "Open")
+        public async Task<ActionResult> JobOpening(string status = null)
         {
-            await SyncRecruitmentFromErpAsync();
-            var list = _jobOpeningService.GetAllJobOpenings(status);
+            await SyncRecruitmentFromErpAsync("Job Opening");
+            var list = _jobOpeningService.GetAllJobOpenings();
             ViewBag.StatusFilter = status;
             return View(list);
         }
@@ -37724,12 +38061,23 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
                 {
                     await _erpNextService.PutAsync("/api/resource/Job%20Opening/" + Uri.EscapeDataString(model.ErpNextId), new
                     {
-                        job_opening_template = model.JobOpeningTemplate, job_title = model.JobTitle, designation = model.Designation,
-                        status = model.Status, posted_on = model.PostedOn.ToString("yyyy-MM-dd HH:mm:ss"), closes_on = model.ClosesOn?.ToString("yyyy-MM-dd"),
-                        company = model.Company, employment_type = model.EmploymentType, department = model.Department,
-                        location = model.Location, publish = model.PublishOnWebsite ? 1 : 0,
-                        description = model.Description, currency = model.Currency, salary_per = model.SalaryPaidPer,
-                        lower_range = model.LowerRange, upper_range = model.UpperRange, publish_salary_range = model.PublishSalaryRange ? 1 : 0
+                        job_opening_template = model.JobOpeningTemplate,
+                        job_title = model.JobTitle,
+                        designation = model.Designation,
+                        status = model.Status,
+                        posted_on = model.PostedOn.ToString("yyyy-MM-dd HH:mm:ss"),
+                        closes_on = model.ClosesOn?.ToString("yyyy-MM-dd"),
+                        company = model.Company,
+                        employment_type = model.EmploymentType,
+                        department = model.Department,
+                        location = model.Location,
+                        publish = model.PublishOnWebsite ? 1 : 0,
+                        description = model.Description,
+                        currency = model.Currency,
+                        salary_per = model.SalaryPaidPer,
+                        lower_range = model.LowerRange,
+                        upper_range = model.UpperRange,
+                        publish_salary_range = model.PublishSalaryRange ? 1 : 0
                     });
                 }
                 _jobOpeningService.UpdateJobOpening(model);
@@ -37745,10 +38093,16 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         }
 
 
-        public ActionResult Recruitment()
+        public async Task<ActionResult> Recruitment()
         {
-            var vm = _recruitmentDashboardService.GetDashboard();
-            return View(vm);
+            try
+            {
+                return View(await new ErpNextWorkspaceOverview(_erpNextService.GetAsync).RecruitmentAsync());
+            }
+            catch
+            {
+                return View(new RecruitmentDashboardViewModel { DataUnavailable = true });
+            }
         }
 
         //public ActionResult JobOpening() => Content("Job Opening page — coming soon");
@@ -37992,11 +38346,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         {
             var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow,
                 TimeZoneInfo.FindSystemTimeZoneById("India Standard Time"));
-            var model = new AttendanceReportViewModel {
-                Month = month ?? today.Month, Year = year ?? today.Year,
-                Employee = employee?.Trim() ?? "", Company = company?.Trim() ?? "",
-                Department = department?.Trim() ?? "", Branch = branch?.Trim() ?? "", GroupBy = groupBy ?? "",
-                IncludeCompanyDescendants = includeCompanyDescendants, SummarizedView = summarizedView
+            var model = new AttendanceReportViewModel
+            {
+                Month = month ?? today.Month,
+                Year = year ?? today.Year,
+                Employee = employee?.Trim() ?? "",
+                Company = company?.Trim() ?? "",
+                Department = department?.Trim() ?? "",
+                Branch = branch?.Trim() ?? "",
+                GroupBy = groupBy ?? "",
+                IncludeCompanyDescendants = includeCompanyDescendants,
+                SummarizedView = summarizedView
             };
             var report = new ErpNextAttendanceReport(_erpNextService.GetAsync);
             try
@@ -38488,65 +38848,69 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
         // Detail view — opens when a row is clicked
         [HttpGet]
         [Route("HR/EmployeeCheckinDetails/{id:int}")]
-        public async Task<ActionResult> EmployeeCheckinDetails(int id, bool edit = false)
+        public async Task<ActionResult> EmployeeCheckinDetails(int id, bool edit = false, string? erpId = null)
         {
+            var checkin = id > 0 ? _employeeCheckinService.GetById(id)
+                : string.IsNullOrWhiteSpace(erpId) ? null : new EmployeeCheckin { EmployeeCheckinCode = erpId };
+            if (checkin == null) return NotFound();
             try
             {
-                await PullEmployeeCheckinsFromErpNext();
+                var doc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee%20Checkin/" + Uri.EscapeDataString(checkin.EmployeeCheckinCode)))["data"] as JObject
+                    ?? throw new InvalidOperationException("The check-in was not returned.");
+                if (doc.Value<string>("name") != checkin.EmployeeCheckinCode) throw new InvalidOperationException("Unexpected check-in record.");
+                checkin.Employee = doc.Value<string>("employee") ?? "";
+                checkin.EmployeeName = doc.Value<string>("employee_name") ?? "";
+                checkin.Time = DateTime.TryParse(doc.Value<string>("time"), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var time) ? time : null;
+                if (string.IsNullOrWhiteSpace(checkin.Employee) || !checkin.Time.HasValue) throw new InvalidOperationException("Incomplete check-in record.");
+                checkin.LogType = doc.Value<string>("log_type") ?? "";
+                checkin.LocationDeviceId = doc.Value<string>("device_id") ?? "";
+                checkin.SkipAutoAttendance = doc.Value<int?>("skip_auto_attendance") == 1;
+                checkin.Shift = doc.Value<string>("shift") ?? "";
+                SetCheckinCoordinates(doc);
             }
-            catch (Exception ex)
+            catch
             {
-                TempData["ErpNextError"] = "ERPNext refresh failed: " + ex.Message;
+                TempData["ErpNextError"] = "This check-in could not be loaded. Please try again.";
+                return RedirectToAction(nameof(EmployeeCheckin));
             }
-
-            var checkin = _employeeCheckinService.GetById(id);
-
-            if (checkin == null)
-                return NotFound();
-
-            try
-            {
-                var erpDoc = JObject.Parse(await _erpNextService.GetAsync("/api/resource/Employee%20Checkin/" + Uri.EscapeDataString(checkin.EmployeeCheckinCode) + "?fields=[\"latitude\",\"longitude\"]"))["data"] as JObject;
-                if (double.TryParse(erpDoc?["latitude"]?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var latitude)
-                    && double.TryParse(erpDoc?["longitude"]?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var longitude))
-                {
-                    ViewBag.CheckinLatitude = latitude.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
-                    ViewBag.CheckinLongitude = longitude.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
-                    ViewBag.CheckinMapUrl = $"https://www.google.com/maps?q={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
-                }
-            }
-            catch { /* Older or manually-created check-ins may not have coordinates. */ }
-
-            await LoadEmployeeCheckinMasters();
-
+            if (edit) await LoadEmployeeCheckinMasters();
             ViewBag.EditMode = edit;
-
             return View("~/Views/HR/EmployeeCheckinDetails.cshtml", checkin);
+        }
+
+        private void SetCheckinCoordinates(JObject doc)
+        {
+            if (double.TryParse(doc["latitude"]?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var latitude)
+                && double.TryParse(doc["longitude"]?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var longitude)
+                && double.IsFinite(latitude) && double.IsFinite(longitude) && latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180
+                && (latitude != 0 || longitude != 0))
+            {
+                ViewBag.CheckinLatitude = latitude.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
+                ViewBag.CheckinLongitude = longitude.ToString("0.0000000", System.Globalization.CultureInfo.InvariantCulture);
+                ViewBag.CheckinMapUrl = $"https://www.google.com/maps?q={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)},{longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+            }
         }
 
         private async Task LoadEmployeeCheckinMasters()
         {
             try
             {
-                var empsJson = await _erpNextService.GetAsync(
-                    "/api/resource/Employee?fields=[\"name\",\"employee_name\"]&limit_page_length=5000"
-                );
-
-                dynamic empsParsed = JsonConvert.DeserializeObject(empsJson);
-                ViewBag.Employees = empsParsed?.data;
+                ViewBag.Employees = await new ErpNextListReader(_erpNextService.GetAsync).ReadAsync("Employee", "[\"name\",\"employee_name\"]");
             }
             catch
             {
                 ViewBag.Employees = null;
+                ViewBag.CheckinMastersUnavailable = true;
             }
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Route("HR/UpdateEmployeeCheckin/{id:int}")]
-        public async Task<ActionResult> UpdateEmployeeCheckin(int id, EmployeeCheckin model)
+        public async Task<ActionResult> UpdateEmployeeCheckin(int id, EmployeeCheckin model, string? erpId = null)
         {
-            var existing = _employeeCheckinService.GetById(id);
+            var existing = id > 0 ? _employeeCheckinService.GetById(id)
+                : string.IsNullOrWhiteSpace(erpId) ? null : new EmployeeCheckin { EmployeeCheckinCode = erpId };
 
             if (existing == null)
                 return NotFound();
@@ -38554,20 +38918,17 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             model.Id = id;
             model.EmployeeCheckinCode = existing.EmployeeCheckinCode;
 
-            // Shift field removed from page, so keep existing Shift value.
-            model.Shift = existing.Shift;
-
-            if (string.IsNullOrWhiteSpace(model.Employee))
+            async Task<ActionResult> InvalidCheckin(string message)
             {
-                TempData["ErpNextError"] = "Employee is required.";
-                return RedirectToAction("EmployeeCheckinDetails", new { id, edit = true });
+                ViewBag.EditMode = true;
+                ViewBag.CheckinError = message;
+                await LoadEmployeeCheckinMasters();
+                return View("~/Views/HR/EmployeeCheckinDetails.cshtml", model);
             }
-
-            if (!model.Time.HasValue)
-            {
-                TempData["ErpNextError"] = "Time is required.";
-                return RedirectToAction("EmployeeCheckinDetails", new { id, edit = true });
-            }
+            if (string.IsNullOrWhiteSpace(model.Employee)) return await InvalidCheckin("Employee is required.");
+            if (!model.Time.HasValue) return await InvalidCheckin("Enter a valid check-in time.");
+            if (!string.IsNullOrEmpty(model.LogType) && model.LogType != "IN" && model.LogType != "OUT")
+                return await InvalidCheckin("Select IN or OUT, or leave the log type empty.");
 
             try
             {
@@ -38577,8 +38938,7 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
                     time = model.Time.Value.ToString("yyyy-MM-dd HH:mm:ss"),
                     log_type = string.IsNullOrWhiteSpace(model.LogType) ? null : model.LogType,
                     device_id = string.IsNullOrWhiteSpace(model.LocationDeviceId) ? null : model.LocationDeviceId,
-                    skip_auto_attendance = model.SkipAutoAttendance ? 1 : 0,
-                    shift = string.IsNullOrWhiteSpace(model.Shift) ? null : model.Shift
+                    skip_auto_attendance = model.SkipAutoAttendance ? 1 : 0
                 };
 
                 await _erpNextService.PutAsync(
@@ -38586,15 +38946,13 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
                     payload
                 );
 
-                _employeeCheckinService.UpdateCheckinById(model);
 
                 TempData["Success"] = "Employee Checkin updated successfully.";
-                return RedirectToAction("EmployeeCheckinDetails", new { id });
+                return RedirectToAction("EmployeeCheckinDetails", new { id, erpId = existing.EmployeeCheckinCode });
             }
-            catch (Exception ex)
+            catch
             {
-                TempData["ErpNextError"] = "ERPNext update failed: " + ex.Message;
-                return RedirectToAction("EmployeeCheckinDetails", new { id, edit = true });
+                return await InvalidCheckin("The check-in could not be saved. Check the details and try again.");
             }
         }
 
@@ -40414,15 +40772,18 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             ViewBag.Users = await FetchErpNextDropdownOptionsAsync("User", "[\"name\",\"full_name\"]", 1000);
         }
 
-        private async Task SyncRecruitmentFromErpAsync()
+        private async Task SyncRecruitmentFromErpAsync(string only = null)
         {
+            var reader = new ErpNextListReader(_erpNextService.GetAsync);
+            Task<JArray> Read(string doctype) => only == null || only == doctype
+                ? reader.ReadAsync(doctype, "[\"*\"]") : Task.FromResult(new JArray());
             try
             {
-                var openings = await FetchErpNextDropdownOptionsAsync("Job Opening", "[\"name\",\"job_opening_template\",\"job_title\",\"designation\",\"status\",\"posted_on\",\"closes_on\",\"company\",\"employment_type\",\"department\",\"location\",\"description\",\"currency\",\"salary_per\",\"lower_range\",\"upper_range\",\"publish\",\"publish_salary_range\"]", 1000);
-                var applicants = await FetchErpNextDropdownOptionsAsync("Job Applicant", "[\"name\",\"applicant_name\",\"email_id\",\"job_title\",\"designation\",\"phone_number\",\"status\",\"country\",\"source\",\"source_name\",\"applicant_rating\",\"cover_letter\",\"resume_attachment\",\"resume_link\",\"currency\",\"lower_range\",\"upper_range\"]", 1000);
-                var offers = await FetchErpNextDropdownOptionsAsync("Job Offer", "[\"name\",\"job_applicant\",\"applicant_name\",\"status\",\"offer_date\",\"designation\",\"company\",\"job_offer_term_template\",\"select_terms\",\"terms\",\"letter_head\",\"select_print_heading\",\"docstatus\"]", 1000);
-                var requisitions = await FetchErpNextDropdownOptionsAsync("Job Requisition", "[\"name\",\"no_of_positions\",\"company\",\"designation\",\"expected_compensation\",\"status\",\"department\",\"requested_by\",\"posting_date\",\"expected_by\",\"description\",\"reason_for_requesting\",\"docstatus\"]", 1000);
-                var plans = await FetchErpNextDropdownOptionsAsync("Staffing Plan", "[\"name\",\"company\",\"from_date\",\"to_date\",\"department\",\"total_estimated_budget\",\"docstatus\"]", 1000);
+                var openings = await Read("Job Opening");
+                var applicants = await Read("Job Applicant");
+                var offers = await Read("Job Offer");
+                var requisitions = await Read("Job Requisition");
+                var plans = await Read("Staffing Plan");
 
                 using var conn = new SqlConnection(_connectionString);
                 conn.Open();
@@ -40446,7 +40807,7 @@ ELSE INSERT INTO Interviews (ErpNextId,InterviewRound,JobApplicant,JobOpening,De
             }
             catch
             {
-                // A temporarily unavailable ERP must not stop the existing local list pages.
+                ViewBag.RecruitmentSyncWarning = "Some information could not be refreshed. Please try again.";
             }
         }
 
@@ -41328,6 +41689,10 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
 
             switch (masterType?.Trim())
             {
+                case "Employee Checkin" when recordId?.StartsWith("erp:", StringComparison.Ordinal) == true:
+                    doctype = "Employee Checkin";
+                    documentName = recordId[4..];
+                    return !string.IsNullOrWhiteSpace(documentName);
                 case "Journal Entry":
                     doctype = "Journal Entry";
                     documentName = recordId?.Trim() ?? string.Empty;
@@ -47721,7 +48086,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         [Route("HR/UpdateCompensatoryLeaveRequest")]
         public async Task<ActionResult> UpdateCompensatoryLeaveRequest(CompensatoryLeaveRequest model, string actionCommand)
         {
-            
+
             {
                 var service = new CompensatoryLeaveRequestService(_connectionString);
                 int id = model.Id;
@@ -47860,7 +48225,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
         }
 
         // 3. POST SUB-FORM & RESTORE STATE
-       
+
 
 
 
@@ -49053,26 +49418,25 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                     return;
                 }
 
-                var parameterNames = erpIds.Select((_, index) => "@p" + index).ToList();
-                string sql = $@"
-                    UPDATE {tableName}
-                    SET IsDeleted = 1
-                    WHERE IsDeleted = 0
-                      AND {erpColumnName} IS NOT NULL
-                      AND {erpColumnName} <> ''
-                      AND {erpColumnName} NOT IN ({string.Join(",", parameterNames)})";
-
-                using (var cmd = new SqlCommand(sql, conn))
+                // A temp table avoids SQL Server's 2,100-parameter limit for large syncs.
+                using (var create = new SqlCommand("CREATE TABLE #SyncedErpDocuments (Name NVARCHAR(450) COLLATE DATABASE_DEFAULT NOT NULL)", conn))
+                    create.ExecuteNonQuery();
+                var documents = new System.Data.DataTable();
+                documents.Columns.Add("Name", typeof(string));
+                foreach (var id in erpIds) documents.Rows.Add(id);
+                using (var bulk = new SqlBulkCopy(conn))
                 {
-                    int i = 0;
-                    foreach (var id in erpIds)
-                    {
-                        cmd.Parameters.AddWithValue("@p" + i, id);
-                        i++;
-                    }
-
-                    cmd.ExecuteNonQuery();
+                    bulk.DestinationTableName = "#SyncedErpDocuments";
+                    bulk.ColumnMappings.Add("Name", "Name");
+                    bulk.WriteToServer(documents);
                 }
+                using (var cmd = new SqlCommand($@"
+                    UPDATE target SET IsDeleted = 1
+                    FROM {tableName} target
+                    WHERE target.IsDeleted = 0
+                      AND target.{erpColumnName} IS NOT NULL AND target.{erpColumnName} <> ''
+                      AND NOT EXISTS (SELECT 1 FROM #SyncedErpDocuments synced WHERE synced.Name = target.{erpColumnName})", conn))
+                    cmd.ExecuteNonQuery();
             }
         }
 
@@ -49136,17 +49500,17 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
             {
                 // 1. Fetch fields explicitly including docstatus for draft detection
                 string fields = Uri.EscapeDataString("[\"name\",\"employee\",\"employee_name\",\"leave_type\",\"company\",\"from_date\",\"to_date\",\"half_day\",\"description\",\"leave_approver\",\"status\",\"docstatus\"]");
-                string listJson = await _erpNextService.GetAsync(
-    $"/api/resource/{Uri.EscapeDataString("Leave Application")}?fields={fields}&limit_start=0&limit_page_length=1000&order_by=creation%20desc");
-                dynamic listParsed = JsonConvert.DeserializeObject(listJson);
+                // Complete every page before touching local rows or reconciling deletions.
+                var leaveRows = await new ErpNextListReader(_erpNextService.GetAsync).ReadAsync(
+                    "Leave Application", Uri.UnescapeDataString(fields));
 
                 int importedCount = 0;
                 int updatedCount = 0;
                 var erpIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                if (listParsed.data != null)
+                if (leaveRows != null)
                 {
-                    foreach (var row in listParsed.data)
+                    foreach (dynamic row in leaveRows)
                     {
                         string erpNextId = row.name;
                         if (!string.IsNullOrWhiteSpace(erpNextId))
@@ -49188,21 +49552,21 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
                         if (_leaveService.ExistsByErpNextId(erpNextId))
                         {
                             _leaveService.UpdateByErpNextId(leave);
-                    var existing = _leaveService.GetByErpNextId(erpNextId);
-                    if (existing != null)
-                    {
-                        _leaveService.SoftDeleteDuplicateSamePeriod(existing.Id, leave);
-                    }
+                            var existing = _leaveService.GetByErpNextId(erpNextId);
+                            if (existing != null)
+                            {
+                                _leaveService.SoftDeleteDuplicateSamePeriod(existing.Id, leave);
+                            }
                             updatedCount++;
                         }
                         else
                         {
                             _leaveService.InsertFromErpNext(leave);
-                    var inserted = _leaveService.GetByErpNextId(erpNextId);
-                    if (inserted != null)
-                    {
-                        _leaveService.SoftDeleteDuplicateSamePeriod(inserted.Id, leave);
-                    }
+                            var inserted = _leaveService.GetByErpNextId(erpNextId);
+                            if (inserted != null)
+                            {
+                                _leaveService.SoftDeleteDuplicateSamePeriod(inserted.Id, leave);
+                            }
                             importedCount++;
                         }
                     }
@@ -49213,7 +49577,7 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
             }
             catch (Exception ex)
             {
-                TempData["ErpNextError"] = "Sync from ERPNext failed: " + ex.Message;
+                TempData["ErpNextError"] = "Leave applications could not be refreshed. Please try again.";
             }
 
             return RedirectToAction("LeaveApplications");
@@ -49227,132 +49591,132 @@ ELSE INSERT INTO StaffingPlans (ErpNextId, Name, Company, FromDate, ToDate, Depa
 
 
 
-        //[HttpPost]
-        //public async Task<ActionResult> CreateLeave(LeaveApplication model)
-        //{
-        //    model.LeaveApplicationCode = _leaveService.GetNextLeaveCode();
-        //    model.Id = _leaveService.InsertLeave(model);
+//[HttpPost]
+//public async Task<ActionResult> CreateLeave(LeaveApplication model)
+//{
+//    model.LeaveApplicationCode = _leaveService.GetNextLeaveCode();
+//    model.Id = _leaveService.InsertLeave(model);
 
-        //    try
-        //    {
-        //        if (!string.IsNullOrWhiteSpace(model.Employee))
-        //            await _erpNextService.EnsureLinkExistsAsync("Employee", model.Employee, "name");
+//    try
+//    {
+//        if (!string.IsNullOrWhiteSpace(model.Employee))
+//            await _erpNextService.EnsureLinkExistsAsync("Employee", model.Employee, "name");
 
-        //        if (!string.IsNullOrWhiteSpace(model.LeaveType))
-        //            await _erpNextService.EnsureLinkExistsAsync("Leave Type", model.LeaveType, "leave_type_name");
+//        if (!string.IsNullOrWhiteSpace(model.LeaveType))
+//            await _erpNextService.EnsureLinkExistsAsync("Leave Type", model.LeaveType, "leave_type_name");
 
-        //        if (!string.IsNullOrWhiteSpace(model.LeaveApprover))
-        //            await _erpNextService.EnsureLinkExistsAsync("Employee", model.LeaveApprover, "name");
+//        if (!string.IsNullOrWhiteSpace(model.LeaveApprover))
+//            await _erpNextService.EnsureLinkExistsAsync("Employee", model.LeaveApprover, "name");
 
-        //        var payload = new
-        //        {
-        //            employee = model.Employee,
-        //            leave_type = model.LeaveType,
-        //            company = model.Company,
-        //            from_date = model.FromDate?.ToString("yyyy-MM-dd"),
-        //            to_date = model.ToDate?.ToString("yyyy-MM-dd"),
-        //            half_day = model.HalfDay,
-        //            reason = model.Reason,
-        //            leave_approver = model.LeaveApprover,
-        //            posting_date = model.PostingDate?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd"),
-        //            follow_via_email = model.FollowViaEmail,
-        //            status = model.Status
-        //        };
+//        var payload = new
+//        {
+//            employee = model.Employee,
+//            leave_type = model.LeaveType,
+//            company = model.Company,
+//            from_date = model.FromDate?.ToString("yyyy-MM-dd"),
+//            to_date = model.ToDate?.ToString("yyyy-MM-dd"),
+//            half_day = model.HalfDay,
+//            reason = model.Reason,
+//            leave_approver = model.LeaveApprover,
+//            posting_date = model.PostingDate?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd"),
+//            follow_via_email = model.FollowViaEmail,
+//            status = model.Status
+//        };
 
-        //        var resultJson = await _erpNextService.PostAsync(
-        //            $"/api/resource/{Uri.EscapeDataString("Leave Application")}", payload);
+//        var resultJson = await _erpNextService.PostAsync(
+//            $"/api/resource/{Uri.EscapeDataString("Leave Application")}", payload);
 
-        //        dynamic parsed = JsonConvert.DeserializeObject(resultJson);
-        //        string erpNextId = parsed.data.name;
+//        dynamic parsed = JsonConvert.DeserializeObject(resultJson);
+//        string erpNextId = parsed.data.name;
 
-        //        _leaveService.UpdateErpNextId(model.Id, erpNextId);
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        TempData["ErpNextError"] = "Saved locally, but ERPNext sync failed: " + ex.Message;
-        //    }
+//        _leaveService.UpdateErpNextId(model.Id, erpNextId);
+//    }
+//    catch (Exception ex)
+//    {
+//        TempData["ErpNextError"] = "Saved locally, but ERPNext sync failed: " + ex.Message;
+//    }
 
-        //    return RedirectToAction("LeaveApplicationList");
-        //}
-        //        [HttpPost]
-        //        public async Task<ActionResult> CreateLeave(LeaveApplication model)
-        //        {
-        //            try
-        //            {
-        //                // 1. Save locally first
-        //                model.LeaveApplicationCode = _leaveService.GetNextLeaveCode();
-        //                model.Id = _leaveService.InsertLeave(model);
+//    return RedirectToAction("LeaveApplicationList");
+//}
+//        [HttpPost]
+//        public async Task<ActionResult> CreateLeave(LeaveApplication model)
+//        {
+//            try
+//            {
+//                // 1. Save locally first
+//                model.LeaveApplicationCode = _leaveService.GetNextLeaveCode();
+//                model.Id = _leaveService.InsertLeave(model);
 
-        //                // 2. Ensure Company exists in ERPNext
-        //                if (!string.IsNullOrWhiteSpace(model.Company))
-        //                    await _erpNextService.EnsureLinkExistsAsync("Company", model.Company, "company_name");
+//                // 2. Ensure Company exists in ERPNext
+//                if (!string.IsNullOrWhiteSpace(model.Company))
+//                    await _erpNextService.EnsureLinkExistsAsync("Company", model.Company, "company_name");
 
-        //                // 3. Ensure Employee exists in ERPNext and get ERPNext ID (e.g. HR-EMP-00052)
-        //                string erpNextEmployeeId = model.Employee;
-        //                if (!string.IsNullOrWhiteSpace(model.Employee))
-        //                {
-        //                    erpNextEmployeeId = await _erpNextService.GetOrCreateEmployeeIdAsync(model.Employee, model.EmployeeName);
+//                // 3. Ensure Employee exists in ERPNext and get ERPNext ID (e.g. HR-EMP-00052)
+//                string erpNextEmployeeId = model.Employee;
+//                if (!string.IsNullOrWhiteSpace(model.Employee))
+//                {
+//                    erpNextEmployeeId = await _erpNextService.GetOrCreateEmployeeIdAsync(model.Employee, model.EmployeeName);
 
-        //                    // FIX: Ensure Employee HR-EMP-00052 has a Holiday List assigned in ERPNext
-        //                    await _erpNextService.EnsureEmployeeHasHolidayListAsync(erpNextEmployeeId);
-        //                }
+//                    // FIX: Ensure Employee HR-EMP-00052 has a Holiday List assigned in ERPNext
+//                    await _erpNextService.EnsureEmployeeHasHolidayListAsync(erpNextEmployeeId);
+//                }
 
-        //                // 4. Ensure Leave Type exists in ERPNext
-        //                if (!string.IsNullOrWhiteSpace(model.LeaveType))
-        //                    await _erpNextService.EnsureLinkExistsAsync("Leave Type", model.LeaveType, "leave_type_name");
+//                // 4. Ensure Leave Type exists in ERPNext
+//                if (!string.IsNullOrWhiteSpace(model.LeaveType))
+//                    await _erpNextService.EnsureLinkExistsAsync("Leave Type", model.LeaveType, "leave_type_name");
 
-        //                // 5. Ensure Leave Approver exists in ERPNext
-        //                string approverUserEmail = null;
-        //                if (!string.IsNullOrWhiteSpace(model.LeaveApprover))
-        //                {
-        //                    approverUserEmail = model.LeaveApprover.Contains("@")
-        //                        ? model.LeaveApprover
-        //                        : $"{model.LeaveApprover.ToLower().Replace(" ", ".")}@vcipl.in";
+//                // 5. Ensure Leave Approver exists in ERPNext
+//                string approverUserEmail = null;
+//                if (!string.IsNullOrWhiteSpace(model.LeaveApprover))
+//                {
+//                    approverUserEmail = model.LeaveApprover.Contains("@")
+//                        ? model.LeaveApprover
+//                        : $"{model.LeaveApprover.ToLower().Replace(" ", ".")}@vcipl.in";
 
-        //                    await _erpNextService.EnsureLinkExistsAsync("User", approverUserEmail, "name");
-        //                }
+//                    await _erpNextService.EnsureLinkExistsAsync("User", approverUserEmail, "name");
+//                }
 
-        //                // 6. Ensure Leave Allocation exists in ERPNext
-        //                if (!string.IsNullOrWhiteSpace(erpNextEmployeeId) && !string.IsNullOrWhiteSpace(model.LeaveType))
-        //                {
-        //                    await _erpNextService.EnsureLeaveAllocationExistsAsync(erpNextEmployeeId, model.LeaveType, model.Company);
-        //                }
+//                // 6. Ensure Leave Allocation exists in ERPNext
+//                if (!string.IsNullOrWhiteSpace(erpNextEmployeeId) && !string.IsNullOrWhiteSpace(model.LeaveType))
+//                {
+//                    await _erpNextService.EnsureLeaveAllocationExistsAsync(erpNextEmployeeId, model.LeaveType, model.Company);
+//                }
 
-        //                // 7. Post Leave Application to ERPNext
-        //                var payload = new
-        //                {
-        //                    employee = erpNextEmployeeId,
-        //                    leave_type = model.LeaveType,
-        //                    company = model.Company,
-        //                    from_date = model.FromDate?.ToString("yyyy-MM-dd"),
-        //                    to_date = model.ToDate?.ToString("yyyy-MM-dd"),
-        //                    half_day = model.HalfDay,
-        //                    reason = model.Reason,
-        //                    leave_approver = approverUserEmail ?? model.LeaveApprover,
-        //                    posting_date = model.PostingDate?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd"),
-        //                    follow_via_email = model.FollowViaEmail,
-        //                    status = model.Status
-        //                };
+//                // 7. Post Leave Application to ERPNext
+//                var payload = new
+//                {
+//                    employee = erpNextEmployeeId,
+//                    leave_type = model.LeaveType,
+//                    company = model.Company,
+//                    from_date = model.FromDate?.ToString("yyyy-MM-dd"),
+//                    to_date = model.ToDate?.ToString("yyyy-MM-dd"),
+//                    half_day = model.HalfDay,
+//                    reason = model.Reason,
+//                    leave_approver = approverUserEmail ?? model.LeaveApprover,
+//                    posting_date = model.PostingDate?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd"),
+//                    follow_via_email = model.FollowViaEmail,
+//                    status = model.Status
+//                };
 
-        //                var resultJson = await _erpNextService.PostAsync(
-        //                    $"/api/resource/{Uri.EscapeDataString("Leave Application")}", payload);
+//                var resultJson = await _erpNextService.PostAsync(
+//                    $"/api/resource/{Uri.EscapeDataString("Leave Application")}", payload);
 
-        //                dynamic parsed = JsonConvert.DeserializeObject(resultJson);
-        //                string erpNextId = parsed.data.name;
+//                dynamic parsed = JsonConvert.DeserializeObject(resultJson);
+//                string erpNextId = parsed.data.name;
 
-        //                // 8. Update local DB with synced ERPNext ID
-        //                _leaveService.UpdateErpNextId(model.Id, erpNextId);
-        //                TempData["Success"] = $"Saved locally and synced to ERPNext ({erpNextId}).";
-        //            }
-        //            catch (Exception ex)
-        //            {
-        //                TempData["ErpNextError"] = "Save/Sync error: " + ex.Message;
-        //            }
+//                // 8. Update local DB with synced ERPNext ID
+//                _leaveService.UpdateErpNextId(model.Id, erpNextId);
+//                TempData["Success"] = $"Saved locally and synced to ERPNext ({erpNextId}).";
+//            }
+//            catch (Exception ex)
+//            {
+//                TempData["ErpNextError"] = "Save/Sync error: " + ex.Message;
+//            }
 
-        //            return RedirectToAction("LeaveApplicationList");
-        //        }
-        //    }
-        //}
+//            return RedirectToAction("LeaveApplicationList");
+//        }
+//    }
+//}
 
 //        // GET: HR/CreateLeave
 //        [HttpGet]

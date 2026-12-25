@@ -73,10 +73,12 @@ public sealed class PlatformEmailSettings(IConfiguration configuration, IDataPro
             UPDATE dbo.PlatformSettings SET SenderEmail=@Sender,SmtpPasswordProtected=@Password,
                 SmtpHost=@Host,SmtpPort=@Port,SmtpEnableSsl=@Ssl,EmailConfigured=1,Revision=Revision+1 WHERE Id=1;
             INSERT dbo.PlatformAudit(Actor,Action,BeforeValue,AfterValue,Reason)
-            VALUES(N'System',N'Platform email settings imported',N'\"Not configured\"',
-                N'\"Protected SMTP settings imported\"',N'Migrated existing email configuration to protected database storage');
+            VALUES(N'System',N'Platform email settings imported',@Before,
+                @After,N'Migrated existing email configuration to protected database storage');
             """, connection, transaction);
         save.Parameters.AddWithValue("@Sender", sender);
+        save.Parameters.AddWithValue("@Before", PlatformAuditValue.Serialize("Not configured"));
+        save.Parameters.AddWithValue("@After", PlatformAuditValue.Serialize("Protected SMTP settings imported"));
         save.Parameters.AddWithValue("@Password", Protector(protection).Protect(password));
         save.Parameters.AddWithValue("@Host", configuration["EmailSettings:Host"] ?? "smtp.gmail.com");
         save.Parameters.AddWithValue("@Port", configuration.GetValue("EmailSettings:Port", 587));

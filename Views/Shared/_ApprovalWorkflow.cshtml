@@ -17,12 +17,18 @@
             <div class="wf-dialog-actions"><button type="button" class="wf-dialog-cancel">Cancel</button><button type="submit" class="wf-button wf-confirm">Confirm</button></div>
         </form>
     </dialog>
-    @if (Model.Module == "Payroll Entry")
+    @if (Model.Module == "Payroll Entry" && ViewBag.PayrollSlipState is Erp_Aits.Services.PayrollSlipState slips)
     {
         <div class="wf-payroll-processing" hidden>
             <form data-processing-action="create-slips" asp-controller="HR" asp-action="CreatePayrollEntrySalarySlips" asp-route-id="@Model.Id" method="post"><button type="submit" class="wf-button">Retry Salary Slip Creation</button></form>
-            <form data-processing-action="submit-slips" asp-controller="HR" asp-action="SubmitPayrollEntrySalarySlips" asp-route-id="@Model.Id" method="post"><button type="submit" class="wf-button">Submit Salary Slips &amp; Create Accrual Journal</button></form>
-            <form data-processing-action="payout" asp-controller="PayrollEntryActions" asp-action="Execute" method="post"><input type="hidden" name="action" value="payout" /><input type="hidden" name="ids" value="@Model.Id" /><button type="submit" class="wf-button">Prepare Payout</button></form>
+            <form data-processing-action="submit-slips" asp-controller="HR" asp-action="SubmitPayrollEntrySalarySlips" asp-route-id="@Model.Id" method="post">
+                <button type="submit" disabled="@(!slips.CanSubmit)" title="@(slips.Submitted ? "Salary slips are already submitted." : slips.Blocker)">Submit Salary Slips</button>
+            </form>
+            <form data-processing-action="payout" asp-controller="PayrollEntryActions" asp-action="Execute" method="post">
+                <input type="hidden" name="action" value="payout" />
+                <input type="hidden" name="ids" value="@Model.Id" />
+                <button type="submit" disabled="@(!slips.Submitted || slips.Blocker != null)" title="@(slips.CanSubmit ? "Submit salary slips first." : slips.Blocker)">Make Bank Entry</button>
+            </form>
         </div>
     }
     <details class="wf-history-details"><summary>Approval history</summary><p class="wf-pending"></p><p class="wf-history-warning"></p><ol class="wf-history"></ol></details>

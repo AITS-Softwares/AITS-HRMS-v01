@@ -1,92 +1,82 @@
-﻿@{
+@{
     ViewBag.Title = "Expense Claims";
 }
-<h4 class="mb-4">Expense Claims</h4>
+<link rel="stylesheet" href="~/css/recruitment-overview.css" asp-append-version="true" />
+<main class="recruitment-overview expense-overview">
+    <header class="rec-header-band">
+        <div><div class="rec-breadcrumb"><span class="rec-breadcrumb-icon"><i class="fas fa-receipt"></i></span><h4>Expense Claims</h4></div><p class="rec-header-sub">Manage employee claims, advances, travel and expenses.</p></div>
+    </header>
 
-<h5 class="mb-3">Your Shortcuts</h5>
-<div class="d-flex flex-wrap gap-4 mb-4">
-    @* <a href="@Url.Action("ExpenseClaimList", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2">
-        <span>Expense Claim</span>
-        <span class="badge bg-secondary-subtle text-secondary">@ViewBag.PendingExpenseClaimCount Pending</span>
-    </a> *@
-    @* <a href="@Url.Action("CreateExpenseClaim", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2">
-        <span>Expense Claim</span>
-        <span class="badge bg-secondary-subtle text-secondary">@ViewBag.PendingExpenseClaimCount Pending</span>
-    </a> *@
-
-
-    <a href="@Url.Action("ExpenseClaimList", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2">
-        <span>Expense Claim</span>
-        <span class="badge bg-secondary-subtle text-secondary">@ViewBag.PendingExpenseClaimCount Pending</span>
+<h5 class="rec-section-title">Quick Access</h5>
+<div class="rec-shortcuts">
+    <a href="@Url.Action("ExpenseClaimList", "HR")" class="rec-shortcut-card">
+        <div class="rec-shortcut-top"><span class="rec-shortcut-icon"><i class="fas fa-receipt"></i></span><i class="fas fa-arrow-right rec-ext-icon"></i></div>
+        <span class="rec-shortcut-title">Expense Claims</span><span class="rec-badge">@ViewBag.PendingExpenseClaimCount Pending</span>
     </a>
-    <a href="@Url.Action("EmployeeAdvance", "HR")" class="text-decoration-none text-dark d-flex align-items-center gap-2">
-        <span>Employee Advance</span>
-        <span class="badge bg-secondary-subtle text-secondary">@ViewBag.UnclaimedAdvanceCount Unclaimed</span>
+    <a href="@Url.Action("EmployeeAdvance", "HR")" class="rec-shortcut-card">
+        <div class="rec-shortcut-top"><span class="rec-shortcut-icon"><i class="fas fa-wallet"></i></span><i class="fas fa-arrow-right rec-ext-icon"></i></div>
+        <span class="rec-shortcut-title">Employee Advances</span><span class="rec-badge">@ViewBag.UnclaimedAdvanceCount Total</span>
     </a>
-    <a href="@Url.Action("ExpenseClaimsDashboard", "HR")" class="text-decoration-none text-dark">
-        Dashboard
+    <a asp-route="Dashboard" class="rec-shortcut-card">
+        <div class="rec-shortcut-top"><span class="rec-shortcut-icon"><i class="fas fa-chart-line"></i></span><i class="fas fa-arrow-right rec-ext-icon"></i></div>
+        <span class="rec-shortcut-title">Dashboard</span><span class="rec-shortcut-note">Full view</span>
     </a>
 </div>
 
-<h5 class="mb-3">Masters &amp; Reports</h5>
-<div class="row g-4">
-    <div class="col-md-3">
+<h5 class="rec-section-title">Masters &amp; Reports</h5>
+<div class="rec-grid">
+    <section class="rec-col rec-c-blue">
         <h6>Claims</h6>
-        <ul class="list-unstyled">
-            @* <li><a href="@Url.Action("ExpenseClaimList", "HR")">Expense Claim</a></li> *@
-            @* <li><a href="@Url.Action("CreateExpenseClaim", "HR")">Expense Claim</a></li> *@
+        <div class="rec-module-links">
 
-
-            <li><a href="@Url.Action("ExpenseClaimList", "HR")">Expense Claim</a></li>
-            <li><a href="@Url.Action("ExpenseClaimType", "HR")">Expense Claim Type</a></li>
-        </ul>
-    </div>
-    <div class="col-md-3">
+            <a href="@Url.Action("ExpenseClaimList", "HR")">Expense Claim</a>
+            <a href="@Url.Action("ExpenseClaimType", "HR")">Expense Claim Type</a>
+        </div>
+    </section>
+    <section class="rec-col rec-c-teal">
         <h6>Advances</h6>
-        <ul class="list-unstyled">
-            <li><a href="@Url.Action("EmployeeAdvance", "HR")">Employee Advance</a></li>
-            @* <li><a href="@Url.Action("PaymentEntry", "HR")">Payment Entry</a></li> *@
-            <li><a href="@Url.Action("PaymentEntry", "HR")">Payment Entry</a></li>
-            @* <li><a href="@Url.Action("JournalEntry", "HR")">Journal Entry</a></li> *@
-            <li><a href="@Url.Action("JournalEntry", "HR")">Journal Entry</a></li>
-            <li><a href="@Url.Action("AdditionalSalary", "HR")">Additional Salary</a></li>
-        </ul>
-    </div>
-    <div class="col-md-3">
+        <div class="rec-module-links">
+            <a href="@Url.Action("EmployeeAdvance", "HR")">Employee Advance</a>
+
+            <a href="@Url.Action("PaymentEntry", "HR")">Payment Entry</a>
+
+            <a href="@Url.Action("JournalEntry", "HR")">Journal Entry</a>
+            <a href="@Url.Action("AdditionalSalary", "HR")">Additional Salary</a>
+        </div>
+    </section>
+    <section class="rec-col rec-c-violet">
         <h6>Fleet Management</h6>
-        <ul class="list-unstyled">
-            <li><a href="@Url.Action("Vehicle", "HR")">Vehicle</a></li>
-            <li><a href="@Url.Action("Driver", "HR")">Driver</a></li>
-            <li><a href="@Url.Action("VehicleServiceItem", "HR")">Vehicle Service Item</a></li>
-            <li><a href="@Url.Action("VehicleLog", "HR")">Vehicle Log</a></li>
-            <li><a href="@Url.Action("VehicleExpenses", "HR")">Vehicle Expenses</a></li>
-        </ul>
-    </div>
-</div>
-<div class="row g-4 mt-1">
-    <div class="col-md-3">
+        <div class="rec-module-links">
+            <a href="@Url.Action("Vehicle", "HR")">Vehicle</a>
+            <a href="@Url.Action("Driver", "HR")">Driver</a>
+            <a href="@Url.Action("VehicleServiceItem", "HR")">Vehicle Service Item</a>
+            <a href="@Url.Action("VehicleLog", "HR")">Vehicle Log</a>
+            <a href="@Url.Action("VehicleExpenses", "HR")">Vehicle Expenses</a>
+        </div>
+    </section>
+    <section class="rec-col rec-c-amber">
         <h6>Travel</h6>
-        <ul class="list-unstyled">
-            <li><a href="@Url.Action("TravelRequest", "HR")">Travel Request</a></li>
-            <li><a href="@Url.Action("PurposeOfTravel", "HR")">Purpose of Travel</a></li>
-        </ul>
-    </div>
-    <div class="col-md-3">
+        <div class="rec-module-links">
+            <a href="@Url.Action("TravelRequest", "HR")">Travel Request</a>
+            <a href="@Url.Action("PurposeOfTravel", "HR")">Purpose of Travel</a>
+        </div>
+    </section>
+    <section class="rec-col rec-c-teal">
         <h6>Reports</h6>
-        <ul class="list-unstyled">
-            @* <li><a href="@Url.Action("EmployeeAdvanceSummaryReport", "HR")">Employee Advance Summary</a></li> *@
-            <li><a href="@Url.Action("EmployeeAdvanceSummary", "HR")">Employee Advance Summary</a></li>
-            <li><a href="@Url.Action("UnpaidExpenseClaim", "HR")">Unpaid Expense Claim</a></li>
-            <li><a href="@Url.Action("VehicleExpenses", "HR")">Vehicle Expenses</a></li>
-        </ul>
-    </div>
-    <div class="col-md-3">
+        <div class="rec-module-links">
+
+            <a href="@Url.Action("EmployeeAdvanceSummary", "HR")">Employee Advance Summary</a>
+            <a href="@Url.Action("UnpaidExpenseClaim", "HR")">Unpaid Expense Claim</a>
+            <a href="@Url.Action("VehicleExpenses", "HR")">Vehicle Expenses</a>
+        </div>
+    </section>
+    <section class="rec-col rec-c-blue">
         <h6>Accounting Reports</h6>
-        <ul class="list-unstyled">
-            <li><a href="@Url.Action("AccountsReceivable", "HR")">Accounts Receivable</a></li>
-            <li><a href="@Url.Action("AccountsPayable", "HR")">Accounts Payable</a></li>
-            <li><a href="@Url.Action("GeneralLedger", "HR")">General Ledger</a></li>
-        </ul>
-    </div>
+        <div class="rec-module-links">
+            <a href="@Url.Action("AccountsReceivable", "HR")">Accounts Receivable</a>
+            <a href="@Url.Action("AccountsPayable", "HR")">Accounts Payable</a>
+            <a href="@Url.Action("GeneralLedger", "HR")">General Ledger</a>
+        </div>
+    </section>
 </div>
-<partial name="_ExpenseClaimsWorkspaceUi" />
+</main>

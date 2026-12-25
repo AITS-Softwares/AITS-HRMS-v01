@@ -1156,8 +1156,37 @@
 
             .sidebar-menu-wrapper {
                 flex: 1;
+                min-height: 0;
                 overflow-y: auto;
                 padding: 16px 12px 20px;
+            }
+
+            .sidebar-menu-wrapper::-webkit-scrollbar {
+                width: 6px;
+            }
+
+            .sidebar-menu-wrapper::-webkit-scrollbar-button {
+                display: none;
+            }
+
+            .sidebar-menu-wrapper::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            .sidebar-menu-wrapper::-webkit-scrollbar-thumb {
+                background: #94bfbe;
+                border-radius: 6px;
+            }
+
+            .sidebar-menu-wrapper::-webkit-scrollbar-thumb:hover {
+                background: #478d8b;
+            }
+
+            @@supports not selector(::-webkit-scrollbar) {
+                .sidebar-menu-wrapper {
+                    scrollbar-width: thin;
+                    scrollbar-color: #94bfbe transparent;
+                }
             }
 
             .sidebar-menu {
@@ -1907,6 +1936,7 @@
                 color: #5e8896;
             }
     </style>
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 
 <body>

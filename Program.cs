@@ -9,7 +9,11 @@ var builder = WebApplication.CreateBuilder(args);
 System.Net.ServicePointManager.Expect100Continue = false;
 
 // Add services
-builder.Services.AddControllersWithViews(options => options.Filters.AddService<ErpConnectionsResultFilter>());
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.AddService<ErpConnectionsResultFilter>();
+    options.Filters.Add<MappedCompanyOptionsFilter>();
+});
 builder.Services.AddSingleton<ErpConnectionsCatalog>();
 builder.Services.AddScoped<ErpConnectionsResultFilter>();
 builder.Services.AddScoped<ErpConnectionsService>();

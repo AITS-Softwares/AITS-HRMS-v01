@@ -28,7 +28,7 @@
         <div class="col-md-6"><label class="form-label">Candidate Status</label><div class="form-control bg-light">@Model.CandidateStatus</div></div>
         <div class="col-md-6"><label class="form-label">Phone</label><div class="form-control bg-light">@Model.Phone</div></div>
         <div class="col-md-6"><label class="form-label">Source</label><div class="form-control bg-light">@Model.Source</div></div>
-        <div class="col-md-6"><label class="form-label">Resume attachment</label><div class="form-control bg-light">@if (!string.IsNullOrWhiteSpace(Model.ResumeAttachment)) { <a href="@Model.ResumeAttachment" target="_blank" rel="noopener">Open attached resume</a> } else { <span>No resume attached</span> }</div></div>
+        <div class="col-md-6"><label class="form-label">Resume attachment</label><div class="form-control bg-light">@if (!string.IsNullOrWhiteSpace(Model.ResumeAttachment)) { <a href="@(Model.ErpNextId != null ? Url.Action("ATSCandidateResume", "HR", new { erpId = Model.ErpNextId }) : Model.ResumeAttachment)" target="_blank" rel="noopener">Open attached resume</a> } else { <span>No resume attached</span> }</div></div>
     </div>
 </div>
 
@@ -67,5 +67,5 @@
     <label class="form-label">Recruiter Notes</label>
     <div class="form-control bg-light mb-3" style="min-height:100px;">@Model.RecruiterNotes</div>
     <label class="form-label">Interview Rating</label>
-    <div>@(new string('★', Model.InterviewRating ?? 0))@(new string('☆', 5 - (Model.InterviewRating ?? 0)))</div>
+    <div>@(new string('★', Math.Clamp(Model.InterviewRating ?? 0, 0, 5)))@(new string('☆', 5 - Math.Clamp(Model.InterviewRating ?? 0, 0, 5)))</div>
 </div>

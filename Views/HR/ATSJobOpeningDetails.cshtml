@@ -1,4 +1,4 @@
-﻿@model Erp_Aits.Models.ATSJobOpening
+@model Erp_Aits.Models.ATSJobOpening
 @{
     ViewBag.Title = Model.JobTitle;
 }
@@ -8,7 +8,7 @@
         <h4 class="mb-0">@Model.JobTitle</h4>
         <small class="text-muted">@Model.ATSJobOpeningCode</small>
     </div>
-    <div class="d-flex gap-2">@await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "ATS Job Opening", ["AttachmentRecordId"] = Model.Id })<a href="@Url.Action("ATSJobOpening", "HR")" class="btn btn-outline-dark btn-sm">Back to List</a></div>
+    <div class="d-flex gap-2">@await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "ATS Job Opening", ["AttachmentRecordId"] = Model.ErpNextId ?? Model.Id.ToString() })<a href="@Url.Action("ATSJobOpening", "HR")" class="btn btn-outline-dark btn-sm">Back to List</a></div>
 </div>
 
 <div class="card p-4 mb-3">

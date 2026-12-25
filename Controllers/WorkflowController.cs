@@ -17,6 +17,8 @@ public sealed class WorkflowController(ErpNextApprovalWorkflows workflows, Workf
             if (module == "Payroll Entry" && !(await payrollPermissions.GetAsync(HttpContext)).CanView) return StatusCode(403);
             return Json(await workflows.PanelAsync(module, id, actor));
         }
+        catch (ErpNextMethodException ex) when (ex.StatusCode is 401 or 403)
+        { return StatusCode(403, new { message = ex.WorkflowMessage() }); }
         catch (ErpNextApiException ex)
         {
             logger.LogWarning(ex, "ERPNext rejected workflow panel request for {Module}/{Id}", module, id);
@@ -42,6 +44,8 @@ public sealed class WorkflowController(ErpNextApprovalWorkflows workflows, Workf
             var warning = await workflows.ApplyAsync(module, id, action, modified, note, actor, selectedEmployees);
             return Json(new { success = true, warning });
         }
+        catch (ErpNextMethodException ex) when (ex.StatusCode is 400 or 401 or 403 or 409 or 417 or 422)
+        { return BadRequest(new { message = ex.WorkflowMessage(), rejected = true }); }
         catch (ErpNextApiException ex)
         {
             logger.LogWarning(ex, "ERPNext rejected workflow action for {Module}/{Id}", module, id);

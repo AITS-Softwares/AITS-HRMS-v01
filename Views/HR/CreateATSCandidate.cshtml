@@ -3,10 +3,12 @@
     ViewBag.Title = "New ATS Candidate";
 }
 
-<form asp-action="CreateATSCandidate" method="post">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+<link rel="stylesheet" href="~/css/ats-workspace.css" asp-append-version="true" />
+<form asp-action="CreateATSCandidate" method="post" class="ats-workspace ats-editor">
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+    <div class="ats-header mb-3">
         <h4 class="mb-0">New ATS Candidate</h4>
-        <button type="submit" class="btn btn-dark btn-sm">Save</button>
+        <div class="ats-header-actions"><a asp-action="ATSCandidate" class="ats-primary ats-primary--outline">Back to Candidates</a><button type="submit" class="ats-primary">Save</button></div>
     </div>
 
     <div class="card p-4 mb-3">
@@ -102,7 +104,12 @@
                     <th style="width:50px;"></th>
                 </tr>
             </thead>
-            <tbody id="skillMatrixBody"></tbody>
+            <tbody id="skillMatrixBody">
+            @for (var row = 0; row < Model.SkillMatrix.Count; row++)
+            {
+                <tr><td><input type="hidden" name="SkillMatrix.Index" value="@row" />@(row + 1)</td><td><input asp-for="SkillMatrix[row].Skill" class="form-control form-control-sm" required /></td><td><input asp-for="SkillMatrix[row].Experience" class="form-control form-control-sm" /></td><td><input asp-for="SkillMatrix[row].Rating" type="number" class="form-control form-control-sm" min="0" max="5" /></td><td><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">&times;</button></td></tr>
+            }
+            </tbody>
         </table>
         <button type="button" class="btn btn-sm btn-outline-dark" onclick="addSkillRow()">Add Row</button>
     </div>
@@ -171,7 +178,7 @@
             status.textContent = 'Uploading resume…';
             status.className = 'd-block small mt-1 text-muted';
             try {
-                const response = await fetch('@Url.Action("UploadResumeAttachment", "HR")', {
+                const response = await fetch('@Url.Action("UploadATSCandidateResume", "HR")', {
                     method: 'POST',
                     headers: token ? { RequestVerificationToken: token } : {},
                     body: data
@@ -202,12 +209,12 @@
 
 @section Scripts {
     <script>
-        let skillIdx = 0;
+        let skillIdx = @Model.SkillMatrix.Count;
 
         function addSkillRow() {
             const i = skillIdx++;
             const row = `<tr>
-                <td>${i + 1}</td>
+                <td><input type="hidden" name="SkillMatrix.Index" value="${i}" />${i + 1}</td>
                 <td><input name="SkillMatrix[${i}].Skill" class="form-control form-control-sm" required /></td>
                 <td><input name="SkillMatrix[${i}].Experience" class="form-control form-control-sm" /></td>
                 <td><input type="number" name="SkillMatrix[${i}].Rating" class="form-control form-control-sm" min="0" max="5" /></td>

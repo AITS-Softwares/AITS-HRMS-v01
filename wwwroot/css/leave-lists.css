@@ -1,0 +1,33 @@
+.leave-record-page { max-width:1500px; min-width:0; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.leave-record-page .list-header,.leave-record-page .allocation-hero { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:16px; padding:22px 24px!important; margin-bottom:20px; border-radius:8px!important; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b)!important; color:#fff; }
+.leave-record-page h4 { margin:0; color:#fff; font-size:24px; font-weight:750; }
+.leave-record-page .allocation-hero small { display:block; margin-bottom:5px; color:#9bd5df; font-size:11px; font-weight:700; letter-spacing:.04em; }
+.leave-record-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.leave-record-page .btn { padding:8px 12px; border-radius:6px; font-size:13px; font-weight:650; }
+.leave-record-page .btn-warning,.leave-record-page .allocation-add { border:1px solid #fff; background:#fff; color:#08736f; }
+.leave-record-page .list-body,.leave-record-page .allocation-card { padding:20px!important; border:1px solid #cde1e8!important; border-radius:8px!important; background:#fff; box-shadow:none!important; }
+.leave-filters { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)) auto auto; align-items:end; gap:10px; margin-bottom:20px; }
+.leave-filters label { display:block; margin-bottom:6px; color:#375d72; font-size:12px; font-weight:650; }
+.leave-filters input,.leave-filters select,.leave-record-page .form-control { width:100%; min-height:38px; padding:8px 10px; border:1px solid #bfd7e1; border-radius:6px; background:#fff; color:#21495e; font-size:13px; }
+.leave-filters input:focus,.leave-filters select:focus,.leave-record-page .form-control:focus { outline:0; border-color:#087f7b; box-shadow:0 0 0 3px #00898018; }
+.leave-record-page .table { min-width:740px; margin-bottom:0; }
+.leave-record-page .table th { padding:13px 16px; border:0; background:#174861; color:#fff; font-size:11px; font-weight:750; text-transform:uppercase; white-space:nowrap; letter-spacing:.03em; }
+.leave-record-page .table td { padding:14px 16px; border-color:#e4edf1; color:#274b60; font-size:13px; }
+.leave-record-page .table tbody tr { cursor:pointer; }
+.leave-record-page .table tbody tr:nth-child(even) td { --bs-table-bg:#f7fafc; background:#f7fafc; }
+.leave-record-page .table tbody tr:hover td { --bs-table-bg-state:#f0faf8; background:#f0faf8; }
+.leave-record-page .badge { border-radius:5px; padding:5px 9px; background:#e7f2f6!important; color:#375d72; font-size:11px; }
+.leave-record-page .btn-outline-dark,.leave-record-page .btn-outline-secondary { border-color:#bfd7e1; color:#087f7b; }
+.leave-record-page .btn-outline-dark:hover,.leave-record-page .btn-outline-secondary:hover { border-color:#087f7b; background:#087f7b; color:#fff; }
+.leave-sort-button { width:38px; height:38px; border:1px solid #bfd7e1; border-radius:6px; background:#edf8f7; color:#087f7b; font-size:19px; font-weight:750; }
+.leave-sort-button.active { background:#087f7b; color:#fff; }
+.leave-pagination,.allocation-pages { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:6px; margin-top:18px; color:#688391; font-size:12px; }
+.leave-pagination button,.allocation-pages button { padding:6px 10px; border:1px solid #bfd7e1; border-radius:5px; background:#fff; color:#375d72; font-size:12px; font-weight:650; }
+.leave-pagination button.active,.allocation-pages button.active { border-color:#087f7b; background:#087f7b; color:#fff; }
+.leave-pagination button:disabled,.allocation-pages button:disabled { opacity:.45; cursor:not-allowed; }
+.leave-page-summary,.allocation-summary { margin-right:auto; }
+.leave-record-page .form-check-input:checked { border-color:#087f7b; background-color:#087f7b; }
+.leave-record-page .alert { margin-top:16px; font-size:13px; }
+.leave-record-page a:focus-visible,.leave-record-page button:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
+@media(max-width:1050px) { .leave-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .leave-record-page { padding:14px; } .leave-record-page .list-header,.leave-record-page .allocation-hero { padding:18px!important; } .leave-record-page .list-body,.leave-record-page .allocation-card { padding:14px!important; } .leave-filters { grid-template-columns:1fr; } .leave-page-summary,.allocation-summary { flex-basis:100%; } }

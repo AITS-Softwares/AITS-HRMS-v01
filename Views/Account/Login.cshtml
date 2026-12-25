@@ -1,10 +1,11 @@
-﻿@model Erp_Aits.Models.LoginModel
+@model Erp_Aits.Models.LoginModel
 
 @inject IConfiguration Configuration
 
 @{
     ViewData["Title"] = "Login";
     Layout = null;
+    var isUserLogin = ViewData["ActiveLoginTab"] as string == "user";
 }
 
 <!DOCTYPE html>
@@ -513,12 +514,12 @@
 
             <!-- Login Type Tabs -->
             <div class="login-tabs" role="tablist">
-                <button class="login-tab active" id="companyTab" data-login-type="company" role="tab">
+                <button class="login-tab @(isUserLogin ? "" : "active")" id="companyTab" data-login-type="company" role="tab" aria-selected="@(!isUserLogin ? "true" : "false")">
                     <i class="fas fa-building"></i>
                     <span>Company</span>
                     <span class="badge company">Business</span>
                 </button>
-                <button class="login-tab" id="userTab" data-login-type="user" role="tab">
+                <button class="login-tab @(isUserLogin ? "active" : "")" id="userTab" data-login-type="user" role="tab" aria-selected="@(isUserLogin ? "true" : "false")">
                     <i class="fas fa-user"></i>
                     <span>User</span>
                     <span class="badge user">Employee</span>
@@ -526,7 +527,7 @@
             </div>
 
             <!-- Company Login Panel -->
-            <div class="login-panel active" id="companyPanel" role="tabpanel">
+            <div class="login-panel @(isUserLogin ? "" : "active")" id="companyPanel" role="tabpanel">
                 <form asp-action="CompanyLogin" method="post" id="companyLoginForm" novalidate>
                     @Html.AntiForgeryToken()
 
@@ -536,10 +537,10 @@
                     <input type="hidden" name="LoginType" value="company" />
 
                     <div class="mb-3">
-                        <label asp-for="Email" class="form-label">
+                        <label asp-for="Email" for="companyEmail" class="form-label">
                             <i class="fas fa-envelope"></i> Company Email
                         </label>
-                        <input asp-for="Email" class="form-control"
+                        <input asp-for="Email" id="companyEmail" class="form-control"
                                placeholder="Enter company email"
                                autocomplete="username" required />
                         <span asp-validation-for="Email" class="text-danger"></span>
@@ -577,7 +578,7 @@
             </div>
 
             <!-- User Login Panel -->
-            <div class="login-panel" id="userPanel" role="tabpanel">
+            <div class="login-panel @(isUserLogin ? "active" : "")" id="userPanel" role="tabpanel">
                 <form asp-action="UserLogin" method="post" id="userLoginForm" novalidate>
                     @Html.AntiForgeryToken()
 
@@ -587,10 +588,10 @@
                     <input type="hidden" name="LoginType" value="user" />
 
                     <div class="mb-3">
-                        <label asp-for="Email" class="form-label">
+                        <label asp-for="Email" for="userEmail" class="form-label">
                             <i class="fas fa-envelope"></i> User Email
                         </label>
-                        <input asp-for="Email" class="form-control"
+                        <input asp-for="Email" id="userEmail" class="form-control"
                                placeholder="Enter user email"
                                autocomplete="username" required />
                         <span asp-validation-for="Email" class="text-danger"></span>
@@ -666,17 +667,13 @@
                 if (tabType === 'company') {
                     companyTab.classList.add('active');
                     companyPanel.classList.add('active');
-                    // Clear user form errors
-                    clearFormErrors('userLoginForm');
                 } else {
                     userTab.classList.add('active');
                     userPanel.classList.add('active');
-                    // Clear company form errors
-                    clearFormErrors('companyLoginForm');
                 }
 
-                // Clear any validation errors
-                clearAllErrors();
+                companyTab.setAttribute('aria-selected', String(tabType === 'company'));
+                userTab.setAttribute('aria-selected', String(tabType === 'user'));
             }
 
             // Tab click handlers
@@ -713,9 +710,7 @@
                 showLoading('companyLoginButton');
             });
 
-            document.getElementById('userLoginForm').addEventListener('submit', function(e) {
-                showLoading('userLoginButton');
-            });
+
 
             function showLoading(buttonId) {
                 var button = document.getElementById(buttonId);
@@ -767,20 +762,7 @@
             // ============================================================
             // AUTO-DISMISS ALERTS
             // ============================================================
-            setTimeout(function() {
-                var alerts = document.querySelectorAll('.alert');
-                alerts.forEach(function(alert) {
-                    var closeButton = alert.querySelector('.btn-close');
-                    if (closeButton) {
-                        var bsAlert = bootstrap.Alert.getInstance(alert);
-                        if (bsAlert) {
-                            bsAlert.close();
-                        } else {
-                            alert.style.display = 'none';
-                        }
-                    }
-                });
-            }, 5000);
+
 
             // ============================================================
             // REAL-TIME VALIDATION
@@ -811,7 +793,7 @@
                         var form = activePanel.querySelector('form');
                         if (form) {
                             e.preventDefault();
-                            form.submit();
+                            form.requestSubmit();
                         }
                     }
                 }
@@ -847,5 +829,6 @@
             console.log('ERP Login page with Company/User tabs loaded successfully');
         });
     </script>
+<script src="~/js/user-login.js" asp-append-version="true"></script>
 </body>
 </html>

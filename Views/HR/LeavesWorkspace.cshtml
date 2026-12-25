@@ -4,45 +4,49 @@
     int? allocations = ViewBag.LeaveAllocationCount;
 }
 <style>
-    .leave-workspace { --ink: #19354c; --teal: #087f7b; --sky: #eaf5fb; color: var(--ink); max-width: 1440px; margin: 0 auto; padding: 8px 0 32px; }
+    .leave-workspace { --ink: #19354c; --teal: #087f7b; --sky: #eaf5fb; color: var(--ink); max-width: 1480px; min-width:0; margin: 0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); }
     .leave-banner { align-items: center; background: linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%); border: 0; border-radius: 8px; box-shadow: 0 12px 26px rgba(21,59,91,.16); color: #fff; display: flex; gap: 24px; justify-content: space-between; padding: 22px 24px; }
     .leave-banner__eyebrow { color: #9bd5df; font-size: .75rem; font-weight: 700; letter-spacing: .08em; margin: 0 0 6px; text-transform: uppercase; }
     .leave-banner h4 { color: #fff; font-size: 1.7rem; margin: 0; }
-    .leave-banner__summary { background: #fff; border: 1px solid #fff; border-radius: 6px; color: #153b5b; font-size: .9rem; font-weight: 700; padding: 10px 14px; white-space: nowrap; }
+    .leave-banner__summary { margin:8px 0 0; color:#d4edf1; font-size:13px; }
     .leave-section { margin-top: 30px; }
     .leave-section__title { color: var(--ink); font-size: 1.1rem; font-weight: 700; margin: 0 0 12px; }
-    .leave-shortcuts { background: rgba(255,255,255,.9); border: 1px solid #c9dce8; border-radius: 8px; display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; }
-    .leave-shortcut { align-items: center; background: #fff; border: 1px solid #c9dce8; border-radius: 6px; color: var(--ink); display: inline-flex; font-weight: 700; gap: 10px; min-height: 48px; padding: 10px 14px; text-decoration: none; transition: background-color .16s ease, border-color .16s ease, transform .16s ease; }
+    .leave-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .leave-shortcut { align-items: center; background: #fff; border: 1px solid #c9dce8; border-radius: 8px; color: var(--ink); display:grid; grid-template-columns:auto minmax(0,1fr) auto; font-weight:700; font-size:14px; gap:12px; min-height:88px; padding:18px; text-decoration:none; transition:background-color .16s ease,border-color .16s ease; }
+    .leave-shortcut__icon { display:grid; place-items:center; width:36px; height:36px; border-radius:7px; background:#e2f2f0; color:#087f7b; font-size:16px; }
     .leave-shortcut:hover { background: #f5fcfb; border-color: var(--teal); color: #075b58; transform: translateY(-1px); }
-    .leave-shortcut__badge { background: #fff0d6; border-radius: 999px; color: #9a5700; font-size: .76rem; font-weight: 700; padding: 4px 8px; }
-    .leave-grid { display: grid; gap: 18px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .leave-panel { background: #fff; border: 1px solid #c7dce7; border-radius: 8px; min-height: 225px; overflow: hidden; }
+    .leave-shortcut__badge { background:#e2f2f0; border:1px solid #c9e3e1; border-radius:5px; color:#08736f; font-size:11px; font-weight:750; padding:4px 7px; white-space:nowrap; }
+    .leave-grid { display:grid; align-items:start; gap:18px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .leave-panel { background:#fff; border:1px solid #c7dce7; border-radius:8px; overflow:hidden; }
     .leave-panel--setup { border-top: 4px solid #2383ba; } .leave-panel--allocation { border-top: 4px solid #087c78; } .leave-panel--application { border-top: 4px solid #d28720; } .leave-panel--reports { border-top: 4px solid #7a5fb8; }
     .leave-panel__title { align-items: center; background: #f7fbfd; border-bottom: 1px solid #d9e6ed; display: flex; font-size: 1rem; font-weight: 700; margin: 0; min-height: 58px; padding: 0 18px; }
     .leave-panel--allocation .leave-panel__title { background: #f1faf7; } .leave-panel--application .leave-panel__title { background: #fff8ed; } .leave-panel--reports .leave-panel__title { background: #f7f4fd; }
     .leave-panel__links { list-style: none; margin: 0; padding: 8px 18px; } .leave-panel__links li + li { border-top: 1px solid #e6eef2; }
     .leave-panel__links a { align-items: center; color: #245d82; display: flex; font-size: .94rem; gap: 10px; min-height: 44px; padding: 7px 0; text-decoration: none; }
-    .leave-panel__links a::after { content: ">"; font-weight: 700; margin-left: auto; } .leave-panel__links a:hover { color: var(--teal); }
+    .leave-panel__links a::after { content:"\f061"; font-family:"Font Awesome 6 Free"; font-size:10px; font-weight:900; margin-left:auto; color:#6a8b9d; } .leave-panel__links a:hover { color: var(--teal); }
+    .leave-workspace a:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
     @@media (max-width: 900px) { .leave-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @@media (max-width: 640px) { .leave-workspace { padding-bottom: 20px; } .leave-banner { align-items: flex-start; flex-direction: column; padding: 20px; } .leave-banner h4 { font-size: 1.4rem; } .leave-banner__summary { white-space: normal; } .leave-grid { grid-template-columns: 1fr; } .leave-panel { min-height: 0; } }
+    @@media (max-width:640px) { .leave-workspace { padding:14px; } .leave-banner { padding:20px; } .leave-banner h4 { font-size:1.4rem; } .leave-grid,.leave-shortcuts { grid-template-columns:1fr; } }
 </style>
 
 <main class="leave-workspace">
-<section class="leave-banner"><div><p class="leave-banner__eyebrow">HRMS / Leave management</p><h4>Leaves</h4></div><div class="leave-banner__summary">Manage leave setup, allocations, and requests</div></section>
+<section class="leave-banner"><div><p class="leave-banner__eyebrow">HRMS / Leave management</p><h4>Leaves</h4><p class="leave-banner__summary">Manage leave setup, allocations, and requests.</p></div></section>
 
 @if (!openApplications.HasValue || !allocations.HasValue)
 {
-    <div class="alert alert-warning mt-3" role="alert">Some leave counts could not be loaded from ERPNext. Check the connection and read permissions, then refresh.</div>
+    <div class="alert alert-warning mt-3" role="alert">Some leave counts are temporarily unavailable. Please refresh the page to try again.</div>
 }
 
 <section class="leave-section">
 <h5 class="leave-section__title">Your Shortcuts</h5>
 <div class="leave-shortcuts">
     <a href="@Url.Action("LeaveApplications", "HR")" class="leave-shortcut">
+        <i class="fas fa-calendar-check leave-shortcut__icon" aria-hidden="true"></i>
         <span>Leave Application</span>
         <span class="leave-shortcut__badge">@(openApplications.HasValue ? openApplications.Value.ToString("N0") + " Open" : "Unavailable")</span>
     </a>
     <a href="@Url.Action("LeaveAllocation", "HR")" class="leave-shortcut">
+        <i class="fas fa-calendar-alt leave-shortcut__icon" aria-hidden="true"></i>
         <span>Leave Allocation</span>
         <span class="leave-shortcut__badge">@(allocations?.ToString("N0") ?? "Unavailable")</span>
     </a>

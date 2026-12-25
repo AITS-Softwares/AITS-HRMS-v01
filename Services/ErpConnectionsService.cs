@@ -104,7 +104,12 @@ public sealed class ErpConnectionsService(ErpNextService erp, ErpConnectionsCata
                 doctype = p.Definition.Doctype,
                 count = Number(badgeRows.FirstOrDefault(row => row.Value<string>("doctype") == p.Definition.Doctype)?["count"]),
                 openCount = Number(badgeRows.FirstOrDefault(row => row.Value<string>("doctype") == p.Definition.Doctype)?["open_count"]),
-                listUrl = ListUrl(p, Dashboard(meta), source.Context, source.Document),
+                listUrl = source.Context.Doctype == "Payroll Entry" && p.Definition.Doctype == "Salary Slip"
+                    ? "/HR/SalarySlip?payrollEntry=" + Uri.EscapeDataString(source.Context.Name)
+                    : source.Context.Doctype == "Payroll Entry" && p.Definition.Doctype == "Journal Entry"
+                    ? "/HR/JournalEntry?referenceType=Payroll%20Entry&referenceName=" + Uri.EscapeDataString(source.Context.Name)
+                    : (p.Definition.Doctype == "Journal Entry" ? "/HR/JournalEntry?connectionsFrom=" : "/Connections/Records?token=")
+                        + Uri.EscapeDataString(token) + "&type=" + Uri.EscapeDataString(p.Definition.Doctype),
                 createUrl = p.CreateAction == null || !source.Actor.IsAdmin ? null : "/" + p.Controller + "/" + p.CreateAction
                     + "?connectionsFrom=" + Uri.EscapeDataString(token) + "&connectionType=" + Uri.EscapeDataString(p.Definition.Doctype)
             }) })
@@ -125,6 +130,12 @@ public sealed class ErpConnectionsService(ErpNextService erp, ErpConnectionsCata
         else if (internalLink is JArray fields && fields.Count == 2)
             names.AddRange((source.Document[fields[0]!.ToString()] as JArray ?? []).Select(row => row.Value<string>(fields[1]!.ToString()) ?? "").Where(n => n.Length > 0));
         var filters = new JArray();
+        if (type == "Journal Entry" && source.Context.Doctype == "Payroll Entry")
+        {
+            filters.Add(new JArray("Journal Entry Account", "reference_type", "=", source.Context.Doctype));
+            filters.Add(new JArray("Journal Entry Account", "reference_name", "=", source.Context.Name));
+            return (source.Context, page, filters);
+        }
         if (names.Count > 0) filters.Add(new JArray("name", "in", new JArray(names.Distinct())));
         else
         {
@@ -159,8 +170,19 @@ public sealed class ErpConnectionsService(ErpNextService erp, ErpConnectionsCata
         }
         return new { values };
     }
+    public async Task<ConnectedRecords> RecordsAsync(HttpContext http, string token, string type)
+    {
+        var relation = await RelatedAsync(http, token, type);
+        var fields = type == "Journal Entry"
+            ? "[\"name\",\"title\",\"company\",\"voucher_type\",\"docstatus\",\"posting_date\",\"total_debit\",\"cheque_no\"]"
+            : "[\"name\",\"docstatus\",\"modified\"]";
+        var rows = await new ErpNextListReader(erp.GetAsync).ReadAsync(type, fields, relation.Filters, distinctNames: true);
+        return new(relation.Context, relation.Page, rows);
+    }
     private static string ListUrl(ErpConnectionPage page, JObject dashboard, ErpConnectionsContext source, JObject document)
     {
+        if (source.Doctype == "Payroll Entry" && page.Definition.Doctype == "Salary Slip")
+            return "/HR/SalarySlip?payrollEntry=" + Uri.EscapeDataString(source.Name);
         var values = new Dictionary<string, string>();
         var field = dashboard["non_standard_fieldnames"]?[page.Definition.Doctype]?.ToString() ?? dashboard.Value<string>("fieldname");
         void Add(string? name, string? value)

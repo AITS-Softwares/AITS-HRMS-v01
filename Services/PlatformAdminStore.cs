@@ -300,8 +300,8 @@ public sealed class PlatformAdminStore(IConfiguration configuration, IDataProtec
         using var cmd=new SqlCommand("INSERT dbo.PlatformAudit(CompanyId,Actor,Action,BeforeValue,AfterValue,Reason) VALUES(@Company,@Actor,@Action,@Before,@After,@Reason)",c,tx);
         cmd.Parameters.AddWithValue("@Company",(object?)companyId??DBNull.Value);cmd.Parameters.AddWithValue("@Actor",actor);
         cmd.Parameters.AddWithValue("@Action",action);
-        cmd.Parameters.AddWithValue("@Before",JsonSerializer.Serialize(before));
-        cmd.Parameters.AddWithValue("@After",JsonSerializer.Serialize(after));
+        cmd.Parameters.AddWithValue("@Before",PlatformAuditValue.Serialize(before));
+        cmd.Parameters.AddWithValue("@After",PlatformAuditValue.Serialize(after));
         cmd.Parameters.AddWithValue("@Reason",reason.Trim());cmd.ExecuteNonQuery();
     }
 

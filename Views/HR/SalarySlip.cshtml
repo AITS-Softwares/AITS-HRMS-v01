@@ -10,34 +10,34 @@
 <link rel="stylesheet" href="~/css/salary-slip.css" asp-append-version="true" />
 <div class="salary-slips">
     <header class="salary-slips__header">
-        <div><span class="salary-slips__eyebrow">Payroll workspace</span><h1>Salary Slips</h1><p>Review employee salary slips and payroll details.</p></div>
+        <div><span class="salary-slips__eyebrow">HRMS / Payroll</span><h1>Salary Slips</h1><p>Review employee salary slips and payroll details.</p></div>
         <div class="salary-slips__actions">
             <a asp-controller="HR" asp-action="Payroll" class="salary-slips__button salary-slips__button--secondary">Back to Payroll</a>
             <a asp-controller="HR" asp-action="CreateSalarySlip" class="salary-slips__button">+ Add Salary Slip</a>
         </div>
     </header>
-    @if (!string.IsNullOrWhiteSpace(loadError)) { <div class="alert alert-danger" role="alert">@loadError</div> }
     @if (TempData["Success"] != null) { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
     <section class="salary-slips__panel" aria-label="Search Salary Slips">
-        <div class="salary-slips__section-heading"><h2>Find salary slips</h2><a asp-controller="HR" asp-action="SalarySlip">Clear filters</a></div>
-        <form id="salarySlipFilterForm" method="get" asp-controller="HR" asp-action="SalarySlip">
+        <div class="salary-slips__section-heading"><h2><i class="fas fa-filter" aria-hidden="true"></i> Filter salary slips</h2><a asp-controller="HR" asp-action="SalarySlip" id="salarySlipFilterReset">Clear filters</a></div>
+        <form id="salarySlipFilterForm" method="get" asp-controller="HR" asp-action="SalarySlip" data-live-filter="off">
             <div class="salary-slips__filters">
                 <label>Salary Slip ID<input type="search" name="id" placeholder="Search slip ID" value="@Context.Request.Query["id"]" /></label>
+                <label>Payroll Entry<input type="search" name="payrollEntry" placeholder="Exact payroll entry ID" value="@Context.Request.Query["payrollEntry"]" /></label>
                 <label>Employee ID<input type="search" name="employee" placeholder="Search employee ID" value="@Context.Request.Query["employee"]" /></label>
                 <label>Employee name<input type="search" name="employeeName" placeholder="Search employee name" value="@Context.Request.Query["employeeName"]" /></label>
                 <label>Company<input type="search" name="company" placeholder="Search company" value="@Context.Request.Query["company"]" /></label>
                 <label>Department<input type="search" name="department" placeholder="Search department" value="@Context.Request.Query["department"]" /></label>
                 <label>Branch<input type="search" name="branch" placeholder="Search branch" value="@Context.Request.Query["branch"]" /></label>
                 <label>Salary structure<input type="search" name="salaryStructure" placeholder="Search salary structure" value="@Context.Request.Query["salaryStructure"]" /></label>
-                <div class="salary-slips__filter-action"><button type="submit" class="salary-slips__button">Search</button></div>
             </div>
         </form>
+        <div id="salarySlipFilterError" class="alert alert-warning m-3" role="alert" hidden>The list could not be updated. Please try again.</div>
     </section>
-    <section class="salary-slips__panel" aria-label="Salary Slip list">
-        <div class="salary-slips__section-heading"><div><h2>Salary slips <span class="salary-slips__count">@slips.Count</span></h2><p>Latest 100 matching records · Updated most recently first</p></div><a href="@Context.Request.Path@Context.Request.QueryString" class="salary-slips__refresh" aria-label="Refresh Salary Slips">↻ Refresh</a></div>
+    <section id="salarySlipResults" class="salary-slips__panel" aria-label="Salary Slip list" aria-live="polite" data-load-failed="@(!string.IsNullOrWhiteSpace(loadError) ? "true" : "false")">
+        <div class="salary-slips__section-heading"><div><h2>Salary slips <span class="salary-slips__count">@(!string.IsNullOrWhiteSpace(loadError) ? "Unavailable" : slips.Count.ToString("N0"))</span></h2><p>@(string.IsNullOrWhiteSpace(Context.Request.Query["payrollEntry"]) ? "Latest 100 matching records" : "All matching payroll records") · Updated most recently first</p></div><a href="@Context.Request.Path@Context.Request.QueryString" class="salary-slips__refresh" aria-label="Refresh Salary Slips">↻ Refresh</a></div>
         @if (!string.IsNullOrWhiteSpace(loadError))
         {
-            <div class="salary-slips__empty"><h3>Salary slips are unavailable</h3><p>Review the error above and refresh to try again.</p></div>
+            <div class="salary-slips__empty"><h3>Salary slips are unavailable</h3><p>Please refresh the page to try again.</p></div>
         }
         else if (slips.Any())
         {
@@ -49,7 +49,7 @@
                     {
                         var statusClass = slip.Status == "Submitted" ? "submitted" : slip.Status == "Cancelled" ? "cancelled" : slip.Status == "Draft" ? "draft" : "other";
                         <tr>
-                            <td><a asp-controller="HR" asp-action="SalarySlipDetails" asp-route-id="@slip.Name" class="salary-slips__id">@slip.Name</a></td>
+                            <td><a asp-controller="HR" asp-action="SalarySlipDetails" asp-route-id="@slip.Name" asp-route-returnUrl="@(Context.Request.Path + Context.Request.QueryString)" class="salary-slips__id">@slip.Name</a></td>
                             <td><span class="salary-slips__employee">@slip.EmployeeName</span><small class="salary-slips__employee-id">@slip.Employee</small></td>
                             <td class="salary-slips__company" title="@slip.Company">@slip.Company</td>
                             <td>@slip.SalaryStructure</td>
@@ -69,3 +69,4 @@
         }
     </section>
 </div>
+<script src="~/js/salary-slip-filters.js" asp-append-version="true"></script>

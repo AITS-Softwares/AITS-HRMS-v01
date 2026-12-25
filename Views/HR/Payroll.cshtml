@@ -1,3 +1,4 @@
+@model Erp_Aits.Models.PayrollDraftCounts
 @{
     ViewBag.Title = "Payroll";
 }
@@ -10,8 +11,40 @@
     <section class="payroll-hub__shortcuts">
         <div class="payroll-hub__section-heading"><div><span>Quick Access</span><h5>Payroll work</h5></div></div>
         <div class="payroll-hub__shortcut-grid">
-            <a asp-controller="HR" asp-action="PayrollEntry" asp-route-id="" class="payroll-shortcut payroll-shortcut--blue"><span class="payroll-shortcut__icon"><i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i></span><span class="payroll-shortcut__content"><strong>Payroll Entry</strong><small>Prepare and process payroll</small></span><i class="fa-solid fa-arrow-right payroll-shortcut__arrow" aria-hidden="true"></i></a>
-            <a asp-controller="HR" asp-action="SalarySlip" asp-route-id="" class="payroll-shortcut payroll-shortcut--teal"><span class="payroll-shortcut__icon"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span><span class="payroll-shortcut__content"><strong>Salary Slips</strong><small>Review employee salary details</small></span><i class="fa-solid fa-arrow-right payroll-shortcut__arrow" aria-hidden="true"></i></a>
+            <a asp-controller="HR" asp-action="PayrollEntry" asp-route-id="" class="payroll-shortcut payroll-shortcut--blue">
+                <span class="payroll-shortcut__icon"><i class="fa-solid fa-money-check-dollar" aria-hidden="true"></i></span>
+                <span class="payroll-shortcut__content">
+                    <strong>Payroll Entry
+                        @if (Model.PayrollEntries is int PayrollEntryCount)
+                        {
+                            <span class="payroll-shortcut__count payroll-shortcut__draft">@PayrollEntryCount.ToString("N0") Draft</span>
+                        }
+                        else
+                        {
+                            <small>Draft count unavailable</small>
+                        }
+                    </strong>
+                    <small>Prepare and process payroll</small>
+                </span>
+                <i class="fa-solid fa-arrow-right payroll-shortcut__arrow" aria-hidden="true"></i>
+            </a>
+            <a asp-controller="HR" asp-action="SalarySlip" asp-route-id="" class="payroll-shortcut payroll-shortcut--teal">
+                <span class="payroll-shortcut__icon"><i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i></span>
+                <span class="payroll-shortcut__content">
+                    <strong>Salary Slips
+                        @if (Model.SalarySlips is int SalarySlipCount)
+                        {
+                            <span class="payroll-shortcut__count payroll-shortcut__draft">@SalarySlipCount.ToString("N0") Draft</span>
+                        }
+                        else
+                        {
+                            <small>Draft count unavailable</small>
+                        }
+                    </strong>
+                    <small>Review employee salary details</small>
+                </span>
+                <i class="fa-solid fa-arrow-right payroll-shortcut__arrow" aria-hidden="true"></i>
+            </a>
             <a asp-controller="HR" asp-action="SalaryRegister" asp-route-id="" class="payroll-shortcut payroll-shortcut--gold"><span class="payroll-shortcut__icon"><i class="fa-solid fa-table-list" aria-hidden="true"></i></span><span class="payroll-shortcut__content"><strong>Salary Register</strong><small>View payroll reports</small></span><i class="fa-solid fa-arrow-right payroll-shortcut__arrow" aria-hidden="true"></i></a>
         </div>
     </section>

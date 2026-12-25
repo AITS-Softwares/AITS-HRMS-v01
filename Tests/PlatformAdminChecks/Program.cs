@@ -8,6 +8,14 @@ using Microsoft.AspNetCore.Identity;
 var passed=0;
 void Check(bool condition,string label){if(!condition)throw new Exception(label);Console.WriteLine("PASS: "+label);passed++;}
 
+foreach (var value in new[] { "", "Revision 1", "Quotes: \"value\"\nUnicode: é" })
+{
+    using var audit = System.Text.Json.JsonDocument.Parse(PlatformAuditValue.Serialize(value));
+    Check(audit.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object &&
+        audit.RootElement.GetProperty("value").GetString() == value,
+        "Audit values use a JSON object and preserve their text for SQL ISJSON constraints");
+}
+
 Check(PlatformAdminStore.Scheme=="HRMS.PlatformAdmin","Super-admin authentication uses the HRMS-only scheme");
 Check(PlatformAdminStore.Role=="HRMS.PlatformSuperAdmin","Super-admin authorization uses the HRMS-only role");
 

@@ -6,6 +6,84 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../wwwroot/js/payroll-entry-actions.js'), 'utf8');
 const approvalSource = fs.readFileSync(path.join(__dirname, '../../wwwroot/js/approval-workflows.js'), 'utf8');
 const payrollDetailSource = fs.readFileSync(path.join(__dirname, '../../Views/HR/CreateSalaryRegister.cshtml'), 'utf8');
+test('native payroll buttons replace Actions only when no custom workflow is configured', () => {
+    const start = approvalSource.indexOf('                showMessage(processingMessage);');
+    const end = approvalSource.indexOf("                panel.querySelector('.wf-pending')", start);
+    for (const configured of [false, true]) {
+        for (const queued of [false, true]) {
+            const nativeButton = { hidden: true };
+            const trigger = {};
+            vm.runInNewContext(approvalSource.slice(start, end), {
+                result: { configured, canProcess: true, docStatus: 1, processingStatus: queued ? 'Queued' : 'Submitted' },
+                panel: { dataset: { module: 'Payroll Entry' } }, trigger, state: {},
+                showMessage() {}, processingMessage: '',
+                document: { querySelectorAll: () => [nativeButton] }
+            });
+            assert.equal(trigger.hidden, !configured);
+            assert.equal(nativeButton.hidden, configured || queued);
+        }
+    }
+});
+test('payroll Actions follow native document stages and preserve workflow transitions', () => {
+    const context = {};
+    const start = approvalSource.indexOf('    function payrollProcessingActionVisible');
+    const end = approvalSource.indexOf('    document.querySelectorAll', start);
+    vm.runInNewContext(approvalSource.slice(start, end) + '\nglobalThis.visible = payrollProcessingActionVisible;', context);
+    const visible = context.visible;
+    const draft = { configured: false, docStatus: 0, salarySlipsCreated: false, salarySlipsSubmitted: false };
+    assert.equal(visible('submit-entry', draft), false);
+    assert.equal(visible('submit-entry', { ...draft, configured: true }), false);
+    assert.equal(visible('submit-slips', draft), false);
+    const submitted = { ...draft, docStatus: 1 };
+    assert.equal(visible('create-slips', submitted), false);
+    assert.equal(visible('create-slips', { ...submitted, processingStatus: 'Failed' }), true);
+    assert.equal(visible('cancel-entry', submitted), false);
+    assert.equal(visible('cancel-entry', { ...submitted, configured: true }), false);
+    assert.equal(visible('submit-slips', { ...submitted, salarySlipsCreated: true }), true);
+    assert.equal(visible('create-slips', { ...submitted, salarySlipsCreated: true }), false);
+    assert.equal(visible('payout', { ...submitted, salarySlipsSubmitted: true }), true);
+    assert.equal(visible('submit-slips', { ...submitted, salarySlipsCreated: true, salarySlipsSubmitted: true }), false);
+    for (const kind of ['submit-entry', 'cancel-entry', 'create-slips', 'submit-slips', 'payout']) {
+        assert.equal(visible(kind, { ...submitted, docStatus: 2 }), false);
+        assert.equal(visible(kind, { ...submitted, processingStatus: 'Queued' }), false);
+    }
+});
+
+test('payroll details enables salary slip creation only for checked employees', () => {
+    function control() {
+        return { checked: false, disabled: false, textContent: '', handlers: {},
+            addEventListener(event, handler) { this.handlers[event] = handler; },
+            change() { this.handlers.change(); } };
+    }
+    const selectAll = control();
+    const createSlips = control();
+    const removeEmployees = control();
+    const employees = [control(), control()];
+    const nodes = { selectAllPayrollEmployees: selectAll, createSalarySlipsButton: createSlips,
+        deletePayrollEmployeesButton: removeEmployees };
+    const start = payrollDetailSource.indexOf('        const selectAllPayrollEmployees =');
+    const end = payrollDetailSource.lastIndexOf('    })();');
+    assert.ok(start >= 0 && end > start);
+    vm.runInNewContext(payrollDetailSource.slice(start, end), {
+        document: { getElementById: id => nodes[id], querySelectorAll: () => employees }
+    });
+    assert.equal(createSlips.disabled, true);
+    assert.equal(removeEmployees.disabled, true);
+    employees[0].checked = true;
+    employees[0].change();
+    assert.equal(createSlips.disabled, false);
+    assert.equal(createSlips.textContent, 'Create Salary Slip (1)');
+    assert.equal(selectAll.indeterminate, true);
+    selectAll.checked = true;
+    selectAll.change();
+    assert.ok(employees.every(employee => employee.checked));
+    assert.equal(createSlips.textContent, 'Create Salary Slip (2)');
+    selectAll.checked = false;
+    selectAll.change();
+    assert.ok(employees.every(employee => !employee.checked));
+    assert.equal(createSlips.disabled, true);
+    assert.equal(removeEmployees.disabled, true);
+});
 
 function setup() {
     function element(extra = {}) {
@@ -108,7 +186,20 @@ test('payroll employee selection does not trigger the unsaved-form approval guar
     assert.match(approvalSource, /\.payroll-employee-select,#selectAllPayrollEmployees/);
     assert.match(approvalSource, /snapshot\.canSelectPayrollEmployees/);
     assert.match(approvalSource, /#keepPayrollEmployeesButton,#deletePayrollEmployeesButton/);
-    assert.doesNotMatch(payrollDetailSource, /getEmployeesButton\.textContent\s*=\s*'Save'/);
-    assert.match(payrollDetailSource, /Keep Selected Employees/);
-    assert.match(payrollDetailSource, /Pending Review/);
+    const getEmployees = { textContent: 'Get Employees', dataset: {}, hasFormAction: true,
+        removeAttribute(name) { if (name === 'formaction') this.hasFormAction = false; } };
+    const form = { handlers: {}, addEventListener(event, handler) { this.handlers[event] = handler; } };
+    const start = payrollDetailSource.indexOf('        const getEmployeesButton =');
+    const end = payrollDetailSource.indexOf('        const selectAllPayrollEmployees =', start);
+    assert.ok(start >= 0 && end > start);
+    vm.runInNewContext(payrollDetailSource.slice(start, end), {
+        document: { getElementById: id => id === 'getEmployeesButton' ? getEmployees : null,
+            querySelector: () => form }
+    });
+    form.handlers.change({ target: { matches: () => true } });
+    assert.equal(getEmployees.textContent, 'Get Employees');
+    assert.equal(getEmployees.hasFormAction, true);
+    form.handlers.input({ target: { matches: () => false } });
+    assert.equal(getEmployees.textContent, 'Save');
+    assert.equal(getEmployees.hasFormAction, false);
 });

@@ -1,0 +1,39 @@
+@model Erp_Aits.Models.LifecycleRecordsViewModel
+@{
+    ViewBag.Title = Model.Title;
+}
+<link rel="stylesheet" href="~/css/employee-lifecycle.css" asp-append-version="true" />
+<main class="lifecycle-page">
+    <header class="lifecycle-header">
+        <div><small>HRMS / Employee Lifecycle</small><h4>@Model.Title</h4></div>
+        <a href="@Url.Action("EmployeeLifecycle", "HR")" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left"></i> Back to Employee Lifecycle</a>
+    </header>
+    <form method="get" class="lifecycle-period-filter" data-live-filter="off">
+        <input type="hidden" name="section" value="@Model.Section" />
+        <label>From <input type="date" name="fromDate" value="@Model.FromDate.ToString("yyyy-MM-dd")" class="form-control" required /></label>
+        <label>To <input type="date" name="toDate" value="@Model.ToDate.ToString("yyyy-MM-dd")" class="form-control" required /></label>
+        <button class="btn btn-primary" type="submit">Apply</button>
+    </form>
+    @if (Model.Rows == null)
+    {
+        <div class="alert alert-warning" role="alert">This list is temporarily unavailable. Please try again.</div>
+    }
+    else
+    {
+        <div class="lifecycle-table-wrap">
+            <table class="table mb-0">
+                <thead><tr><th>@(Model.Section == "training" ? "Event" : "Employee")</th><th>Date</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var row in Model.Rows)
+                    {
+                        <tr><td>@row.Name</td><td>@row.Date.ToString("dd MMM yyyy")</td><td>@row.Status</td></tr>
+                    }
+                    @if (Model.Rows.Count == 0)
+                    {
+                        <tr><td colspan="3" class="text-center py-4">No records for this period.</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</main>

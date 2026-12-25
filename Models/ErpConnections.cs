@@ -22,3 +22,4 @@ public sealed class ErpConnectionsDefinition
 }
 public sealed record ErpConnectionPage(ErpConnectionsDefinition Definition, string Controller, string ListAction,
     string? DetailsAction, string? DetailsParameter, bool IntegerId, string? CreateAction, string[] ListParameters);
+public sealed record ConnectedRecords(ErpConnectionsContext Source, ErpConnectionPage Page, Newtonsoft.Json.Linq.JArray Rows);

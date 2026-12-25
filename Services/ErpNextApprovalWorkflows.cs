@@ -80,7 +80,19 @@ public sealed class ErpNextApprovalWorkflows(
         var doc = await DocumentAsync(module, id);
         CheckScope(actor, module, doc);
         var workflow = await WorkflowAsync(module);
-        if (workflow == null) return new(module, id, false, "", "", doc.Value<string>("modified") ?? "", [], [], [], null, true);
+        if (workflow == null)
+        {
+            var nativeSlips = module == "Payroll Entry" ? await PayrollSlipState.ReadAsync(erp.GetAsync, id, doc) : null;
+            return new(module, id, false, "", "", doc.Value<string>("modified") ?? "", [], [], [], null, true)
+            {
+            DocStatus = doc.Value<int?>("docstatus") ?? 0,
+            CanProcess = module == "Payroll Entry" && actor.IsAdmin && doc.Value<int?>("docstatus") is 0 or 1,
+            ProcessingStatus = doc.Value<string>("status") ?? "",
+            ProcessingError = Plain(doc.Value<string>("error_message") ?? ""),
+            SalarySlipsCreated = nativeSlips?.HasSlips ?? false,
+            SalarySlipsSubmitted = nativeSlips?.Submitted ?? false
+            };
+        }
         var state = CurrentState(workflow, doc);
         var transitions = await TransitionsAsync(doc);
         var pending = (workflow["transitions"] as JArray ?? []).Where(row => row.Value<string>("state") == state)

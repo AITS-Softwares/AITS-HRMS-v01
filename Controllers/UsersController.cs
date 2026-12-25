@@ -378,15 +378,15 @@ namespace Erp_Aits.Controllers
                 ModelState.Remove("User.Password");
                 ModelState.Remove("User.ConfirmPassword");
 
+                if (!string.IsNullOrEmpty(viewModel.User.Password) || !string.IsNullOrEmpty(viewModel.User.ConfirmPassword))
+                {
+                    if (string.IsNullOrEmpty(viewModel.User.Password) || viewModel.User.Password.Length < 6 || viewModel.User.Password.Length > 100)
+                        ModelState.AddModelError("User.Password", "Use a password between 6 and 100 characters.");
+                    if (viewModel.User.Password != viewModel.User.ConfirmPassword)
+                        ModelState.AddModelError("User.ConfirmPassword", "Passwords do not match.");
+                }
+
                 // Also remove any validation errors for password fields
-                if (ModelState.ContainsKey("User.Password"))
-                {
-                    ModelState["User.Password"].Errors.Clear();
-                }
-                if (ModelState.ContainsKey("User.ConfirmPassword"))
-                {
-                    ModelState["User.ConfirmPassword"].Errors.Clear();
-                }
 
                 // Check if ModelState is valid (excluding password)
                 if (ModelState.IsValid)

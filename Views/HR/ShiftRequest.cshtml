@@ -118,7 +118,7 @@
 } *@
 
 
-
+@*
 
 
 
@@ -201,4 +201,193 @@
         }
     </div>
 </div>
-<partial name="_ShiftModuleUi" />
+<partial name="_ShiftModuleUi" /> *@
+
+
+@model List<Erp_Aits.Models.ShiftRequest>
+
+@{
+    ViewBag.Title = "Shift Request";
+    var rows = Model ?? new List<Erp_Aits.Models.ShiftRequest>();
+    int total = rows.Count;
+    int draft = rows.Count(x => x.DocStatus == 0);
+    int submitted = rows.Count(x => x.DocStatus == 1);
+    int cancelled = rows.Count(x => x.DocStatus == 2);
+    var statuses = rows.Select(x => x.Status).Where(x =>
+!string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToList();
+    bool hasFilter = !string.IsNullOrWhiteSpace(ViewBag.IdFilter as string) ||
+!string.IsNullOrWhiteSpace(ViewBag.EmployeeNameFilter as string);
+}
+
+<link rel="stylesheet" href="~/css/shift-request-list.css" asp-append-version="true" />
+
+<div class="sr-page">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErpNextError"] != null)
+    {
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            @TempData["ErpNextError"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="sr-header d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <div class="sr-eyebrow"><a href="@Url.Action("ShiftAndAttendance", "HR")">Shift &amp; Attendance</a> / Shift
+                Request</div>
+                <h1 class="sr-title">Shift Request</h1>
+                <div class="sr-subtitle">Manage shift change requests synced with ERPNext.</div>
+            </div>
+            <div class="sr-header-actions d-flex gap-2">
+                <a href="@Url.Action("ShiftAndAttendance", "HR")" class="btn btn-back-sr">&larr; Back to Shift &amp;
+                    Attendance</a>
+                    <a href="@Url.Action("NewShiftRequest", "HR")" class="btn btn-add-sr">+ Add Shift Request</a>
+                </div>
+            </div>
+
+            <div class="sr-stat-grid">
+                <div class="sr-stat">
+                    <div class="sr-stat-label">Matching requests</div>
+                    <div class="sr-stat-value">@total.ToString("N0")</div>
+                </div>
+                <div class="sr-stat">
+                    <div class="sr-stat-label">Draft</div>
+                    <div class="sr-stat-value">@draft.ToString("N0")</div>
+                </div>
+                <div class="sr-stat">
+                    <div class="sr-stat-label">Submitted</div>
+                    <div class="sr-stat-value">@submitted.ToString("N0")</div>
+                </div>
+                <div class="sr-stat">
+                    <div class="sr-stat-label">Cancelled</div>
+                    <div class="sr-stat-value">@cancelled.ToString("N0")</div>
+                </div>
+            </div>
+
+            <div class="sr-toolbar">
+                <h2 class="sr-panel-title">Find shift requests</h2>
+                <form method="get" action="@Url.Action("ShiftRequest", "HR")" class="row g-2 align-items-end">
+                    <div class="col-md-3">
+                        <label for="srIdFilter" class="sr-filter-label">Request ID</label>
+                        <input id="srIdFilter" type="text" name="id" class="form-control filter-input"
+                               placeholder="Search request ID" value="@ViewBag.IdFilter" autocomplete="off" />
+                    </div>
+                    <div class="col-md-4">
+                        <label for="srEmployeeFilter" class="sr-filter-label">Employee name</label>
+                        <input id="srEmployeeFilter" type="text" name="employeeName" class="form-control filter-input"
+                               placeholder="Search employee name" value="@ViewBag.EmployeeNameFilter" autocomplete="off" />
+                    </div>
+                    <div class="col-md-3">
+                        <label for="srStatusFilter" class="sr-filter-label">Status</label>
+                        <select id="srStatusFilter" class="form-select filter-select">
+                            <option value="">All Statuses</option>
+                            @foreach (var st in statuses)
+                            {
+                                <option value="@st.ToLowerInvariant()">@st</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-auto d-flex gap-2">
+                        <button type="submit" class="btn btn-outline-secondary">Filter</button>
+                        @if (hasFilter)
+                        {
+                            <a href="@Url.Action("ShiftRequest", "HR")" class="btn btn-outline-secondary">Clear</a>
+                        }
+                    </div>
+                </form>
+            </div>
+
+            <div class="sr-card">
+                <div class="sr-list-heading">
+                    <h2 class="sr-panel-title">Shift requests</h2>
+                    <span id="srCount">@total.ToString("N0") matching requests</span>
+                </div>
+                <div class="sr-table-wrap" tabindex="0" role="region"
+                     aria-label="Shift requests. Scroll horizontally to view all columns.">
+                    <table class="table table-hover sr-table">
+                        <thead>
+                            <tr>
+                                <th>Request ID</th>
+                                <th>Employee</th>
+                                <th>Shift Type</th>
+                                <th>From</th>
+                                <th>To</th>
+                                <th>Status</th>
+                                <th>Document status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="srRows">
+                            @foreach (var s in rows)
+                            {
+                                var statusText = string.IsNullOrWhiteSpace(s.Status) ? "Draft" : s.Status;
+                                <tr class="sr-row" data-status="@statusText.ToLowerInvariant()"
+                                    onclick="window.location='@Url.Action("ShiftRequestDetails", "HR", new { id = s.Id })'">
+                                    <td>
+                                        <a class="sr-code" href="@Url.Action("ShiftRequestDetails", "HR", new { id = s.Id })"
+                                           onclick="event.stopPropagation();">@s.ShiftRequestCode</a>
+                                    </td>
+                                    <td>
+                                        <div class="sr-name">@s.EmployeeName</div>
+                                        <div class="sr-muted">@s.Employee</div>
+                                    </td>
+                                    <td>@(string.IsNullOrWhiteSpace(s.ShiftType) ? "-" : s.ShiftType)</td>
+                                    <td>@(s.FromDate.HasValue ? s.FromDate.Value.ToString("dd MMM yyyy") : "-")</td>
+                                    <td>@(s.ToDate.HasValue ? s.ToDate.Value.ToString("dd MMM yyyy") : "-")</td>
+                                    <td><span
+                                        class="sr-status sr-status--@(statusText.Replace(" ", "-").ToLowerInvariant())">@statusText</span>
+                                    </td>
+                                    <td>
+                                        @if (s.DocStatus == 1)
+                                        {
+                                            <span class="badge sr-badge sr-badge--submitted">Submitted</span>
+                                        }
+                                        else if (s.DocStatus == 2)
+                                        {
+                                            <span class="badge sr-badge sr-badge--cancelled">Cancelled</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge sr-badge sr-badge--draft">Draft</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                            <tr id="srEmptyRow" @(total > 0 ? "hidden" : "")>
+                                <td colspan="7" class="sr-empty">No shift requests found. ERPNext data refreshes when this page
+                                    opens.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            @section Scripts {
+                <script>
+                    (() => {
+                        const select = document.getElementById('srStatusFilter');
+                        const rows = [...document.querySelectorAll('#srRows tr.sr-row')];
+                        const empty = document.getElementById('srEmptyRow');
+                        const count = document.getElementById('srCount');
+                        if (!select) return;
+                        select.addEventListener('change', () => {
+                            const wanted = select.value;
+                            let shown = 0;
+                            rows.forEach(row => {
+                                const match = !wanted || row.dataset.status === wanted;
+                                row.hidden = !match;
+                                if (match) shown++;
+                            });
+                            empty.hidden = shown > 0;
+                            count.textContent = shown.toLocaleString() + ' matching requests';
+                        });
+                    })();
+                </script>
+            }

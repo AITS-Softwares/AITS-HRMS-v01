@@ -5,3 +5,49 @@
 .ats-report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;background:white;border:1px solid var(--ats-line);border-radius:8px;padding:20px;margin-bottom:20px}.ats-report-filters label{display:flex;flex-direction:column;gap:7px;font-size:12px;font-weight:650;color:#375d72}.ats-report-filters input,.ats-report-filters select{width:100%;height:40px;padding:8px 10px;border:1px solid #bfd7e1;border-radius:6px;color:#21495e;font:inherit;background:white}.ats-report-filter-actions{display:flex;align-items:end;gap:14px}.ats-report-filter-actions button{background:#008980;color:white;border:0;border-radius:6px;padding:10px 18px;font-size:13px;font-weight:700}.ats-report-filter-actions a{font-size:12px;color:#087f7b;padding-bottom:10px}.ats-report-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:20px}.ats-report-summary>div{padding:18px;background:white;border:1px solid var(--ats-line);border-radius:8px}.ats-report-summary small{display:block;color:#607e8d;font-size:12px}.ats-report-summary strong{display:block;color:#174861;font-size:26px;margin-top:7px}.ats-report-table-wrap{overflow:auto;border:1px solid var(--ats-line);border-radius:8px;background:white}.ats-report-table{width:100%;min-width:1450px;border-collapse:collapse;font-size:13px}.ats-report-table th{padding:13px 16px;background:#eaf5fb;color:#174861;font-size:11px;font-weight:750;white-space:nowrap;text-align:left;text-transform:uppercase}.ats-report-table td{padding:16px;border-bottom:1px solid #e1ebef;vertical-align:top;min-width:130px;max-width:300px;overflow-wrap:anywhere;line-height:1.6}.ats-report-table a{color:#087f7b;font-weight:750;text-decoration:none}.ats-report-table tr:hover td{background:#f5fbfa}.ats-report-code,.ats-report-explanation{display:block;font-size:11px;color:#738a98;margin-top:5px}.ats-report-badge{display:inline-block;padding:3px 8px;background:#e3f3f0;color:#087f7b;border-radius:15px;font-size:11px;font-weight:700}.ats-report-empty{text-align:center;padding:40px!important;color:#607e8d}@media(max-width:900px){.ats-report-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.ats-report-filters,.ats-report-summary{grid-template-columns:1fr}}
 
 .ats-count-source{font-size:12px;color:#628091;margin:7px 0 0}
+
+/* ATS lists use the same compact filter and table treatment as HRMS lists. */
+.ats-workspace{max-width:1500px;margin:0 auto 24px}
+.ats-header h1{color:#fff}
+.ats-header-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ats-primary--outline{border:1px solid #ffffff80;background:transparent;color:#fff}
+.ats-list-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:8px;background:#ffffff20;color:#9bd5df;font-size:20px}
+.ats-list-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0;padding:18px;border:1px solid var(--ats-line);border-radius:8px;background:#fff}
+.ats-list-filters label{display:grid;gap:6px;margin:0;min-width:0;color:#375d72;font-size:12px;font-weight:650}
+.ats-list-filters input,.ats-list-filters select{width:100%;height:38px;min-width:0;padding:8px 10px;border:1px solid #bfd7e1;border-radius:6px;background:#fff;color:#21495e;font-size:13px;font-weight:400}
+.ats-list-filters input:focus,.ats-list-filters select:focus{outline:0;border-color:#087f7b;box-shadow:0 0 0 3px #00898018}
+.ats-list-card{overflow:hidden;border:1px solid var(--ats-line);border-radius:8px;background:#fff}
+.ats-list-table-wrap{overflow-x:auto}
+.ats-list-table{width:100%;min-width:780px;margin:0;border-collapse:collapse}
+.ats-list-table th{padding:13px 16px;background:#174861;color:#fff;font-size:11px;font-weight:750;text-align:left;text-transform:uppercase;letter-spacing:.025em}
+.ats-list-table td{padding:14px 16px;border-bottom:1px solid #e4edf1;color:#274b60;font-size:13px;vertical-align:middle}
+.ats-list-table [data-ats-row]{cursor:pointer}
+.ats-list-table tbody tr:nth-child(even) td{background:#f7fafc}
+.ats-list-table [data-ats-row]:hover td{background:#f3f9f8}
+.ats-list-table a{color:#087f7b;font-weight:650;text-decoration:none}
+.ats-list-status,.ats-list-score{display:inline-block;padding:4px 8px;border-radius:5px;background:#e7f2f6;color:#375d72;font-size:11px;font-weight:700;white-space:nowrap}
+.ats-list-score{background:#f0ebfa;color:#6d5597}
+.ats-list-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:14px 18px;background:#f7fbfd;color:#688391;font-size:12px}
+.ats-list-footer>span{margin-right:auto}
+.ats-list-footer label{display:flex;align-items:center;gap:6px;margin:0}
+.ats-list-footer select,.ats-list-footer button{padding:5px 9px;border:1px solid #bfd7e1;border-radius:5px;background:#fff;color:#375d72;font-size:12px}
+.ats-list-footer button:disabled{opacity:.45;cursor:not-allowed}
+.ats-report-filters{margin-top:20px;grid-template-columns:repeat(3,minmax(0,1fr)) auto;align-items:end}
+.ats-report-filter-actions a{padding-bottom:9px;white-space:nowrap}
+.ats-report-table th{background:#174861;color:#fff}
+.ats-shortcut:nth-child(3) .ats-shortcut__icon{background:#fff2d5;color:#a96d00}
+.ats-shortcut:has(.ats-count)>i{display:none}
+.ats-count{padding:4px 7px;font-size:11px;white-space:nowrap}
+.ats-module>a:hover{background:#f3f9f8;color:#245d72}
+.ats-workspace .validation-summary-valid{display:none}
+@media(max-width:1000px){.ats-list-filters,.ats-report-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.ats-header{flex-wrap:wrap}}
+@media(max-width:600px){.ats-list-filters,.ats-report-filters{grid-template-columns:1fr}.ats-list-footer>span{flex-basis:100%}}
+
+.ats-editor .ats-header h4{margin:0;color:#fff;font-size:24px;font-weight:750}
+.ats-editor .ats-primary{border:1px solid transparent;cursor:pointer}
+.ats-editor .ats-primary--outline{border-color:#ffffff80}
+.ats-editor .card{border-color:var(--ats-line);border-radius:8px;box-shadow:none}
+.ats-editor .card h6{padding-bottom:12px;border-bottom:1px solid #dceaf0;color:#174861;font-weight:750}
+.ats-editor .form-label{color:#375d72;font-size:12px;font-weight:650}
+.ats-editor .form-control,.ats-editor .form-select{border-color:#bfd7e1;border-radius:6px;color:#21495e;font-size:13px}
+.ats-editor .form-control:focus,.ats-editor .form-select:focus{border-color:#087f7b;box-shadow:0 0 0 3px #00898018}

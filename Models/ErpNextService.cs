@@ -1,4 +1,4 @@
-﻿//using System;
+//using System;
 //using System.Collections.Generic;
 //using System.Net.Http;
 //using System.Text;
@@ -385,11 +385,14 @@ namespace Erp_Aits.Services
         private readonly IConfiguration _configuration;
         private readonly bool _isConfigured;
         private readonly string _erpNextCompany;
+        private readonly IErpNextAuditLogger? _readAuditLogger;
 
         // Constructor 1: ASP.NET Core Dependency Injection / Typed HttpClient
-        public ErpNextService(HttpClient httpClient, IConfiguration configuration, ErpNextConnectionResolver connectionResolver)
+        public ErpNextService(HttpClient httpClient, IConfiguration configuration, ErpNextConnectionResolver connectionResolver,
+            IErpNextAuditLogger? readAuditLogger = null)
         {
             _configuration = configuration;
+            _readAuditLogger = readAuditLogger;
             var connection = connectionResolver.Resolve();
             _baseUrl = connection.BaseUrl;
             string apiKey = connection.ApiKey;
@@ -603,15 +606,38 @@ namespace Erp_Aits.Services
                 }
                 catch (HttpRequestException ex)
                 {
+                    await AuditReadFailureAsync(fullUrl, ex);
                     throw new Exception($"Could not connect to ERPNext. URL: {fullUrl}. Details: {ex.GetBaseException().Message}", ex);
                 }
                 catch (TaskCanceledException ex)
                 {
+                    await AuditReadFailureAsync(fullUrl, ex);
                     throw new Exception($"ERPNext request timed out. URL: {fullUrl}. Details: {ex.GetBaseException().Message}", ex);
+                }
+                catch (Exception ex)
+                {
+                    await AuditReadFailureAsync(fullUrl, ex);
+                    throw;
                 }
             }
 
             throw new InvalidOperationException("ERPNext request retry limit was reached.");
+        }
+
+        private async Task AuditReadFailureAsync(string url, Exception error)
+        {
+            if (_readAuditLogger is null) return;
+            var message = error.Message;
+            try
+            {
+                await _readAuditLogger.LogAsync(new ErpNextAuditEntry
+                {
+                    CorrelationId = Guid.NewGuid().ToString("N"), Method = "GET", Url = url,
+                    Status = "Failed", StatusCode = error is ErpNextApiException api ? (int?)api.StatusCode : null,
+                    ErrorMessage = message.Length > 1000 ? message[..1000] : message
+                });
+            }
+            catch { /* Diagnostics must not replace the original read failure. */ }
         }
 
 
@@ -677,6 +703,31 @@ namespace Erp_Aits.Services
             return responseContent;
         }
 
+        public async Task<byte[]> DownloadATSResumeAsync(string path)
+        {
+            EnsureConfigured();
+            var prefix = path?.StartsWith("/private/files/", StringComparison.Ordinal) == true ? "/private/files/" : "/files/";
+            if (string.IsNullOrWhiteSpace(path) || !path.StartsWith(prefix, StringComparison.Ordinal))
+                throw new InvalidOperationException("Invalid resume path.");
+            var name = Uri.UnescapeDataString(path[prefix.Length..]);
+            if (name.Length == 0 || name.Contains('/') || name.Contains('\\') || name.Contains("..") || name.Contains('?') || name.Contains('#'))
+                throw new InvalidOperationException("Invalid resume path.");
+            using var response = await _httpClient.GetAsync(prefix + Uri.EscapeDataString(name), HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+            const int limit = 20 * 1024 * 1024;
+            if (response.Content.Headers.ContentLength > limit) throw new InvalidOperationException("Resume exceeds the size limit.");
+            await using var stream = await response.Content.ReadAsStreamAsync();
+            using var output = new MemoryStream();
+            var buffer = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(buffer)) > 0)
+            {
+                if (output.Length + read > limit) throw new InvalidOperationException("Resume exceeds the size limit.");
+                output.Write(buffer, 0, read);
+            }
+            return output.ToArray();
+        }
+
         public async Task<string> UploadFileAsync(IFormFile file, string doctype, string documentName, string fieldName, bool isPrivate = false)
         {
             EnsureConfigured();
@@ -685,8 +736,8 @@ namespace Erp_Aits.Services
             using var fileContent = new StreamContent(stream);
             fileContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(file.ContentType ?? "application/octet-stream");
             content.Add(fileContent, "file", file.FileName);
-            content.Add(new StringContent(doctype), "doctype");
-            content.Add(new StringContent(documentName), "docname");
+            if (!string.IsNullOrWhiteSpace(doctype)) content.Add(new StringContent(doctype), "doctype");
+            if (!string.IsNullOrWhiteSpace(documentName)) content.Add(new StringContent(documentName), "docname");
             // `fieldname` is only applicable when the target DocType has a
             // dedicated attachment/image field.  Master records use ERPNext's
             // regular file attachment relation instead.

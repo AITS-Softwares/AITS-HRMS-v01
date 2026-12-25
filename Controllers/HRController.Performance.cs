@@ -12,7 +12,7 @@ public partial class HRController
     private ActionResult PerformanceDataError(Exception error)
     {
         Response.StatusCode = StatusCodes.Status502BadGateway;
-        return View("PerformanceDataError", "ERPNext data could not load. " + ShortErpNextError(error.Message));
+        return View("PerformanceDataError", "Performance information is temporarily unavailable. Please try again.");
     }
 
     private static bool PerformanceContains(string? value, string? filter) => string.IsNullOrWhiteSpace(filter)

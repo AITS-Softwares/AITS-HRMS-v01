@@ -5,6 +5,13 @@ namespace Erp_Aits.Controllers;
 
 public sealed class ConnectionsController(ErpConnectionsService connections, ILogger<ConnectionsController> logger) : Controller
 {
+    [HttpGet]
+    public async Task<IActionResult> Records(string token, string type)
+    {
+        try { return View(await connections.RecordsAsync(HttpContext, token, type)); }
+        catch (InvalidOperationException ex) { return BadRequest(ex.Message); }
+        catch (Exception ex) { logger.LogWarning(ex, "Could not load connected records"); return StatusCode(502, "Connected records could not load. Return to the source record and refresh Connections."); }
+    }
     [HttpGet, ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Data(string token, bool refresh = false, bool discover = false)
     {

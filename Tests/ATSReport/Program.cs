@@ -1,8 +1,14 @@
 using Erp_Aits.Models;
 using Erp_Aits.Services;
+using Erp_Aits.Controllers;
+using Microsoft.AspNetCore.Razor.Hosting;
 
 var count = 0;
 void Check(bool value, string label) { if (!value) throw new Exception(label); count++; Console.WriteLine("PASS: " + label); }
+var candidateView = new RazorCompiledItemLoader().LoadItems(typeof(HRController).Assembly)
+    .Single(item => item.Identifier == "/Views/HR/ATSCandidate.cshtml");
+Check(candidateView.Type.BaseType?.GenericTypeArguments.SingleOrDefault() == typeof(List<ATSCandidate>),
+    "ATS candidate view accepts candidate records rather than attendance records");
 void Reject(Action action, string label) { try { action(); } catch (InvalidOperationException) { Check(true, label); return; } throw new Exception(label); }
 var json = """{"message":{"columns":[{"fieldname":"candidate","label":"Candidate"},{"fieldname":"applied_job","label":"Applied Job"},{"fieldname":"candidate_status","label":"Candidate Status"},{"fieldname":"ats_score","label":"ATS Score"},{"fieldname":"custom_result","label":"Custom Result"}],"result":[{"candidate":"ERP-CAND-1","applied_job":"Developer","candidate_status":"Applied","ats_score":72.5,"custom_result":"<b>Original</b>"},["ERP-CAND-2","Designer","Rejected",90,"Other"],["ERP-CAND-3","Developer","Applied",null,"Unscored"]]}}""";
 var model = new ATSResumeAnalysisReport();

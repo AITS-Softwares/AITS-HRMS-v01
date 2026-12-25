@@ -1,4 +1,8 @@
 Project decision: ERPNext owns HRMS business data
+UI navigation preference (15 December 2026): Do not add Back to Dashboard buttons
+to directly accessible overview pages. Use back navigation on child/detail pages
+when it provides a useful route to the parent page or list.
+
 Recorded: 2026-12-03
 Status: Agreed direction for future implementation. Migration has not started.
 

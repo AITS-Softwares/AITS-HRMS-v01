@@ -1,62 +1,3 @@
-﻿@* @model Erp_Aits.Models.EmployeeCheckin
-<link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
-<span class="leave-ui operations-ui" aria-hidden="true"></span>
-@{
-    ViewBag.Title = "New Employee Checkin";
-}
-
-<form asp-action="CreateEmployeeCheckin" method="post" class="workforce-ui checkin-create">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h4 class="mb-0">New Employee Checkin</h4>
-        <button type="submit" class="btn btn-dark btn-sm">Save</button>
-    </div>
-
-    <div class="card p-4">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label">Employee *</label>
-                <input asp-for="Employee" class="form-control" required placeholder="Employee code" />
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Time *</label>
-                <input asp-for="Time" type="datetime-local" class="form-control"
-                       value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss")" required />
-                <small class="text-muted">Asia/Kolkata</small>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Log Type</label>
-                <select asp-for="LogType" class="form-select">
-                    <option value="">Select</option>
-                    <option value="IN">IN</option>
-                    <option value="OUT">OUT</option>
-                </select>
-            </div>
-            <div class="col-md-6">
-                <label class="form-label">Location / Device ID</label>
-                <input asp-for="LocationDeviceId" class="form-control" />
-            </div>
-            <div class="col-md-6">
-                <div class="form-check">
-                    <input asp-for="SkipAutoAttendance" class="form-check-input" type="checkbox" />
-                    <label class="form-check-label">Skip Auto Attendance</label>
-                </div>
-            </div>
-        </div>
-    </div>
-</form> *@
-
-
-
-
-
-
-
-
-
-
-
-
-
 @model Erp_Aits.Models.EmployeeCheckin
 @{
     ViewBag.Title = "New Employee Checkin";
@@ -64,28 +5,30 @@
 
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-<span class="leave-ui operations-ui" aria-hidden="true"></span>
+<link rel="stylesheet" href="~/css/create-employee-checkin.css" asp-append-version="true" />
 <form asp-action="CreateEmployeeCheckin" method="post" class="workforce-ui checkin-create">
     @Html.AntiForgeryToken()
     <input asp-for="LocationAccuracyMeters" id="LocationAccuracyMeters" type="hidden" />
+    @if (ViewBag.CheckinError != null) { <div class="alert alert-danger" role="alert">@ViewBag.CheckinError</div> }
+    @if (ViewBag.CheckinMastersUnavailable == true) { <div class="alert alert-warning" role="alert">Employee options could not be loaded. Please reopen this page to try again.</div> }
     @if (TempData["ErpNextError"] != null)
     {
         <div class="alert alert-danger" role="alert">@TempData["ErpNextError"]</div>
     }
     <div class="ea-form-header">
         <div class="ea-detail-header-left">
-            <a href="@Url.Action("EmployeeCheckin", "HR")" class="ea-back-btn" title="Back to list">←</a>
+            <a href="@Url.Action("EmployeeCheckin", "HR")" class="ea-back-btn" title="Back to list" aria-label="Back to Employee Check-ins">←</a>
             <div>
                 <div class="ea-breadcrumb">Employee Checkin</div>
                 <h4 class="mb-0">New Employee Checkin</h4>
             </div>
         </div>
-        <button type="submit" class="btn btn-dark btn-sm ea-save-btn">💾 Save</button>
+        <button type="submit" class="btn btn-dark btn-sm ea-save-btn" disabled="@(ViewBag.CheckinMastersUnavailable == true)">Save</button>
     </div>
 
     <div class="ea-section mb-4">
         <div class="ea-section-title">
-            <span class="ea-section-icon">⏱️</span> Checkin Details
+            <span class="ea-section-icon"><i class="fas fa-clock" aria-hidden="true"></i></span> Checkin Details
         </div>
         <div class="row g-3">
             <div class="col-md-6">
@@ -108,21 +51,21 @@
             <div class="col-md-6">
                 <label class="form-label ea-form-label">Time <span class="ea-required">*</span></label>
                 <input asp-for="Time" type="datetime-local" class="form-control ea-input"
-                       value="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss")" required readonly />
-                <small class="text-muted ea-hint-text">🌐 Set automatically — Asia/Kolkata</small>
+                       asp-format="{0:yyyy-MM-ddTHH:mm:ss}" step="1" required />
+
             </div>
 
             <div class="col-md-6">
                 <label class="form-label ea-form-label">Log Type</label>
                 <div class="ea-segmented" role="group">
-                    <input type="radio" asp-for="LogType" id="logTypeNone" value="" class="ea-segmented-input" checked />
+                    <input type="radio" asp-for="LogType" id="logTypeNone" value="" class="ea-segmented-input" />
                     <label for="logTypeNone" class="ea-segmented-label ea-segmented-label-muted">—</label>
 
                     <input type="radio" asp-for="LogType" id="logTypeIn" value="IN" class="ea-segmented-input" />
-                    <label for="logTypeIn" class="ea-segmented-label ea-segmented-in">🟢 IN</label>
+                    <label for="logTypeIn" class="ea-segmented-label ea-segmented-in">IN</label>
 
                     <input type="radio" asp-for="LogType" id="logTypeOut" value="OUT" class="ea-segmented-input" />
-                    <label for="logTypeOut" class="ea-segmented-label ea-segmented-out">🔴 OUT</label>
+                    <label for="logTypeOut" class="ea-segmented-label ea-segmented-out">OUT</label>
                 </div>
             </div>
             <div class="col-md-6">
@@ -162,254 +105,11 @@
     </section>
 
     <div class="ea-mobile-save-bar d-md-none">
-        <button type="submit" class="btn btn-dark w-100">💾 Save</button>
+        <button type="submit" class="btn btn-dark w-100" disabled="@(ViewBag.CheckinMastersUnavailable == true)">Save</button>
     </div>
 </form>
 
-<style>
-    .top-navbar { display: none; }
-    .main-content { padding-top: 20px; }
-    .workforce-ui.checkin-create { max-width: 1080px; margin: 8px auto 40px; padding: 26px; border: 1px solid #c7daea; border-radius: 8px; background: #edf5fb; box-shadow: 0 16px 34px rgba(19,55,91,.10); }
-    .workforce-ui.checkin-create .ea-form-header { margin: -26px -26px 24px; padding: 20px 26px; background: #14365d; border-radius: 8px 8px 0 0; }.workforce-ui.checkin-create h4 { color: #fff; font-weight: 760; }.workforce-ui.checkin-create .ea-breadcrumb { color: #a9c7df; }.workforce-ui.checkin-create .ea-back-btn { border-color: #6d94bb; background: #1d4b7d; color: #fff; }.workforce-ui.checkin-create .ea-back-btn:hover { background: #fff; color: #14365d; }
-    .workforce-ui.checkin-create .ea-section { border: 1px solid #c8ddec; border-radius: 8px; box-shadow: 0 8px 20px rgba(16,49,82,.07); }.workforce-ui.checkin-create .ea-section-title { color: #173f6b; border-color: #dce8f2; }.workforce-ui.checkin-create .ea-form-label { color: #315879; }.workforce-ui.checkin-create .ea-input { border-color: #b9cee2; border-radius: 6px; }.workforce-ui.checkin-create .ea-input:focus { border-color: #159b84; box-shadow: 0 0 0 3px rgba(21,155,132,.14); }.workforce-ui.checkin-create .btn-dark { border-color: #16a085; background: #108c77; }.workforce-ui.checkin-create .ea-toggle input:checked + .ea-toggle-slider { background: #159b84; }.workforce-ui.checkin-create .ea-segmented-input:checked + .ea-segmented-label { border-color: #159b84; box-shadow: 0 0 0 1px #159b84 inset; }
-    .checkin-location-section .ea-section-title { margin-bottom: 14px; }.checkin-map-toolbar { display:flex; align-items:center; gap:12px; margin:16px 0 12px; }.checkin-map-toolbar .btn { border-color:#b9dce1; color:#087c78; font-weight:700; }.checkin-map-toolbar .btn:hover { color:#fff; background:#087c78; border-color:#087c78; }.checkin-map { height:360px; width:100%; border:1px solid #c8ddec; border-radius:7px; overflow:hidden; background:#e7f0f5; z-index:1; }.checkin-location-section > .ea-hint-text { color:#587788; }.checkin-map-toolbar #geolocationStatus.error { color:#b42318; }.checkin-map-toolbar #geolocationStatus.success { color:#087c78; }
-    .ea-form-header {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 1.5rem;
-    }
 
-    .ea-detail-header-left {
-        display: flex;
-        align-items: center;
-        gap: 0.85rem;
-    }
-
-    .ea-back-btn {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        background: #fff;
-        border: 1px solid #e2e5e9;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #333;
-        text-decoration: none;
-        font-size: 1.1rem;
-        flex-shrink: 0;
-        transition: background 0.15s ease;
-    }
-
-        .ea-back-btn:hover {
-            background: #f0f1f3;
-            color: #000;
-        }
-
-    .ea-breadcrumb {
-        font-size: 0.78rem;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #9aa0a6;
-        margin-bottom: 0.1rem;
-    }
-
-    .ea-save-btn {
-        border-radius: 8px;
-        padding: 0.5rem 1.1rem;
-        font-weight: 500;
-    }
-
-    .ea-section {
-        background: #fff;
-        border-radius: 14px;
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-        padding: 1.5rem;
-    }
-
-    .ea-section-title {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        font-weight: 600;
-        font-size: 1rem;
-        margin-bottom: 1.1rem;
-        padding-bottom: 0.75rem;
-        border-bottom: 1px solid #f0f1f3;
-    }
-
-    .ea-section-icon {
-        font-size: 1.05rem;
-    }
-
-    .ea-form-label {
-        font-size: 0.82rem;
-        font-weight: 600;
-        color: #495057;
-        margin-bottom: 0.35rem;
-    }
-
-    .ea-required {
-        color: #dc3545;
-    }
-
-    .ea-input {
-        border-radius: 8px;
-        border: 1px solid #dfe2e6;
-        padding: 0.55rem 0.85rem;
-        font-size: 0.92rem;
-        transition: border-color 0.15s ease, box-shadow 0.15s ease;
-    }
-
-        .ea-input:focus {
-            border-color: #495057;
-            box-shadow: 0 0 0 3px rgba(73, 80, 87, 0.1);
-            outline: none;
-        }
-
-    .ea-hint-text {
-        display: block;
-        font-size: 0.78rem;
-        margin-top: 0.35rem;
-    }
-
-    .ec-employee-picker { position: relative; }
-    .ec-employee-menu { position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; right: 0; max-height: 252px; overflow-y: auto; padding: 5px; border: 1px solid #b9cee2; border-radius: 7px; background: #fff; box-shadow: 0 12px 24px rgba(19,55,91,.18); }
-    .ec-employee-option { display: block; width: 100%; padding: 9px 10px; border: 0; border-radius: 5px; background: transparent; color: #17486c; text-align: left; }
-    .ec-employee-option:hover { background: #e7f5f8; }
-    .ec-employee-option strong, .ec-employee-option small { display: block; }
-    .ec-employee-option small { color: #587788; }
-    .ec-employee-create { display: block; margin-top: 4px; padding: 10px; border-top: 1px solid #dbe9ee; color: #008d88; font-weight: 700; text-decoration: none; }
-
-    /* Segmented IN/OUT control */
-    .ea-segmented {
-        display: flex;
-        gap: 0.5rem;
-    }
-
-    .ea-segmented-input {
-        position: absolute;
-        opacity: 0;
-        width: 0;
-        height: 0;
-    }
-
-    .ea-segmented-label {
-        flex: 1;
-        text-align: center;
-        padding: 0.55rem 0.5rem;
-        border-radius: 8px;
-        border: 1px solid #dfe2e6;
-        font-size: 0.88rem;
-        font-weight: 600;
-        color: #6c757d;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        user-select: none;
-    }
-
-    .ea-segmented-label-muted {
-        color: #adb5bd;
-    }
-
-    .ea-segmented-input:checked + .ea-segmented-label {
-        border-color: #212529;
-        box-shadow: 0 0 0 1px #212529 inset;
-    }
-
-    #logTypeIn:checked + .ea-segmented-in {
-        background: #d7f5e3;
-        color: #1b7a43;
-        border-color: #1b7a43;
-    }
-
-    #logTypeOut:checked + .ea-segmented-out {
-        background: #fdecea;
-        color: #b3261e;
-        border-color: #b3261e;
-    }
-
-    #logTypeNone:checked + .ea-segmented-label-muted {
-        background: #f1f3f5;
-        color: #495057;
-    }
-
-    /* Toggle switch */
-    .ea-toggle {
-        display: flex;
-        align-items: center;
-        gap: 0.7rem;
-        cursor: pointer;
-        user-select: none;
-    }
-
-        .ea-toggle input[type="checkbox"] {
-            position: absolute;
-            opacity: 0;
-            width: 0;
-            height: 0;
-        }
-
-    .ea-toggle-slider {
-        position: relative;
-        width: 42px;
-        height: 24px;
-        background: #dfe2e6;
-        border-radius: 999px;
-        transition: background 0.2s ease;
-        flex-shrink: 0;
-    }
-
-        .ea-toggle-slider::before {
-            content: "";
-            position: absolute;
-            top: 3px;
-            left: 3px;
-            width: 18px;
-            height: 18px;
-            background: #fff;
-            border-radius: 50%;
-            transition: transform 0.2s ease;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-        }
-
-    .ea-toggle input:checked + .ea-toggle-slider {
-        background: #212529;
-    }
-
-        .ea-toggle input:checked + .ea-toggle-slider::before {
-            transform: translateX(18px);
-        }
-
-    .ea-toggle-label {
-        font-size: 0.9rem;
-        color: #333;
-        font-weight: 500;
-    }
-
-    .ea-mobile-save-bar {
-        position: sticky;
-        bottom: 0;
-        background: #fff;
-        padding: 0.85rem 0;
-        margin-top: -0.5rem;
-        border-top: 1px solid #eee;
-        box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.05);
-    }
-
-    @@media (max-width: 767px) {
-        .ea-section {
-            padding: 1.1rem;
-        }
-
-        .ea-save-btn {
-            display: none;
-        }
-    }
-</style>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -418,7 +118,7 @@
         const input = document.getElementById('employeeSearch');
         const menu = document.getElementById('employeeSearchMenu');
         const employees = [...document.querySelectorAll('#employeeSourceOptions span')].map(item => ({ code: item.dataset.code, name: item.dataset.name }));
-        const selectEmployee = employee => { value.value = employee.code; input.value = `${employee.code} - ${employee.name || ''}`.replace(/ - $/, ''); menu.hidden = true; };
+        const selectEmployee = employee => { value.value = employee.code; input.setCustomValidity(''); input.value = `${employee.code} - ${employee.name || ''}`.replace(/ - $/, ''); menu.hidden = true; };
         const render = () => {
             const query = input.value.trim().toLowerCase();
             const matches = employees.filter(employee => !query || `${employee.code} ${employee.name}`.toLowerCase().includes(query)).slice(0, 5);
@@ -427,7 +127,16 @@
             const create = document.createElement('a'); create.className='ec-employee-create'; create.href='@Url.Action("CreateEmployee", "HR")'; create.textContent='+ Create a new Employee'; menu.appendChild(create);
             menu.hidden = false;
         };
-        input.addEventListener('focus', render); input.addEventListener('input', () => { value.value = input.value; render(); });
+        input.addEventListener('focus', render); input.addEventListener('input', () => {
+            const employee = employees.find(item => item.code === input.value.trim() || `${item.code} - ${item.name || ''}` === input.value.trim());
+            value.value = employee ? employee.code : '';
+            input.setCustomValidity(value.value ? '' : 'Choose an employee from the list.');
+            render();
+        });
+        input.addEventListener('keydown', event => { if (event.key === 'Escape') menu.hidden = true; });
+        input.closest('form').addEventListener('submit', event => {
+            if (!value.value) { event.preventDefault(); input.setCustomValidity('Choose an employee from the list.'); input.reportValidity(); }
+        });
         document.addEventListener('click', event => { if (!event.target.closest('.ec-employee-picker')) menu.hidden = true; });
     })();
 
@@ -436,13 +145,14 @@
         const lngInput = document.getElementById('Longitude');
         const fetchButton = document.getElementById('fetchGeolocation');
         const status = document.getElementById('geolocationStatus');
-        const map = L.map('checkinMap', { scrollWheelZoom: true }).setView([20.5937, 78.9629], 5);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
+        const map = typeof L === 'undefined' ? null : L.map('checkinMap', { scrollWheelZoom: false }).setView([20.5937, 78.9629], 5);
+        if (map) L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
         let marker = null;
         let accuracyCircle = null;
 
         const requiredAccuracy = 5;
         const drawLocation = (latitude, longitude, accuracy = 0) => {
+            if (!map) return;
             const point = [Number(latitude), Number(longitude)];
             if (!marker) marker = L.marker(point).addTo(map);
             else marker.setLatLng(point);
@@ -461,8 +171,9 @@
         const initialLat = Number.parseFloat(latInput.value);
         const initialLng = Number.parseFloat(lngInput.value);
         const initialAccuracy = Number.parseFloat(document.getElementById('LocationAccuracyMeters').value);
-        if (Number.isFinite(initialLat) && Number.isFinite(initialLng) && Number.isFinite(initialAccuracy) && initialAccuracy <= requiredAccuracy) setLocation(initialLat, initialLng, initialAccuracy);
+        if (Number.isFinite(initialLat) && Number.isFinite(initialLng) && Number.isFinite(initialAccuracy) && initialAccuracy > 0) setLocation(initialLat, initialLng, initialAccuracy);
         fetchButton.addEventListener('click', () => {
+            if (!window.isSecureContext) { status.className = 'error'; status.textContent = 'Open this page over HTTPS to fetch device location.'; return; }
             if (!navigator.geolocation) {
                 status.className = 'error';
                 status.textContent = 'This browser cannot provide your location.';
@@ -477,9 +188,11 @@
             let bestPosition = null;
             let watchId = null;
             let finished = false;
+            let locationTimeout;
             const finish = error => {
                 if (finished) return;
                 finished = true;
+                clearTimeout(locationTimeout);
                 if (watchId !== null) navigator.geolocation.clearWatch(watchId);
                 if (bestPosition) {
                     const accuracy = bestPosition.coords.accuracy;
@@ -499,14 +212,22 @@
                 }
             };
             watchId = navigator.geolocation.watchPosition(position => {
+                if (finished) return;
                 if (!bestPosition || position.coords.accuracy < bestPosition.coords.accuracy) bestPosition = position;
                 const accuracy = bestPosition.coords.accuracy;
                 setLocation(bestPosition.coords.latitude, bestPosition.coords.longitude, accuracy);
                 status.textContent = `Improving GPS fix… (±${accuracy.toFixed(1)} m; 5 m is the target)`;
                 if (accuracy <= requiredAccuracy) finish();
             }, error => finish(error), { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
-            window.setTimeout(() => finish(), 30000);
+            locationTimeout = window.setTimeout(() => finish(), 30000);
         });
-        window.setTimeout(() => map.invalidateSize(), 150);
+        window.setTimeout(() => map?.invalidateSize(), 150);
+        latInput.closest('form').addEventListener('submit', event => {
+            const lat = Number.parseFloat(latInput.value), lng = Number.parseFloat(lngInput.value);
+            const accuracy = Number.parseFloat(document.getElementById('LocationAccuracyMeters').value);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180 || !Number.isFinite(accuracy) || accuracy <= 0) {
+                event.preventDefault(); status.className = 'error'; status.textContent = 'Fetch a valid device location before saving.'; fetchButton.focus();
+            }
+        });
     })();
 </script>

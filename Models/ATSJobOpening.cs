@@ -3,6 +3,7 @@
     public class ATSJobOpening
     {
         public int Id { get; set; }
+        public string? ErpNextId { get; set; }
         public string ATSJobOpeningCode { get; set; }
 
         // Job Details

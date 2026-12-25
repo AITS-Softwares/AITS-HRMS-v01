@@ -98,4 +98,45 @@ Check(mapped.Company == "Company A" && mapped.Department == "Department A" && ma
 Check(string.IsNullOrEmpty(mapped.Branch), "Explicitly cleared ERPNext branch remains clear");
 Check(mapped.DefaultShift == "Day" && mapped.ExpenseApprover == "approver@example.test" && mapped.PayrollCostCenter == "Main" && mapped.PanNumber == "TEST-PAN", "Shared mapper retains fields omitted by old manual sync");
 Check(mapped.EducationRows.Count == 1 && mapped.ExternalWorkHistoryRows.Count == 1 && mapped.InternalWorkHistoryRows.Count == 1, "Shared mapper retains all three child tables");
+var writes = new List<string>();
+Check(((List<string>)MappedCompanyOptionsFilter.Restrict(new List<string> { "Other Company", "Old Company" }, "ERP Company")!)
+    .SequenceEqual(new[] { "ERP Company" }), "HR company choices contain only the company configured for ERPNext");
+var attendanceDoc = JObject.Parse("""{"name":"ATT-1","employee":"EMP-1","company":"ERP Company","docstatus":0}""");
+var attendanceSubmission = new AttendanceSubmission(url => Task.FromResult(url.Contains("/Employee/")
+    ? """{"data":{"name":"EMP-1","company":"ERP Company"}}"""
+    : new JObject { ["data"] = attendanceDoc }.ToString()), (url, payload) =>
+{
+    writes.Add(url);
+    if (url.EndsWith("submit")) attendanceDoc["docstatus"] = 1;
+    return Task.FromResult(new JObject { ["data"] = attendanceDoc }.ToString());
+});
+var attendancePayload = JObject.Parse("""{"employee":"EMP-1","company":"ERP Company"}""");
+var submittedAttendance = await attendanceSubmission.CreateAsync(attendancePayload, "ERP Company");
+Check(submittedAttendance.Value<int>("docstatus") == 1 && writes.Count == 2 && writes[1].EndsWith("frappe.client.submit"),
+    "Attendance marking submits through ERPNext and verifies the saved submitted status");
+try { await attendanceSubmission.CreateAsync(attendancePayload, "Other Company"); throw new Exception("Cross-company attendance accepted"); }
+catch (InvalidOperationException) { Check(writes.Count == 2, "Cross-company attendance is rejected before a write"); }
+try { new AttendanceService("unused").GetAllAttendance(); throw new Exception("Unscoped SQL attendance accepted"); }
+catch (InvalidOperationException) { Check(true, "Attendance list requires company scope before opening SQL"); }
+var checkinRequests = new List<string>();
+var checkins = await new CompanyCheckinReader(url =>
+{
+    checkinRequests.Add(Uri.UnescapeDataString(url));
+    if (!url.Contains("limit_start=0")) return Task.FromResult("{\"data\":[]}");
+    return Task.FromResult(url.Contains("Employee%20Checkin")
+        ? """{"data":[{"name":"CHECK-1","employee":"EMP-1"}]}"""
+        : """{"data":[{"name":"EMP-1","company":"ERP Company"}]}""");
+}).ReadAsync("ERP Company");
+Check(checkins.Count == 1 && checkinRequests[0].Contains("ERP Company")
+    && checkinRequests.Where(url => url.Contains("Employee Checkin")).All(url => url.Contains("EMP-1") && url.Contains("\"in\"")),
+    "Check-ins are requested only for employees from the mapped company");
+try
+{
+    await new CompanyCheckinReader(url => Task.FromResult(!url.Contains("limit_start=0") ? "{\"data\":[]}" : url.Contains("Employee%20Checkin")
+        ? """{"data":[{"name":"CHECK-X","employee":"OTHER-EMP"}]}"""
+        : url.Contains("limit_start=0") ? """{"data":[{"name":"EMP-1","company":"ERP Company"}]}""" : "{\"data\":[]}"
+    )).ReadAsync("ERP Company");
+    throw new Exception("Foreign check-in accepted");
+}
+catch (InvalidOperationException) { Check(true, "A foreign employee's check-in is rejected rather than displayed"); }
 Console.WriteLine($"{passed} checks passed. No live connections or employee writes performed.");

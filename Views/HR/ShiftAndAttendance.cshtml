@@ -1,5 +1,8 @@
 @{
     ViewBag.Title = "Shift & Attendance";
+    long? checkinCount = ViewBag.EmployeeCheckinCount;
+    long? attendanceCount = ViewBag.AttendanceCount;
+    long? pendingCount = ViewBag.ShiftRequestPendingCount;
 }
 
 <main class="shift-attendance-hub">
@@ -9,16 +12,23 @@
             <h4>Shift &amp; Attendance</h4>
             <p>Manage employee time, attendance workflows, and workforce reports.</p>
         </div>
-        <a href="@Url.Action("Attendance", "HR")" class="shift-attendance-hub__primary-action"><i class="fa-solid fa-calendar-check"></i> Open Attendance</a>
+        <div class="shift-attendance-hub__actions">
+            <a href="@Url.Action("Attendance", "HR")" class="shift-attendance-hub__primary-action"><i class="fa-solid fa-calendar-check"></i> Open Attendance</a>
+        </div>
     </header>
+
+    @if (ViewBag.ShiftAttendanceSyncError != null)
+    {
+        <div class="alert alert-warning mt-3" role="alert">@ViewBag.ShiftAttendanceSyncError</div>
+    }
 
     <section class="shift-attendance-hub__shortcuts">
         <div class="shift-attendance-hub__section-heading"><div><span>Quick Access</span><h5>Daily workforce tasks</h5></div></div>
         <div class="shift-attendance-hub__shortcut-grid">
-            <a href="@Url.Action("EmployeeCheckin", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--blue"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-right-to-bracket"></i></span><span class="shift-attendance-shortcut__content"><strong>Employee Checkin</strong><small>Review employee time entries</small></span><span class="shift-attendance-shortcut__count">@ViewBag.EmployeeCheckinCount</span></a>
-            <a href="@Url.Action("Attendance", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--teal"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-user-check"></i></span><span class="shift-attendance-shortcut__content"><strong>Attendance</strong><small>Track daily attendance records</small></span><span class="shift-attendance-shortcut__count">@ViewBag.AttendanceCount</span></a>
-            <a href="@Url.Action("ShiftRequest", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--gold"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="shift-attendance-shortcut__content"><strong>Shift Requests</strong><small>Review employee shift changes</small></span><span class="shift-attendance-shortcut__count">@ViewBag.ShiftRequestPendingCount Pending</span></a>
-            <a href="@Url.Action("Dashboard", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--navy"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-chart-pie"></i></span><span class="shift-attendance-shortcut__content"><strong>Dashboard</strong><small>View workforce activity</small></span><span class="shift-attendance-shortcut__arrow"><i class="fa-solid fa-arrow-right"></i></span></a>
+            <a href="@Url.Action("EmployeeCheckin", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--blue"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-right-to-bracket"></i></span><span class="shift-attendance-shortcut__content"><strong>Employee Checkin</strong><small>Review employee time entries</small></span><span class="shift-attendance-shortcut__count">@(checkinCount?.ToString("N0") ?? "Unavailable")</span></a>
+            <a href="@Url.Action("Attendance", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--teal"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-user-check"></i></span><span class="shift-attendance-shortcut__content"><strong>Attendance</strong><small>Track daily attendance records</small></span><span class="shift-attendance-shortcut__count">@(attendanceCount?.ToString("N0") ?? "Unavailable")</span></a>
+            <a href="@Url.Action("ShiftRequest", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--gold"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-clock-rotate-left"></i></span><span class="shift-attendance-shortcut__content"><strong>Shift Requests</strong><small>Review employee shift changes</small></span><span class="shift-attendance-shortcut__count">@(pendingCount.HasValue ? pendingCount.Value.ToString("N0") + " Pending" : "Unavailable")</span></a>
+            <a asp-route="Dashboard" class="shift-attendance-shortcut shift-attendance-shortcut--navy"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-chart-pie"></i></span><span class="shift-attendance-shortcut__content"><strong>Dashboard</strong><small>View workforce activity</small></span><span class="shift-attendance-shortcut__arrow"><i class="fa-solid fa-arrow-right"></i></span></a>
             <a href="@Url.Action("Roster", "HR")" class="shift-attendance-shortcut shift-attendance-shortcut--purple"><span class="shift-attendance-shortcut__icon"><i class="fa-solid fa-table-list"></i></span><span class="shift-attendance-shortcut__content"><strong>Roster</strong><small>Plan and review shifts</small></span><span class="shift-attendance-shortcut__arrow"><i class="fa-solid fa-arrow-right"></i></span></a>
         </div>
     </section>
@@ -35,6 +45,7 @@
 </main>
 
 <style>
+    .shift-attendance-hub__actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
     .top-navbar { display: none; }
     .main-content { padding-top: 20px; }
     .shift-attendance-hub { --shift-navy:#153b5b; --shift-teal:#087f7b; --shift-line:#c9dce8; --shift-ink:#19354c; --shift-muted:#5f7489; background:linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); border:1px solid #d3e3ed; border-radius:8px; color:var(--shift-ink); padding:24px; }

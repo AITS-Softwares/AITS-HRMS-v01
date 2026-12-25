@@ -123,7 +123,16 @@ public sealed class EmployeeAppAccessStore(IConfiguration configuration)
 
     public void SetEmployeeSession(HttpContext context, int userId, int companyId)
     {
-        using var connection = Open();
+        // Logging in must not create tables or query employee columns for an
+        // existing app account that has no employee access link.
+        using var connection = new SqlConnection(configuration.GetConnectionString("DefaultConnection"));
+        connection.Open();
+        using var table = new SqlCommand("SELECT OBJECT_ID('dbo.EmployeeAppAccess','U')", connection);
+        if (table.ExecuteScalar() is null or DBNull) return;
+        using var link = new SqlCommand("SELECT COUNT(*) FROM dbo.EmployeeAppAccess WHERE UserId=@UserId AND CompanyId=@CompanyId", connection);
+        link.Parameters.AddWithValue("@UserId", userId);
+        link.Parameters.AddWithValue("@CompanyId", companyId);
+        if (Convert.ToInt32(link.ExecuteScalar()) == 0) return;
         using var command = new SqlCommand("""
             SELECT e.Id,e.EmployeeCode,e.ErpNextId,e.FullName,e.Company,l.ErpUserId,
                 CASE WHEN e.Id IS NOT NULL AND ISNULL(e.IsDeleted,0)=0

@@ -1,0 +1,40 @@
+.checkin-list { max-width:1500px; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.checkin-list .checkin-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; margin-bottom:20px; padding:24px; border-radius:8px; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b); }
+.checkin-list .checkin-eyebrow { margin-bottom:6px; color:#9bd5df; font-size:11px; font-weight:700; letter-spacing:.05em; }
+.checkin-list h1 { margin:0; color:#fff; font-size:25px; font-weight:750; }
+.checkin-list .checkin-add { padding:9px 14px; border:1px solid #fff; border-radius:6px; background:#fff; color:#08736f; font-size:13px; font-weight:700; text-decoration:none; }
+.checkin-list .checkin-add:hover { background:#eef9f6; }
+.checkin-list .checkin-panel { overflow:hidden; border:1px solid #cde1e8; border-radius:8px; background:#fff; }
+.checkin-list .checkin-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; padding:18px; border-bottom:1px solid #dceaf0; }
+.checkin-list label { display:grid; gap:6px; margin:0; color:#375d72; font-size:12px; font-weight:650; }
+.checkin-list input,.checkin-list select { width:100%; min-width:0; height:39px; padding:8px 10px; border:1px solid #bfd7e1; border-radius:6px; background:#fff; color:#21495e; font-size:13px; font-weight:400; }
+.checkin-list input:focus,.checkin-list select:focus { outline:0; border-color:#087f7b; box-shadow:0 0 0 3px #00898018; }
+.checkin-list .checkin-table-wrap { overflow-x:auto; }
+.checkin-list table { width:100%; min-width:850px; border-collapse:collapse; }
+.checkin-list th { padding:0; background:#174861; color:#fff; }
+.checkin-list th button { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:15px 18px; border:0; background:transparent; color:inherit; font-size:11px; font-weight:750; text-transform:uppercase; white-space:nowrap; text-align:left; }
+.checkin-list th button:hover { background:#ffffff0d; }
+.checkin-list th button span { color:#a3d7de; }
+.checkin-list td { padding:15px 18px; border-bottom:1px solid #e4edf1; color:#274b60; font-size:13px; }
+.checkin-list tr[data-row] { cursor:pointer; }
+.checkin-list tbody tr:nth-child(even) { background:#f7fafc; }
+.checkin-list tbody tr[data-row]:hover { background:#f0faf8; }
+.checkin-list td a { color:#087f7b; font-weight:650; text-decoration:none; }
+.checkin-list td a:hover { text-decoration:underline; }
+.checkin-list .checkin-time { white-space:nowrap; }
+.checkin-list .checkin-badge { display:inline-block; padding:5px 9px; border-radius:5px; font-size:11px; font-weight:700; white-space:nowrap; }
+.checkin-list .is-in { color:#087655; background:#daf3e9; }
+.checkin-list .is-out { color:#86601c; background:#fff1d5; }
+.checkin-list .is-empty { color:#688391; background:#edf3f6; }
+.checkin-list #checkinEmpty td { padding:36px 18px; text-align:center; color:#688391; }
+.checkin-list .checkin-pagination { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; padding:16px 18px; color:#688391; font-size:12px; }
+.checkin-list .checkin-pagination>div { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.checkin-list .checkin-pagination label { display:flex; align-items:center; gap:8px; }
+.checkin-list .checkin-pagination select { width:68px; height:34px; }
+.checkin-list .checkin-pagination button { padding:7px 11px; border:1px solid #bfd7e1; border-radius:5px; background:#fff; color:#375d72; font-size:12px; }
+.checkin-list .checkin-pagination button:hover:enabled { background:#f0f9f7; }
+.checkin-list button:disabled { opacity:.45; cursor:default; }
+.checkin-list a:focus-visible,.checkin-list button:focus-visible { outline:2px solid #78c9bf; outline-offset:2px; }
+.checkin-list [hidden] { display:none !important; }
+@media(max-width:950px) { .checkin-list .checkin-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .checkin-list { padding:14px; } .checkin-list .checkin-header { padding:18px; } .checkin-list .checkin-filters { grid-template-columns:1fr; } }

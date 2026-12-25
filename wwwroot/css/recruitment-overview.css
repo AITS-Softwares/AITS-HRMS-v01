@@ -1,0 +1,81 @@
+.recruitment-overview { max-width:1480px; min-width:0; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.recruitment-overview .rec-header-band { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; margin-bottom:20px; padding:24px; border-radius:9px; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b); color:#fff; box-shadow:0 8px 24px #173e5412; }
+.recruitment-overview .rec-breadcrumb { display:flex; align-items:center; gap:12px; }
+.recruitment-overview .rec-breadcrumb-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:7px; background:#ffffff20; color:#b9e8e6; }
+.recruitment-overview .rec-breadcrumb h4 { margin:0; color:#fff; font-size:24px; font-weight:750; }
+.recruitment-overview .rec-header-sub { margin:10px 0 0; color:#d4edf1; font-size:13px; }
+.recruitment-overview .btn { border-radius:6px; font-size:13px; font-weight:650; }
+.recruitment-overview .rec-shortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:24px; }
+.recruitment-overview .rec-shortcut-card { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:18px; border:1px solid #cde1e8; border-top:3px solid #087f7b; border-radius:8px; background:#fff; color:#174861; text-decoration:none; transition:background .15s,box-shadow .15s; }
+.recruitment-overview .rec-shortcut-card:hover { background:#f0faf8; box-shadow:0 8px 20px #1748610d; }
+.recruitment-overview .rec-shortcut-top { display:flex; align-items:center; justify-content:space-between; width:100%; }
+.recruitment-overview .rec-shortcut-icon { display:grid; place-items:center; width:36px; height:36px; border-radius:7px; background:#e2f2f0; color:#087f7b; }
+.recruitment-overview .rec-ext-icon { color:#8eacbb; font-size:11px; }
+.recruitment-overview .rec-shortcut-title { color:#174861; font-size:14px; font-weight:750; }
+.recruitment-overview .rec-shortcut-note { color:#688391; font-size:12px; }
+.recruitment-overview .rec-badge { display:inline-flex; padding:5px 10px; border:1px solid #c9e3e1; border-radius:5px; background:#e2f2f0; color:#08736f; font-size:12px; font-weight:750; line-height:1.4; white-space:nowrap; }
+.recruitment-overview .rec-panel { overflow:hidden; margin-bottom:24px; border:1px solid #cde1e8; border-radius:9px; background:#fff; }
+.recruitment-overview .rec-panel-header { display:flex; align-items:center; padding:18px 20px; border-bottom:1px solid #dceaf0; background:#f7fbfd; }
+.recruitment-overview .rec-panel-header h5 { display:flex; align-items:center; gap:9px; margin:0; color:#174861; font-size:16px; font-weight:750; }
+.recruitment-overview .rec-panel-icon { color:#087f7b; }
+.recruitment-overview .rec-table-scroll { overflow-x:auto; }
+.recruitment-overview .rec-table { width:100%; min-width:640px; border-collapse:collapse; font-size:13px; }
+.recruitment-overview .rec-table th { padding:13px 18px; background:#174861; color:#fff; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; white-space:nowrap; }
+.recruitment-overview .rec-table td { padding:14px 18px; border-bottom:1px solid #e4edf1; color:#375d72; }
+.recruitment-overview .rec-table tr:nth-child(even) td { background:#f7fafc; }
+.recruitment-overview .rec-table tr:hover td { background:#f0faf8; }
+.recruitment-overview .rec-table .rec-td-strong { color:#174861; font-weight:700; }
+.recruitment-overview .rec-status-pill { display:inline-block; padding:5px 9px; border-radius:5px; background:#e7f2f6; color:#375d72; font-size:11px; font-weight:700; white-space:nowrap; }
+.recruitment-overview .rec-no-data { padding:36px 20px; color:#688391; text-align:center; }
+.recruitment-overview .rec-no-data-icon { display:inline-grid; place-items:center; width:48px; height:48px; margin-bottom:12px; border-radius:10px; background:#e7f4f3; color:#087f7b; font-size:20px; }
+.recruitment-overview .rec-no-data p { margin:0; font-size:13px; }
+.recruitment-overview .rec-viewlist-btn { display:inline-flex; align-items:center; gap:9px; margin:16px 20px; padding:9px 14px; border:1px solid #bfd7e1; border-radius:6px; background:#fff; color:#087f7b; font-size:13px; font-weight:650; text-decoration:none; }
+.recruitment-overview .rec-viewlist-btn:hover { border-color:#087f7b; background:#087f7b; color:#fff; }
+.recruitment-overview .rec-section-title { margin:0 0 14px; color:#174861; font-size:17px; font-weight:750; }
+.recruitment-overview .rec-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:18px; }
+.recruitment-overview .rec-col { --module-accent:#087f7b; --module-header:#f1faf7; min-width:0; overflow:hidden; padding:0; border:1px solid #c7dce7; border-top:4px solid var(--module-accent); border-radius:8px; background:#fff; }
+.recruitment-overview .rec-col.rec-c-blue { --module-accent:#2383ba; --module-header:#f0f7fc; }
+.recruitment-overview .rec-col.rec-c-violet { --module-accent:#7a5fb8; --module-header:#f7f4fd; }
+.recruitment-overview .rec-col.rec-c-amber { --module-accent:#d28720; --module-header:#fff8ed; }
+.recruitment-overview .rec-col h6 { display:flex; align-items:center; gap:10px; min-height:58px; margin:0 0 8px; padding:14px 18px; border-bottom:1px solid #d9e6ed; background:var(--module-header); color:#19354c; font-size:15px; font-weight:700; }
+.recruitment-overview .rec-col-icon { display:inline-grid; place-items:center; width:20px; color:var(--module-accent); font-size:16px; }
+.recruitment-overview .rec-col a { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; margin:0 18px; padding:10px 0; border-bottom:1px solid #e6eef2; color:#245d82; font-size:14px; text-decoration:none; overflow-wrap:anywhere; }
+.recruitment-overview .rec-col a::after { content:"\f061"; font-family:"Font Awesome 6 Free"; font-weight:900; flex:0 0 auto; color:#6a8b9d; font-size:10px; }
+.recruitment-overview .rec-col a:hover { color:#087f7b; }
+.recruitment-overview .rec-col a:last-child { margin-bottom:8px; border-bottom:0; }
+.expense-overview .rec-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.expense-overview .rec-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tax-benefits-overview .rec-shortcuts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tax-benefits-overview .rec-header-band h4 { margin:0; color:#fff; font-size:24px; font-weight:750; }
+.tax-benefits-overview .rec-header-band p { margin:8px 0 0; color:#d4edf1; font-size:13px; }
+.tax-benefits-overview .rec-header-band .tax-benefits-eyebrow { margin:0 0 6px; color:#9bd5df; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.tax-benefits-overview .rec-shortcut-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; min-height:88px; gap:10px; border-top-width:1px; }
+.tax-benefits-overview .rec-shortcut-top { display:contents; }
+.tax-benefits-overview .rec-shortcut-title { grid-column:2; grid-row:1; }
+.tax-benefits-overview .rec-shortcut-icon { grid-column:1; grid-row:1; }
+.tax-benefits-overview .rec-ext-icon,.tax-benefits-overview .rec-badge { grid-column:3; grid-row:1; }
+.tax-benefits-overview .rec-shortcut-card:has(.rec-badge) .rec-ext-icon { display:none; }
+.tax-benefits-overview .rec-shortcut-card:nth-child(1) .rec-shortcut-icon { background:#e0f1fa; color:#2383ba; }
+.tax-benefits-overview .rec-shortcut-card:nth-child(3) .rec-shortcut-icon { background:#fff2d5; color:#a96d00; }
+.tax-benefits-overview .rec-grid { align-items:stretch; }
+.tax-benefits-overview .rec-col { display:flex; flex-direction:column; }
+.tax-benefits-overview .rec-col h6 { min-height:52px; margin-bottom:0; padding:12px 18px; font-size:14px; }
+.tax-benefits-overview .rec-col ul { flex:1; margin:0; padding:4px 18px 10px; list-style:none; }
+.tax-benefits-overview .rec-col li + li { border-top:1px solid #e6eef2; }
+.tax-benefits-overview .rec-col a { min-height:42px; margin:0; padding:10px 0; border-bottom:0; font-size:13px; }
+.tax-benefits-overview .rec-col a:last-child { margin-bottom:0; }
+.tax-benefits-overview .rec-col a { border-radius:5px; transition:background-color .15s,color .15s,box-shadow .15s; }
+.tax-benefits-overview .rec-col a:hover,.tax-benefits-overview .rec-col a:focus-visible { background:#f3f9f8; color:#245d72; box-shadow:none; }
+.tax-benefits-overview .rec-col a:hover::after,.tax-benefits-overview .rec-col a:focus-visible::after { color:#087f7b; }
+.expense-overview .rec-shortcut-card { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px 12px; padding:18px; border-top-width:1px; min-height:88px; }
+.expense-overview .rec-shortcut-top { display:contents; }
+.expense-overview .rec-shortcut-icon { grid-column:1; grid-row:1 / span 2; }
+.expense-overview .rec-shortcut-title { grid-column:2; grid-row:1; align-self:end; font-size:14px; }
+.expense-overview .rec-badge { grid-column:3; grid-row:1 / span 2; padding:4px 7px; font-size:11px; }
+.expense-overview .rec-shortcut-card:has(.rec-badge) .rec-shortcut-title { grid-row:1 / span 2; align-self:center; }
+.expense-overview .rec-shortcut-note { grid-column:2; grid-row:2; align-self:start; font-size:11px; }
+.expense-overview .rec-ext-icon { display:none; }
+.expense-overview .rec-shortcut-card:has(.rec-shortcut-note) .rec-ext-icon { display:block; grid-column:3; grid-row:1 / span 2; }
+.recruitment-overview a:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
+@media(max-width:1100px) { .recruitment-overview .rec-shortcuts,.recruitment-overview .rec-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .recruitment-overview { padding:14px; } .recruitment-overview .rec-header-band { padding:18px; } .recruitment-overview .rec-shortcuts,.recruitment-overview .rec-grid { grid-template-columns:1fr; } }

@@ -5,6 +5,7 @@ namespace Erp_Aits.Models
     public class ATSCandidate
     {
         public int Id { get; set; }
+        public string? ErpNextId { get; set; }
         public string ATSCandidateCode { get; set; }
 
         // Candidate Profile

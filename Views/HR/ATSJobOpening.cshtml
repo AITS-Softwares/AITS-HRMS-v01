@@ -1,60 +1,29 @@
-﻿@model List<Erp_Aits.Models.ATSJobOpening>
-@{
-    ViewBag.Title = "ATS Job Opening";
-}
-
-<div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="mb-0">ATS Job Opening</h4>
-    <a href="@Url.Action("CreateATSJobOpening", "HR")" class="btn btn-dark btn-sm">+ Add ATS Job Opening</a>
-</div>
-
-<form method="get" asp-action="ATSJobOpening" class="row g-2 mb-3">
-    <div class="col-md-3">
-        <input type="text" name="id" class="form-control form-control-sm" placeholder="ID" value="@ViewBag.IdFilter" />
-    </div>
-    <div class="col-md-3">
-        <input type="text" name="jobTitle" class="form-control form-control-sm" placeholder="Job Title" value="@ViewBag.JobTitleFilter" />
-    </div>
-    <div class="col-md-2">
-        <button type="submit" class="btn btn-sm btn-outline-dark">Filter</button>
-    </div>
-</form>
-
-<table class="table table-hover align-middle">
-    <thead>
-        <tr>
-            <th>Job Title</th>
-            <th>Department</th>
-            <th>Status</th>
-            <th>ID</th>
-        </tr>
-    </thead>
-    <tbody>
-        @foreach (var j in Model)
+@model List<Erp_Aits.Models.ATSJobOpening>
+@{ ViewBag.Title = "ATS Job Openings"; var error = ViewBag.ATSLoadError as string ?? TempData["ATSLoadError"]?.ToString(); }
+<link rel="stylesheet" href="~/css/ats-workspace.css" asp-append-version="true" />
+<main class="ats-workspace ats-list-page" data-ats-list data-load-failed="@(error != null ? "true" : "false")">
+    <header class="ats-header">
+        <div class="ats-header__identity"><span class="ats-list-icon"><i class="fas fa-briefcase" aria-hidden="true"></i></span><div><small>HRMS / Applicant Tracking</small><h1>ATS Job Openings</h1><p>Review roles and hiring requirements.</p></div></div>
+        <div class="ats-header-actions"><a asp-action="SmartATS" class="ats-primary ats-primary--outline"><i class="fas fa-arrow-left"></i> Back to ATS</a><a asp-action="CreateATSJobOpening" class="ats-primary">+ Add Job Opening</a></div>
+    </header>
+    @if (error != null) { <div class="alert alert-warning mt-3" role="alert">@error</div> }
+    <form class="ats-list-filters" method="get" data-live-filter="off">
+        <label>Opening ID<input type="search" name="id" data-filter="code" value="@ViewBag.IdFilter" placeholder="Search opening ID" /></label>
+        <label>Job title<input type="search" name="jobTitle" data-filter="title" value="@ViewBag.JobTitleFilter" placeholder="Search title" /></label>
+        <label>Department<input type="search" data-filter="department" placeholder="Search department" /></label>
+        <label>Status<select data-filter="status"><option value="">All statuses</option>@foreach (var status in Model.Select(row => row.Status).Where(value => !string.IsNullOrWhiteSpace(value)).Distinct().OrderBy(value => value)) { <option value="@status">@status</option> }</select></label>
+    </form>
+    <div class="ats-list-card">
+        <div class="ats-list-table-wrap"><table class="ats-list-table"><thead><tr><th>Job title</th><th>Department</th><th>Status</th><th>Opening ID</th></tr></thead><tbody>
+        @foreach (var job in Model)
         {
-            <tr style="cursor:pointer;" onclick="location.href='@Url.Action("ATSJobOpeningDetails", "HR", new { id = j.Id })'">
-                <td>@j.JobTitle</td>
-                <td>@j.Department</td>
-                <td>
-                    @if (j.Status == "Open")
-                    {
-                        <span class="badge bg-danger-subtle text-danger">&#9679; Open</span>
-                    }
-                    else if (j.Status == "Hold")
-                    {
-                        <span class="badge bg-warning-subtle text-warning">&#9679; Hold</span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-secondary-subtle text-secondary">&#9679; Closed</span>
-                    }
-                </td>
-                <td>@j.ATSJobOpeningCode</td>
+            <tr data-ats-row data-code="@job.ATSJobOpeningCode" data-title="@job.JobTitle" data-department="@job.Department" data-status="@job.Status" data-detail-url="@Url.Action("ATSJobOpeningDetails", "HR", new { erpId = job.ErpNextId })" onclick="if(!event.target.closest('a')) window.location=this.dataset.detailUrl">
+                <td><a asp-action="ATSJobOpeningDetails" asp-route-erpId="@job.ErpNextId">@job.JobTitle</a></td><td>@job.Department</td><td><span class="ats-list-status">@(string.IsNullOrWhiteSpace(job.Status) ? "—" : job.Status)</span></td><td>@job.ATSJobOpeningCode</td>
             </tr>
         }
-    </tbody>
-</table>
-@if (!Model.Any())
-{
-    <p class="text-muted">No ATS job openings found.</p>
-}
+        <tr data-ats-empty hidden><td colspan="4" class="ats-report-empty">@(error == null ? "No job openings match these filters." : "Job openings are unavailable.")</td></tr>
+        </tbody></table></div>
+        <div class="ats-list-footer"><span data-ats-summary></span><label>Show <select data-ats-size><option>20</option><option>50</option><option>100</option></select></label><button type="button" data-ats-prev>Previous</button><button type="button" data-ats-next>Next</button></div>
+    </div>
+</main>
+<script src="~/js/ats-lists.js" asp-append-version="true"></script>

@@ -1,12 +1,12 @@
-﻿@model Erp_Aits.Models.EmployeeCheckin
+@model Erp_Aits.Models.EmployeeCheckin
 
 <link rel="stylesheet" href="~/css/leave-workspace.css" asp-append-version="true" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-<span class="leave-ui operations-ui" aria-hidden="true"></span>
+<link rel="stylesheet" href="~/css/employee-checkin-details.css" asp-append-version="true" />
 @{
     ViewBag.Title = Model.EmployeeName + " - " + Model.EmployeeCheckinCode;
 
-    bool editMode = true;
+    bool editMode = ViewBag.EditMode == true;
 
     string timeValue = Model.Time.HasValue
         ? Model.Time.Value.ToString("yyyy-MM-ddTHH:mm:ss")
@@ -16,16 +16,19 @@
 <div class="workforce-ui checkin-details">
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-        <h4 class="mb-0">@Model.EmployeeName</h4>
+        <div class="checkin-eyebrow">HRMS / ATTENDANCE</div><h4 class="mb-0">@Model.EmployeeName</h4>
         <p class="text-muted small mb-0">@Model.EmployeeCheckinCode</p>
     </div>
 
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 checkin-header-actions">
+        @if (!editMode) {
+            <a class="btn btn-light btn-sm" href="@Url.Action("EmployeeCheckinDetails", "HR", new { id = Model.Id, erpId = Model.EmployeeCheckinCode, edit = true })">Edit Check-in</a>
+        }
         @if (!string.IsNullOrWhiteSpace(ViewBag.CheckinMapUrl as string))
         {
             <a class="btn btn-outline-light btn-sm" href="@ViewBag.CheckinMapUrl" target="_blank" rel="noopener">View check-in location</a>
         }
-        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Employee Checkin", ["AttachmentRecordId"] = Model.Id })
+        @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Employee Checkin", ["AttachmentRecordId"] = "erp:" + Model.EmployeeCheckinCode })
         <a href="@Url.Action("EmployeeCheckin", "HR")"
            class="btn btn-outline-secondary btn-sm">
             Back to List
@@ -38,6 +41,8 @@
 {
     <div class="alert alert-success mb-3">@TempData["Success"]</div>
 }
+
+@if (ViewBag.CheckinError != null) { <div class="alert alert-danger mb-3" role="alert">@ViewBag.CheckinError</div> }
 
 @if (TempData["ErpNextError"] != null)
 {
@@ -56,7 +61,7 @@
     </section>
 }
 
-<form method="post" action="@Url.Action("UpdateEmployeeCheckin", "HR", new { id = Model.Id })">
+<form method="post" action="@Url.Action("UpdateEmployeeCheckin", "HR", new { id = Model.Id, erpId = Model.EmployeeCheckinCode })">
     @Html.AntiForgeryToken()
 
     <div class="card p-4">
@@ -110,7 +115,7 @@
                     <input type="hidden" name="Time" value="@timeValue" />
                 }
 
-                <small class="text-muted">Asia/Kolkata</small>
+
             </div>
 
             <div class="col-md-6">
@@ -150,7 +155,7 @@
 
             <div class="col-md-6">
                 <div class="form-check mt-4">
-                    <input type="hidden" name="SkipAutoAttendance" value="false" />
+
 
                     <input class="form-check-input"
                            type="checkbox"
@@ -160,6 +165,7 @@
                            @(Model.SkipAutoAttendance ? "checked" : "")
                            @(editMode ? "" : "disabled") />
 
+                    <input type="hidden" name="SkipAutoAttendance" value="false" />
                     <label class="form-check-label" for="SkipAutoAttendance">
                         Skip Auto Attendance
                     </label>
@@ -171,7 +177,7 @@
         {
             <div class="mt-4 d-flex gap-2">
                 <button type="submit" class="btn btn-dark">Save</button>
-                <a href="/HR/EmployeeCheckinDetails/@Model.Id"
+                <a href="@Url.Action("EmployeeCheckinDetails", "HR", new { id = Model.Id, erpId = Model.EmployeeCheckinCode })"
                    class="btn btn-outline-secondary">
                     Cancel
                 </a>
@@ -182,25 +188,9 @@
 
 </div>
 
-<style>
-    .top-navbar { display: none; }
-    .main-content { padding-top: 20px; }
-    .workforce-ui.checkin-details { max-width: 1080px; margin: 8px auto 40px; padding: 26px; border: 1px solid #c7daea; border-radius: 8px; background: #edf5fb; box-shadow: 0 16px 34px rgba(19,55,91,.10); }.workforce-ui.checkin-details > .d-flex:first-child { margin: -26px -26px 24px; padding: 20px 26px; background: #14365d; border-radius: 8px 8px 0 0; }.workforce-ui.checkin-details h4 { color: #fff; font-weight: 760; }.workforce-ui.checkin-details .text-muted { color: #b7d0e7!important; }.workforce-ui.checkin-details .btn { border-radius: 6px; font-weight: 700; }.workforce-ui.checkin-details .btn-dark { border-color: #16a085; background: #108c77; }.workforce-ui.checkin-details .btn-outline-secondary { border-color: #91acc7; color: #e7f1fb; }.workforce-ui.checkin-details .btn-outline-secondary:hover { background: #fff; color: #163d64; }.workforce-ui.checkin-details .card { border: 1px solid #c8ddec; border-radius: 8px; box-shadow: 0 8px 20px rgba(16,49,82,.07); }.workforce-ui.checkin-details .form-label { color: #315879; font-weight: 720; }.workforce-ui.checkin-details .form-control, .workforce-ui.checkin-details .form-select { min-height: 42px; border-color: #b9cee2; border-radius: 6px; }.workforce-ui.checkin-details .form-control:focus, .workforce-ui.checkin-details .form-select:focus { border-color: #159b84; box-shadow: 0 0 0 3px rgba(21,155,132,.14); }.workforce-ui.checkin-details .form-control[readonly] { background: #f2f7fb; }.workforce-ui.checkin-details .form-check-input:checked { background-color: #159b84; border-color: #159b84; }
-</style>
 
-<style>
-    .saved-checkin-location{padding:20px;border:1px solid #c8ddec;border-radius:8px;background:#fff;box-shadow:0 8px 20px rgba(16,49,82,.07)}
-    .saved-checkin-location-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
-    .saved-checkin-location-heading h5{margin:3px 0 0;color:#173f6b;font-weight:750}
-    .saved-checkin-location-eyebrow{color:#078b83;font-size:11px;font-weight:800;letter-spacing:.08em}
-    .saved-checkin-location .btn{border-color:#b9dce1;color:#087c78}
-    .saved-checkin-coordinates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
-    .saved-checkin-coordinates span{padding:10px 12px;border:1px solid #d7e5ef;border-radius:6px;background:#f6fafc}
-    .saved-checkin-coordinates small,.saved-checkin-coordinates strong{display:block}
-    .saved-checkin-coordinates small{color:#668098}
-    .saved-checkin-coordinates strong{color:#17486c;font-weight:700}
-    .saved-checkin-map{height:320px;border:1px solid #c8ddec;border-radius:7px;overflow:hidden;background:#e7f0f5;z-index:1}
-</style>
+
+
 
 @if (ViewBag.CheckinLatitude != null && ViewBag.CheckinLongitude != null)
 {
@@ -208,6 +198,7 @@
     <script>
         (() => {
             const point = [Number('@ViewBag.CheckinLatitude'), Number('@ViewBag.CheckinLongitude')];
+            if (typeof L === 'undefined' || !point.every(Number.isFinite)) return;
             const map = L.map('savedCheckinMap', { scrollWheelZoom: false, dragging: false }).setView(point, 17);
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' }).addTo(map);
             L.marker(point).addTo(map);
@@ -228,15 +219,17 @@
 
             if (!employee) return;
 
+            const requestedEmployee = employee;
             try {
                 const response = await fetch(
                     '@Url.Action("GetEmployeeSkillMapEmployeeDetails", "HR")' +
                     '?employee=' + encodeURIComponent(employee)
                 );
 
+                if (!response.ok) return;
                 const data = await response.json();
 
-                if (data && data.success) {
+                if (data && data.success && document.getElementById("Employee").value === requestedEmployee) {
                     employeeNameInput.value = data.employeeName || "";
                 }
             } catch (error) {

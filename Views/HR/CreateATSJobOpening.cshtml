@@ -3,10 +3,12 @@
     ViewBag.Title = "New ATS Job Opening";
 }
 
-<form asp-action="CreateATSJobOpening" method="post">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+<link rel="stylesheet" href="~/css/ats-workspace.css" asp-append-version="true" />
+<form asp-action="CreateATSJobOpening" method="post" class="ats-workspace ats-editor">
+    <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
+    <div class="ats-header mb-3">
         <h4 class="mb-0">New ATS Job Opening</h4>
-        <button type="submit" class="btn btn-dark btn-sm">Save</button>
+        <div class="ats-header-actions"><a asp-action="ATSJobOpening" class="ats-primary ats-primary--outline">Back to Job Openings</a><button type="submit" class="ats-primary">Save</button></div>
     </div>
 
     <div class="card p-4 mb-3">

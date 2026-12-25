@@ -1,0 +1,51 @@
+.slip-page { --ink:#15365b; --accent:#00847f; --line:#c8deef; color:var(--ink); background:#edf6fc; border:1px solid var(--line); border-radius:10px; overflow-wrap:anywhere; }
+.slip-page [hidden] { display:none!important; }
+.slip-page > .alert { margin:20px 24px; }
+.slip-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:18px; background:#15365b; color:white; padding:23px 26px; border-radius:9px 9px 0 0; }
+.slip-heading small { color:#74e1db; text-transform:uppercase; font-size:12px; font-weight:700; letter-spacing:.06em; }
+.slip-heading h1 { color:white; font-weight:700; font-size:26px; margin:4px 0; }
+.slip-id { font-size:14px; color:#d2e7ff; display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+.slip-status { font-size:12px; font-weight:650; background:#e9f1fa; color:var(--ink); border-radius:20px; padding:3px 10px; }
+.slip-status.submitted { background:#d7f8ec; color:#08664a; }
+.slip-status.cancelled { background:#ffe6e6; color:#a31f31; }
+.slip-status.draft { background:#fff1d6; color:#835000; }
+.slip-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.slip-actions .btn,.slip-actions .master-file-action { font:inherit; font-weight:600; font-size:13px; border-radius:6px; padding:8px 12px; }
+.slip-actions .btn-light,.slip-actions .master-file-action { background:#fff; border:1px solid #d6e5f1; color:#15365b; }
+.slip-actions .btn-light:hover,.slip-actions .master-file-action:hover { background:#e1f8f6; color:#006d68; }
+.slip-actions .btn-outline-danger { color:#ff98a4; border-color:#ff8998; }
+.slip-actions .btn-outline-danger:hover { color:white; background:#b42035; }
+.slip-tabs { display:flex; gap:20px; overflow-x:auto; background:#fff; padding:0 24px; border-bottom:1px solid var(--line); }
+.slip-tabs button { flex-shrink:0; font:inherit; font-size:14px; font-weight:550; padding:15px 0 12px; color:#395e79; background:transparent; border:0; border-bottom:3px solid transparent; }
+.slip-tabs button[aria-selected=true],.slip-tabs button:hover { color:#007d78; border-color:var(--accent); }
+.slip-tabs button:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
+.slip-pane { margin:24px; padding:24px; background:white; border:1px solid var(--line); border-radius:9px; min-width:0; }
+.slip-pane h2,.slip-pane h3 { color:var(--ink); font-size:18px; font-weight:700; margin:0 0 20px; }
+.slip-pane h3 { font-size:15px; margin:22px 0 10px; }
+.slip-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 26px; }
+.slip-field > span { display:block; color:#254566; font-size:13px; font-weight:650; margin-bottom:7px; }
+.slip-value,.slip-field > input,.slip-field select,.slip-scroll input { display:block; width:100%; min-height:42px; padding:9px 12px; border:1px solid #d7e4f0; border-radius:6px; font-size:14px; background:#f3f8fc; color:#365571; }
+.slip-field a { color:#006f6a; text-underline-offset:3px; }
+.slip-field [data-editor],.slip-scroll input { background:#fff; border-color:#9cbedb; color:var(--ink); }
+.slip-scroll { overflow:auto; margin-bottom:18px; }
+.slip-scroll table { width:100%; font-size:14px; white-space:nowrap; }
+.slip-scroll th,.slip-scroll td { padding:11px 14px; border:1px solid #dce8ef; }
+.slip-scroll th { font-weight:650; color:#234662; background:#eaf4fa; }
+.slip-scroll input { min-width:120px; }
+.slip-empty { color:#567189; text-align:center; }
+.slip-total { display:flex; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:16px; background:#e1f6f3; color:#006660; border-radius:8px; margin-bottom:22px; }
+@media(max-width:760px) {
+    .slip-grid { grid-template-columns:1fr; }
+    .slip-heading,.slip-pane { padding:16px; }
+    .slip-pane { margin:12px; }
+    .slip-tabs { padding:0 16px; }
+}
+@media print {
+    body:has(#salarySlipDetails) :is(nav,aside,footer,.slip-tabs,.slip-actions,.alert,.connections-tabs,.slip-page [data-editor]) { display:none!important; }
+    .slip-page .slip-pane[hidden],.slip-page [data-display][hidden] { display:block!important; }
+    .slip-pane { margin:8px 0; padding:10px; break-inside:avoid; }
+    .slip-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+    .slip-value { min-height:0; padding:3px; }
+    .slip-heading,.slip-heading * { color:#15365b!important; background:white; }
+    .slip-scroll table { white-space:normal; font-size:11px; }
+}

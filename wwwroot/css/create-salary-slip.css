@@ -1,0 +1,45 @@
+.salary-slip-editor { max-width:1480px; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.salary-slip-editor .erp-header { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; margin-bottom:20px; padding:24px; border-radius:8px; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b); }
+.salary-slip-editor .erp-title-left,.salary-slip-editor .header-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.salary-slip-editor .erp-title { color:#fff; font-size:26px; font-weight:750; }
+.salary-slip-editor .not-saved { padding:4px 9px; border-radius:5px; color:#885f17; background:#fff1cf; font-size:12px; font-weight:650; }
+.salary-slip-editor .back-btn,.salary-slip-editor .save-btn { display:inline-flex; align-items:center; justify-content:center; padding:9px 14px; border:1px solid #fff; border-radius:6px; font-size:13px; font-weight:700; text-decoration:none; }
+.salary-slip-editor .back-btn { color:#fff; background:transparent; }
+.salary-slip-editor .save-btn { color:#08736f; background:#fff; }
+.salary-slip-editor .back-btn:hover { background:#ffffff14; }
+.salary-slip-editor .save-btn:hover { background:#ecf8f6; }
+.salary-slip-editor button:disabled { opacity:.6; cursor:default; }
+.salary-slip-editor .erp-card { background:#fff; border:1px solid #cde1e8; border-radius:8px; overflow:hidden; }
+.salary-slip-editor .tab-row { display:flex; gap:24px; padding:0 24px; overflow-x:auto; background:#f6fafc; border-bottom:1px solid #dceaf0; }
+.salary-slip-editor .tab-btn { padding:16px 0; border:0; border-bottom:3px solid transparent; background:transparent; color:#587489; font-size:13px; white-space:nowrap; }
+.salary-slip-editor .tab-btn.active { border-bottom-color:#087f7b; color:#08736f; font-weight:700; }
+.salary-slip-editor .tab-pane { display:none; padding:24px; }
+.salary-slip-editor .tab-pane.active { display:block; }
+.salary-slip-editor .section-title,.salary-slip-editor .child-title { margin:0 0 18px; color:#174861; font-size:16px; font-weight:700; }
+.salary-slip-editor .section-block { padding:20px 24px; border-bottom:1px solid #e5edf2; }
+.salary-slip-editor .form-grid-3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px 28px; }
+.salary-slip-editor .form-grid-2,.salary-slip-editor .child-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px; }
+.salary-slip-editor .field-label { display:block; margin-bottom:7px; color:#375d72; font-size:13px; font-weight:600; }
+.salary-slip-editor .required { color:#b4374c; }
+.salary-slip-editor .erp-input,.salary-slip-editor .erp-select { width:100%; min-width:0; height:40px; padding:8px 10px; border:1px solid #bfd7e1; border-radius:6px; background:#fff; color:#21495e; font-size:13px; }
+.salary-slip-editor input[readonly] { background:#f4f8fa; color:#688391; }
+.salary-slip-editor input:focus,.salary-slip-editor select:focus { outline:0; border-color:#087f7b; box-shadow:0 0 0 3px #00898018; }
+.salary-slip-editor .check-row { display:flex; align-items:center; gap:9px; margin-top:12px; font-size:13px; }
+.salary-slip-editor .note-box { padding:16px; border:1px solid #dceaf0; border-radius:7px; background:#f7fbfd; color:#587489; font-size:13px; line-height:1.7; }
+.salary-slip-editor .note-box a { color:#087f7b; }
+.salary-slip-editor .child-grid>div { min-width:0; overflow-x:auto; }
+.salary-slip-editor .child-table { width:100%; border-collapse:collapse; }
+.salary-slip-editor .child-table th { padding:12px 10px; background:#174861; color:#fff; font-size:11px; text-align:left; }
+.salary-slip-editor .child-table td { padding:12px 8px; border-bottom:1px solid #e4edf1; font-size:13px; }
+.salary-slip-editor .child-table td:nth-child(2) { min-width:180px; }
+.salary-slip-editor .child-table input { width:100%; min-width:90px; height:40px; padding:8px; border:1px solid #bfd7e1; border-radius:6px; color:#21495e; }
+.salary-slip-editor .child-table tbody tr:hover { background:#f4faf9; }
+.salary-slip-editor .empty-cell { height:100px; text-align:center; color:#688391; }
+.salary-slip-editor .add-row-btn,.salary-slip-editor .remove-row { padding:8px 12px; border:1px solid #bfd7e1; border-radius:6px; background:#fff; color:#08736f; font-size:12px; font-weight:600; white-space:nowrap; }
+.salary-slip-editor .add-row-btn { margin-top:14px; }
+.salary-slip-editor .add-row-btn:hover { background:#f0f9f7; }
+.salary-slip-editor .remove-row { border-color:#ecd7da; color:#b4374c; }
+.salary-slip-editor .remove-row:hover { background:#fff5f5; }
+.salary-slip-editor a:focus-visible,.salary-slip-editor button:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
+@media(max-width:1100px) { .salary-slip-editor .child-grid { grid-template-columns:1fr; } }
+@media(max-width:700px) { .salary-slip-editor { padding:14px; } .salary-slip-editor .erp-header { padding:18px; } .salary-slip-editor .form-grid-3,.salary-slip-editor .form-grid-2 { grid-template-columns:1fr; } .salary-slip-editor .tab-pane { padding:18px; } }

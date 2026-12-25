@@ -1,42 +1,227 @@
 @using Newtonsoft.Json.Linq
+@using System.Globalization
 @{
     ViewBag.Title = "Salary Slip Details";
-    var doc = ViewBag.Document as JObject;
-    string Value(string key) => doc?[key]?.ToString() ?? "";
-    var earnings = doc?["earnings"] as JArray ?? new JArray();
-    var deductions = doc?["deductions"] as JArray ?? new JArray();
-    var docStatus = doc?["docstatus"]?.ToObject<int?>() ?? 0;
-    var payrollEntry = Value("payroll_entry");
-    var journalEntry = Value("journal_entry");
+    var doc = (JObject)ViewBag.Document;
+    var allowed = ViewBag.SlipActions as HashSet<string> ?? new();
+    var id = doc.Value<string>("name")!;
+    var status = doc.Value<int?>("docstatus") switch { 0 => "Draft", 1 => "Submitted", 2 => "Cancelled", _ => "Unknown" };
+    var back = Context.Request.Query["returnUrl"].ToString();
+    if (!Url.IsLocalUrl(back)) back = Url.Action("SalarySlip", "HR")!;
+    var currency = doc.Value<string>("currency") ?? "";
+    var canEdit = allowed.Contains("save");
+    var standalone = string.IsNullOrWhiteSpace(doc.Value<string>("payroll_entry"));
+    var communication = new Erp_Aits.Models.HrmsEmailRequest { DocType = "Salary Slip", DocumentName = id, Recipient = doc.Value<string>("employee_email") ?? "", Subject = $"Salary slip {id}", ReturnUrl = $"{Context.Request.Path}{Context.Request.QueryString}" };
+    string[] tabs = ["Details", "Payment Days", "Earnings & Deductions", "Net Pay Info", "Income Tax Breakup", "Bank Details", "Leaves"];
+    string Text(JToken? value) => string.IsNullOrWhiteSpace(value?.ToString()) ? "—" : value.ToString()!;
+    string Money(JToken? value) => value?.Type is JTokenType.Integer or JTokenType.Float ? value.Value<decimal>().ToString("N2") : Text(value);
+    string Number(JToken? value) => value?.Value<decimal?>()?.ToString(CultureInfo.InvariantCulture) ?? "";
+    async Task Field(string key, string label, string kind = "text", bool editable = false)
+    {
+        var val = doc[key];
+        var raw = val?.ToString() ?? "";
+        var display = kind switch {
+            "money" => Money(val),
+            "flag" => val?.Value<int?>() == 1 ? "Yes" : "No",
+            "date" when DateTime.TryParse(raw, out var day) => day.ToString("dd MMM yyyy"),
+            _ => Text(val)
+        };
+        var link = string.IsNullOrWhiteSpace(raw) ? null : key switch {
+            "payroll_entry" => Url.Action("PayrollEntryDetails", "HR", new { id = raw }),
+            "journal_entry" => Url.Action("JournalEntryDetails", "HR", new { id = raw }),
+            "amended_from" => Url.Action("SalarySlipDetails", "HR", new { id = raw, returnUrl = back }),
+            _ => null
+        };
+        <div class="slip-field">
+            <span>@label</span>
+            @if (link != null) { <a class="slip-value" href="@link">@display ↗</a> }
+            else { <div class="slip-value" data-display="@(editable && canEdit ? "edit" : null)">@display</div> }
+            @if (canEdit && editable)
+            {
+                @if (kind == "flag")
+                {
+                    <label class="slip-value" data-editor hidden><input type="checkbox" name="@key" value="1" checked="@(val?.Value<int?>() == 1)" disabled /> @label</label>
+                }
+                else if (key == "payroll_frequency")
+                {
+                    <select name="@key" aria-label="@label" data-editor disabled hidden>
+                        @foreach (var option in new[] { raw, "Monthly", "Fortnightly", "Bimonthly", "Weekly", "Daily" }.Distinct())
+                        { <option value="@option" selected="@(option == raw)">@option</option> }
+                    </select>
+                }
+                else
+                {
+                    <input name="@key" type="@kind" aria-label="@label" value="@(kind == "number" ? Number(val) : raw)" step="@(kind == "number" ? "any" : null)" min="@(kind == "number" ? "0" : null)" required="@(kind is "date" or "number")" data-editor disabled hidden />
+                }
+            }
+        </div>
+    }
+    void Table(string key, string title, (string Key, string Label)[] columns)
+    {
+        var rows = doc[key] as JArray ?? new JArray();
+        <h3>@title</h3>
+        <div class="slip-scroll">
+            <table aria-label="@title">
+                <thead><tr>@foreach (var col in columns) { <th scope="col">@col.Label</th> }</tr></thead>
+                <tbody>
+                @if (!rows.Any()) { <tr><td colspan="@columns.Length" class="slip-empty">No @title.ToLowerInvariant() recorded.</td></tr> }
+                @foreach (var row in rows)
+                {
+                    <tr>
+                    @foreach (var col in columns)
+                    {
+                        var value = row[col.Key];
+                        var edit = canEdit && col.Key == "amount";
+                        <td>
+                            <span data-display="@(edit ? "edit" : null)">@(col.Key is "amount" or "year_to_date" ? Money(value) : Text(value))</span>
+                            @if (edit)
+                            {
+                                <input type="number" name="@key" aria-label="@Text(row["salary_component"]) amount" value="@Number(value)" min="0" step="any" data-editor disabled required hidden />
+                            }
+                        </td>
+                    }
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
 }
-<style>
-    .salary-slip-detail{max-width:1440px;margin:0 auto;padding:26px;background:#f1fafc;border:1px solid #c7e5ed;border-radius:14px;color:#174969}
-    .salary-slip-detail__head{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 26px;background:linear-gradient(110deg,#174d6b,#008e87);border-radius:12px;color:#fff;box-shadow:0 10px 25px rgba(13,67,91,.12)}
-    .salary-slip-detail__title{display:flex;align-items:center;gap:12px;min-width:0}.salary-slip-detail__eyebrow{display:block;margin-bottom:5px;color:#a7e5e3;font-size:11px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}.salary-slip-detail__head h1{margin:0;font-size:24px;min-width:0;overflow-wrap:anywhere}.salary-slip-detail__status{display:inline-block;flex-shrink:0;white-space:nowrap;padding:5px 10px;border-radius:999px;background:#def7f3;color:#08756f;font-size:12px;font-weight:700}
-    .salary-slip-detail__back{padding:9px 14px;border:1px solid rgba(255,255,255,.72);border-radius:7px;background:#fff;color:#174b69;text-decoration:none;font-weight:650;white-space:nowrap}.salary-slip-detail__back:hover{background:#e8f7f7;color:#08756f}
-    .salary-slip-detail__action{min-height:40px;padding:8px 14px;border:1px solid rgba(255,255,255,.8);border-radius:7px;background:#fff;color:#08756f;font-size:14px;font-weight:700;white-space:nowrap}.salary-slip-detail__action--primary{background:#e5fff9;color:#075b60}.salary-slip-detail__action:hover{background:#e9f8f7}.salary-slip-detail__actions .dropdown-menu{min-width:245px}.salary-slip-detail__actions .dropdown-item{color:#174b69}.salary-slip-detail__actions form{margin:0}.salary-slip-detail__actions form .dropdown-item{width:100%;text-align:left;border:0;background:transparent}
-    .salary-slip-detail__head .hrms-communication-actions>.btn{min-height:40px;padding:8px 14px;border:1px solid rgba(255,255,255,.8);border-radius:7px;background:#fff;color:#08756f;font-size:14px;font-weight:700;box-shadow:0 2px 7px rgba(5,49,63,.12);transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease}.salary-slip-detail__head .hrms-communication-actions>.btn:hover,.salary-slip-detail__head .hrms-communication-actions>.btn:focus{background:#e9f8f7;border-color:#c8eeea;color:#075b60;box-shadow:0 3px 10px rgba(5,49,63,.18)}
-    .salary-slip-detail__card{margin-top:18px;background:#fff;border:1px solid #c7e1ea;border-radius:12px;overflow:hidden;box-shadow:0 5px 18px rgba(18,60,83,.05)}.salary-slip-detail__section{padding:22px 24px;border-bottom:1px solid #d8edf1}.salary-slip-detail__section:last-child{border:0}.salary-slip-detail__section h2{font-size:17px;margin:0 0 16px;color:#0b4c69;font-weight:700}
-    .salary-slip-detail__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px}.salary-slip-detail__field label{display:block;font-size:13px;color:#527386;margin-bottom:7px;font-weight:650}.salary-slip-detail__value{min-height:40px;box-sizing:border-box;border:1px solid #c7dfe9;border-radius:7px;padding:9px 11px;background:#f7fbfc;color:#174969}
-    .salary-slip-detail__table-wrap{overflow:auto}.salary-slip-detail__table{width:100%;border-collapse:collapse;min-width:600px}.salary-slip-detail__table th,.salary-slip-detail__table td{padding:11px 12px;border-bottom:1px solid #e3eff3;text-align:left;font-size:13px}.salary-slip-detail__table th{background:#eaf6fa;color:#174969;font-weight:700}.salary-slip-detail__table tbody tr:hover{background:#f7fbfc}.salary-slip-detail__empty{text-align:center;color:#718b99;padding:18px!important}
-    @@media(max-width:800px){.salary-slip-detail{padding:12px}.salary-slip-detail__head{align-items:flex-start;flex-direction:column}.salary-slip-detail__title{flex-wrap:wrap}.salary-slip-detail__grid{grid-template-columns:1fr}.salary-slip-detail__section{padding:17px}}
-</style>
-<div class="salary-slip-detail">
-    @if (TempData["Success"] != null) { <div class="alert alert-success" role="status">@TempData["Success"]</div> }
-    @if (TempData["ErpNextWarning"] != null) { <div class="alert alert-warning" role="status">@TempData["ErpNextWarning"]</div> }
-    @if (TempData["ErpNextError"] != null) { <div class="alert alert-danger" role="alert">@TempData["ErpNextError"]</div> }
-    @if (ViewBag.SalarySlipAccountingIssue is string accountingIssue && !string.IsNullOrWhiteSpace(accountingIssue)) { <div class="alert alert-warning" role="alert"><strong>Accrual JV is not available.</strong> @accountingIssue</div> }
-    <header class="salary-slip-detail__head"><div class="salary-slip-detail__title"><div><span class="salary-slip-detail__eyebrow">HRMS / Payroll</span><h1>@Value("name")</h1></div><span class="salary-slip-detail__status">@(docStatus == 1 ? "Submitted" : docStatus == 2 ? "Cancelled" : "Draft")</span></div><div class="d-flex gap-2 align-items-center salary-slip-detail__actions"><a asp-action="SalarySlip" class="salary-slip-detail__back">Back to Salary Slips</a>@if(docStatus == 0){<form asp-action="SalarySlipAction" asp-route-id="@Value("name")" method="post" onsubmit="return confirm('@(string.IsNullOrWhiteSpace(payrollEntry) ? "Submit this Salary Slip in ERPNext?" : "Submit all Salary Slips for payroll " + payrollEntry + " and create the accrual Journal Entry?")');">@Html.AntiForgeryToken()<input type="hidden" name="action" value="submit"/><button type="submit" class="salary-slip-detail__action salary-slip-detail__action--primary">Submit</button></form>}<div class="dropdown"><button type="button" class="salary-slip-detail__action dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Actions</button><ul class="dropdown-menu dropdown-menu-end">@if(docStatus == 1){<li><form asp-action="SalarySlipAction" asp-route-id="@Value("name")" method="post" onsubmit="return confirm('Cancel this submitted Salary Slip in ERPNext? Linked accounting entries may prevent cancellation.');">@Html.AntiForgeryToken()<input type="hidden" name="action" value="cancel"/><button type="submit" class="dropdown-item"><i class="fas fa-ban me-2"></i>Cancel</button></form></li>}@if(docStatus == 0){<li><form asp-action="SalarySlipAction" asp-route-id="@Value("name")" method="post" onsubmit="return confirm('Permanently delete this draft Salary Slip?');">@Html.AntiForgeryToken()<input type="hidden" name="action" value="delete"/><button type="submit" class="dropdown-item text-danger"><i class="fas fa-trash me-2"></i>Delete Draft</button></form></li>}@if(!string.IsNullOrWhiteSpace(payrollEntry)){<li><a class="dropdown-item" asp-action="PayrollEntryDetails" asp-route-id="@payrollEntry"><i class="fas fa-users me-2"></i>Open Payroll Entry</a></li>}@if(!string.IsNullOrWhiteSpace(journalEntry)){<li><a class="dropdown-item" asp-action="JournalEntry" asp-route-id="@journalEntry"><i class="fas fa-book me-2"></i>Open Journal Entry</a></li><li><a class="dropdown-item" asp-action="GeneralLedger"><i class="fas fa-list me-2"></i>Open General Ledger</a></li>}<li><a class="dropdown-item" asp-action="SalarySlipDetails" asp-route-id="@Value("name")"><i class="fas fa-rotate me-2"></i>Reload</a></li><li><hr class="dropdown-divider"/></li><li><button type="button" class="dropdown-item" data-hrms-communication="Email"><i class="fas fa-envelope me-2"></i>Email</button></li><li><button type="button" class="dropdown-item" data-hrms-communication="WhatsApp"><i class="fab fa-whatsapp me-2"></i>WhatsApp</button></li></ul></div>@await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Salary Slip", ["AttachmentRecordId"] = Value("name") })</div></header>
-    <main class="salary-slip-detail__card">
-        <section class="salary-slip-detail__section"><h2>Employee and payroll details</h2><div class="salary-slip-detail__grid">
-            <div class="salary-slip-detail__field"><label>Employee</label><div class="salary-slip-detail__value">@Value("employee")</div></div><div class="salary-slip-detail__field"><label>Employee Name</label><div class="salary-slip-detail__value">@Value("employee_name")</div></div>
-            <div class="salary-slip-detail__field"><label>Company</label><div class="salary-slip-detail__value">@Value("company")</div></div><div class="salary-slip-detail__field"><label>Department</label><div class="salary-slip-detail__value">@Value("department")</div></div>
-            <div class="salary-slip-detail__field"><label>Salary Structure</label><div class="salary-slip-detail__value">@Value("salary_structure")</div></div><div class="salary-slip-detail__field"><label>Posting Date</label><div class="salary-slip-detail__value">@Value("posting_date")</div></div>
-            <div class="salary-slip-detail__field"><label>Start Date</label><div class="salary-slip-detail__value">@Value("start_date")</div></div><div class="salary-slip-detail__field"><label>End Date</label><div class="salary-slip-detail__value">@Value("end_date")</div></div>
-        </div></section>
-        <section class="salary-slip-detail__section"><h2>Earnings</h2><div class="salary-slip-detail__table-wrap"><table class="salary-slip-detail__table"><thead><tr><th>Salary Component</th><th>Amount</th></tr></thead><tbody>@if(earnings.Any()){foreach(var row in earnings){<tr><td>@row["salary_component"]</td><td>@row["amount"]</td></tr>}}else{<tr><td colspan="2" class="salary-slip-detail__empty">No earnings found.</td></tr>}</tbody></table></div></section>
-        <section class="salary-slip-detail__section"><h2>Deductions</h2><div class="salary-slip-detail__table-wrap"><table class="salary-slip-detail__table"><thead><tr><th>Salary Component</th><th>Amount</th></tr></thead><tbody>@if(deductions.Any()){foreach(var row in deductions){<tr><td>@row["salary_component"]</td><td>@row["amount"]</td></tr>}}else{<tr><td colspan="2" class="salary-slip-detail__empty">No deductions found.</td></tr>}</tbody></table></div></section>
-        <section class="salary-slip-detail__section"><h2>Totals and accounting</h2><div class="salary-slip-detail__grid"><div class="salary-slip-detail__field"><label>Gross Pay</label><div class="salary-slip-detail__value">@Value("gross_pay")</div></div><div class="salary-slip-detail__field"><label>Total Deduction</label><div class="salary-slip-detail__value">@Value("total_deduction")</div></div><div class="salary-slip-detail__field"><label>Net Pay</label><div class="salary-slip-detail__value">@Value("net_pay")</div></div><div class="salary-slip-detail__field"><label>Currency</label><div class="salary-slip-detail__value">@Value("currency")</div></div><div class="salary-slip-detail__field"><label>Payroll Entry</label><div class="salary-slip-detail__value">@(string.IsNullOrWhiteSpace(payrollEntry) ? "Not linked" : payrollEntry)</div></div><div class="salary-slip-detail__field"><label>Accrual Journal Entry</label><div class="salary-slip-detail__value">@(string.IsNullOrWhiteSpace(journalEntry) ? "Not created" : journalEntry)</div></div></div></section>
-    </main>
+<link rel="stylesheet" href="~/css/salary-slip-details.css" asp-append-version="true" />
+<div class="slip-page" id="salarySlipDetails">
+    @if (ViewBag.SalarySlipAccountingIssue is string accountingIssue && !string.IsNullOrWhiteSpace(accountingIssue))
+    {
+        <div class="alert alert-warning" role="alert">@accountingIssue</div>
+    }
+    @foreach (var key in new[] { "Success", "ErpNextError" })
+    {
+        @if (TempData[key] is string message)
+        {
+            <div role="alert" class="alert alert-@(key == "Success" ? "success" : "danger") alert-dismissible">@message<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Dismiss"></button></div>
+        }
+    }
+    @if (ViewBag.SlipPermissionsUnavailable == true)
+    { <div class="alert alert-warning" role="alert">Action permissions could not be loaded. Refresh to try again.</div> }
+    <header class="slip-heading">
+        <div>
+            <small>HRMS / Payroll</small>
+            <h1>Salary Slip Details</h1>
+            <div class="slip-id">@id <span class="slip-status @status.ToLowerInvariant()">@status</span></div>
+        </div>
+        <div class="slip-actions">
+            @if (allowed.Contains("email")) { @await Html.PartialAsync("_HrmsCommunicationActions", communication) }
+            @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Salary Slip", ["AttachmentRecordId"] = id })
+            <a href="@back" class="btn btn-light">Back to List</a>
+            @if (allowed.Contains("print")) { <button type="button" class="btn btn-light" data-print>Print</button> }
+            @if (canEdit)
+            {
+                <button type="button" class="btn btn-light" data-edit>Edit</button>
+                <button type="button" class="btn btn-light" data-discard hidden>Discard</button>
+                <button form="slipForm" type="submit" name="operation" value="save" class="btn btn-success" hidden>Save Draft</button>
+            }
+            @foreach (var op in new[] { "submit", "cancel", "amend", "delete" }.Where(allowed.Contains))
+            {
+                <button form="slipForm" type="submit" name="operation" value="@op" class="btn @(op is "delete" or "cancel" ? "btn-outline-danger" : "btn-light")" data-operation>@CultureInfo.InvariantCulture.TextInfo.ToTitleCase(op)</button>
+            }
+        </div>
+    </header>
+    <div class="slip-tabs" role="tablist" aria-label="Salary slip sections">
+        @for (int i = 0; i < tabs.Length; i++)
+        {
+            <button type="button" role="tab" id="slipTab-@i" aria-controls="slipPane-@i" aria-selected="@(i == 0 ? "true" : "false")" tabindex="@(i == 0 ? 0 : -1)">@tabs[i]</button>
+        }
+    </div>
+    <form id="slipForm" method="post" asp-action="ChangeSalarySlip" asp-controller="HR">
+        <input type="hidden" name="id" value="@id" />
+        <input type="hidden" name="modified" value="@doc["modified"]" />
+        <input type="hidden" name="returnUrl" value="@back" />
+        @for (int i = 0; i < tabs.Length; i++)
+        {
+            <section id="slipPane-@i" class="slip-pane" role="tabpanel" tabindex="0" aria-labelledby="slipTab-@i" hidden="@(i != 0)">
+                <h2>@tabs[i]</h2>
+                @if (i == 0)
+                {
+                    <div class="slip-grid">
+                        @{
+                            await Field("employee","Employee"); await Field("employee_name","Employee Name");
+                            await Field("company","Company"); await Field("department","Department");
+                            await Field("designation","Designation"); await Field("branch","Branch");
+                            await Field("posting_date","Posting Date","date",true); await Field("status","Status");
+                            await Field("letter_head","Letter Head","text",true); await Field("currency","Currency");
+                            await Field("payroll_frequency","Payroll Frequency","text",standalone); await Field("salary_structure","Salary Structure");
+                            await Field("start_date","Start Date","date",standalone); await Field("end_date","End Date","date",standalone);
+                            await Field("payroll_entry","Payroll Entry"); await Field("mode_of_payment","Mode of Payment");
+                            await Field("salary_withholding","Salary Withholding"); await Field("salary_slip_based_on_timesheet","Based on Timesheet","flag");
+                            await Field("deduct_tax_for_unclaimed_employee_benefits","Deduct Tax for Unclaimed Employee Benefits","flag",true);
+                            await Field("deduct_tax_for_unsubmitted_tax_exemption_proof","Deduct Tax for Unsubmitted Tax Exemption Proof","flag",true);
+                        }
+                    </div>
+                }
+                else if (i == 1)
+                {
+                    <div class="slip-grid">
+                        @{
+                            await Field("total_working_days","Total Working Days"); await Field("payment_days","Payment Days");
+                            await Field("leave_without_pay","Leave Without Pay","number",true); await Field("absent_days","Absent Days");
+                            await Field("unmarked_days","Unmarked Days"); await Field("total_working_hours","Total Working Hours");
+                            await Field("hour_rate","Hourly Rate","money"); await Field("base_hour_rate","Hourly Rate (Company Currency)","money");
+                        }
+                    </div>
+                    @if (doc.Value<decimal?>("payment_days") == 0)
+                    { <div class="alert alert-warning mt-3">Payment days are zero. Review attendance and unpaid leave for this period.</div> }
+                    Table("timesheets","Timesheets",[("time_sheet","Timesheet"),("working_hours","Working Hours")]);
+                }
+                else if (i == 2)
+                {
+                    <p>Amounts in @currency</p>
+                    (string, string)[] columns = [("salary_component","Salary Component"),("abbr","Abbreviation"),("amount","Amount"),("year_to_date","Year to Date"),("additional_salary","Additional Salary")];
+                    Table("earnings","Earnings",columns);
+                    Table("deductions","Deductions",columns);
+                    <div class="slip-grid">
+                        @{ await Field("gross_pay","Gross Pay","money"); await Field("total_deduction","Total Deduction","money"); await Field("base_gross_pay","Gross Pay (Company Currency)","money"); await Field("base_total_deduction","Total Deduction (Company Currency)","money"); }
+                    </div>
+                }
+                else if (i == 3)
+                {
+                    <div class="slip-total"><span>Net Pay</span><strong>@currency @Money(doc["net_pay"])</strong></div>
+                    <div class="slip-grid">
+                        @foreach (var pair in new[] { ("net_pay","Net Pay"), ("rounded_total","Rounded Total"), ("gross_year_to_date","Gross Year to Date"), ("year_to_date","Year to Date"), ("month_to_date","Month to Date"), ("total_in_words","Total in Words") })
+                        {
+                            var kind = pair.Item1 == "total_in_words" ? "text" : "money";
+                            await Field(pair.Item1,pair.Item2 + " (" + currency + ")",kind);
+                            await Field("base_" + pair.Item1,pair.Item2 + " (Company Currency)",kind);
+                        }
+                    </div>
+                }
+                else if (i == 4)
+                {
+                    <div class="slip-grid">
+                        @{
+                            await Field("ctc","Cost to Company","money"); await Field("income_from_other_sources","Income from Other Sources","money");
+                            await Field("total_earnings","Total Earnings","money"); await Field("non_taxable_earnings","Non-Taxable Earnings","money");
+                            await Field("standard_tax_exemption_amount","Standard Tax Exemption","money"); await Field("tax_exemption_declaration","Tax Exemption Declaration","money");
+                            await Field("deductions_before_tax_calculation","Deductions Before Tax Calculation","money"); await Field("annual_taxable_amount","Annual Taxable Amount","money");
+                            await Field("income_tax_deducted_till_date","Income Tax Deducted to Date","money"); await Field("current_month_income_tax","Current Month Income Tax","money");
+                            await Field("future_income_tax_deductions","Future Income Tax Deductions","money"); await Field("total_income_tax","Total Income Tax","money");
+                        }
+                    </div>
+                }
+                else if (i == 5)
+                {
+                    <div class="slip-grid">
+                        @{
+                            await Field("bank_name","Bank Name","text",true); await Field("bank_account_no","Bank Account Number","text",true);
+                            await Field("journal_entry","Journal Entry"); await Field("amended_from","Amended From");
+                        }
+                    </div>
+                }
+                else
+                {
+                    Table("leave_details","Leave balances",[("leave_type","Leave Type"),("total_allocated_leaves","Allocated"),("expired_leaves","Expired"),("used_leaves","Used"),("pending_leaves","Pending"),("available_leaves","Available")]);
+                }
+            </section>
+        }
+    </form>
 </div>
-@await Html.PartialAsync("_HrmsCommunicationModal", new Erp_Aits.Models.HrmsEmailRequest { DocType = "Salary Slip", DocumentName = Value("name"), Recipient = Value("employee_email"), Subject = $"Salary slip {Value("name")}", ReturnUrl = $"{Context.Request.Path}{Context.Request.QueryString}" })
+@if (allowed.Contains("email")) { @await Html.PartialAsync("_HrmsCommunicationModal", communication) }
+<script src="~/js/salary-slip-details.js" asp-append-version="true"></script>

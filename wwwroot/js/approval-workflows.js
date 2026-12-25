@@ -1,4 +1,12 @@
 (() => {
+    function payrollProcessingActionVisible(kind, snapshot) {
+        if (snapshot.processingStatus === 'Queued' || snapshot.docStatus === 2) return false;
+        if (snapshot.docStatus !== 1) return false;
+        if (kind === 'create-slips') return !snapshot.salarySlipsCreated && snapshot.processingStatus === 'Failed';
+        if (kind === 'submit-slips') return snapshot.salarySlipsCreated && !snapshot.salarySlipsSubmitted;
+        if (kind === 'payout') return snapshot.salarySlipsSubmitted;
+        return false;
+    }
     document.querySelectorAll('.wf-panel:not([data-initialized])').forEach((panel, index) => {
         panel.dataset.initialized = 'true';
         let data, busy = false, dirty = false, selectedAction = '';
@@ -69,6 +77,7 @@
             if (!snapshot.configured) return;
             businessForms().forEach(form => {
                 form.querySelectorAll('input:not([type="hidden"]),select,textarea,button[type="submit"]').forEach(control => {
+                    if (control.dataset.approvedPayment === 'true') return;
                     const payrollEmployeeControl = control.matches('.payroll-employee-select,#selectAllPayrollEmployees,#keepPayrollEmployeesButton,#deletePayrollEmployeesButton');
                     if (snapshot.canSelectPayrollEmployees && payrollEmployeeControl) {
                         if (control.dataset.workflowLocked) { control.disabled = false; delete control.dataset.workflowLocked; }
@@ -83,6 +92,8 @@
         };
         const load = async () => {
             if (busy) return;
+            if (panel.dataset.module === 'Payroll Entry')
+                document.querySelectorAll('.payroll-native-action').forEach(control => control.hidden = true);
             closeMenu(); busy = true; refresh.disabled = true; trigger.disabled = true; actions.replaceChildren();
             try {
                 const url = new URL(panel.dataset.panelUrl, location.origin);
@@ -95,6 +106,12 @@
                     ? 'ERPNext payroll processing failed: ' + (result.processingError || 'Open ERPNext Error Log for details.')
                     : result.processingStatus === 'Queued' ? 'ERPNext payroll processing is queued. Refresh after it finishes; do not submit again.' : '';
                 showMessage(processingMessage); trigger.hidden = !result.configured;
+                if (panel.dataset.module === 'Payroll Entry')
+                    document.querySelectorAll('.payroll-native-action').forEach(control => {
+                        control.hidden = result.configured || !result.canProcess || result.processingStatus === 'Queued';
+                    });
+                if (!result.configured && panel.dataset.module === 'Payroll Entry')
+                    state.textContent = result.docStatus === 1 ? 'Submitted' : result.docStatus === 2 ? 'Cancelled' : 'Draft';
                 panel.querySelector('.wf-pending').textContent = result.pendingRoles.length ? 'Next action roles: ' + result.pendingRoles.join(', ')
                     : result.configured ? 'No further approval action is pending.' : 'No active workflow is configured for this module in ERPNext.';
                 for (const action of result.actions) {
@@ -102,16 +119,15 @@
                     button.addEventListener('click', () => openAction(action)); actions.append(button);
                 }
                 const processing = panel.querySelector('.wf-payroll-processing');
-                if (processing && result.canProcess) processing.querySelectorAll('form').forEach(form => {
+                if (processing && result.canProcess && result.configured) processing.querySelectorAll('form').forEach(form => {
                     const kind = form.dataset.processingAction;
-                    if (result.processingStatus === 'Queued') return;
-                    if (kind === 'create-slips' && result.salarySlipsCreated) return;
-                    if (kind === 'submit-slips' && (!result.salarySlipsCreated || result.salarySlipsSubmitted)) return;
-                    if (kind === 'payout' && !result.salarySlipsSubmitted) return;
-                    const button = document.createElement('button'); button.type = 'button'; button.setAttribute('role', 'menuitem');
-                    button.textContent = form.querySelector('button').textContent;
+                    if (!payrollProcessingActionVisible(kind, result)) return;
+                    const button = form.querySelector('button').cloneNode(true);
+                    button.type = 'button';
+                    button.setAttribute('role', 'menuitem');
                     button.addEventListener('click', () => {
                         closeMenu();
+                        if (busy || !data?.canProcess) return;
                         if (dirty) { showMessage('Save your changes before processing payroll.'); return; }
                         button.disabled = true; trigger.disabled = true;
                         showMessage('Request sent to ERPNext. Keep this page open and do not submit again.');
@@ -143,7 +159,13 @@
             try {
                 const response = await fetch(panel.dataset.applyUrl, { method: 'POST', body: payload, headers: { Accept: 'application/json' } });
                 const result = await response.json();
-                if (!response.ok) throw new Error(result.message || 'Approval action could not be confirmed.');
+                if (!response.ok) {
+                    if (result.rejected) {
+                        confirm.disabled = false;
+                        trigger.disabled = false;
+                    }
+                    throw new Error(result.message || 'Approval action could not be confirmed.');
+                }
                 if (result.warning) { showMessage(result.warning); if (dialog.open) dialog.close(); message.scrollIntoView({ block: 'nearest' }); }
                 else { location.reload(); return; }
             } catch (error) { dialogError.textContent = error.message; showMessage(error.message); if (!dialog.open) message.scrollIntoView({ block: 'nearest' }); }
@@ -154,7 +176,11 @@
             event.preventDefault();
             applyAction(selectedAction, note.value.trim());
         });
-        refresh.addEventListener('click', load);
+        refresh.addEventListener('click', () => {
+            if (panel.dataset.module !== 'Payroll Entry') return load();
+            if (dirty) return showMessage('Save your changes before refreshing payroll.');
+            location.reload();
+        });
         const initialize = () => {
             const selectors = panel.dataset.module === 'Payroll Entry' ? ['.salary-form__head', '.salary-form__actions', 'h2']
                 : panel.dataset.module === 'Expense Claim' ? ['.expense-claim-detail__header', ':scope > .d-flex', 'h4']

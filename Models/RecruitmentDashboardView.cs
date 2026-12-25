@@ -5,6 +5,7 @@ namespace Erp_Aits.Models
 {
     public class RecruitmentDashboardViewModel
     {
+        public bool DataUnavailable { get; set; }
         public int JobOpeningOpenCount { get; set; }
         public int JobApplicantOpenCount { get; set; }
         public int JobOfferAcceptedCount { get; set; }

@@ -1,0 +1,27 @@
+@model Erp_Aits.Models.ConnectedRecords
+@using Newtonsoft.Json.Linq
+@{
+    ViewBag.Title = Model.Page.Definition.Doctype;
+}
+<link rel="stylesheet" href="~/css/journal-entry-list.css" asp-append-version="true" />
+<div class="journal-list">
+    <header class="journal-header"><div><small>HRMS / Related Records</small><h1>@Model.Page.Definition.Doctype</h1><p>@Model.Rows.Count linked records</p></div></header>
+    <div class="journal-panel"><strong>Applied connection filter</strong><p>@Model.Source.Doctype / @Model.Source.Name</p></div>
+    <div class="journal-panel journal-scroll">
+        <table><thead><tr><th>ID</th><th>Document Status</th><th>Last Updated</th></tr></thead><tbody>
+        @foreach (var row in Model.Rows)
+        {
+            var status = row.Value<int?>("docstatus") switch { 1 => "Submitted", 2 => "Cancelled", _ => "Draft" };
+            <tr><td>
+            @if (!Model.Page.IntegerId && Model.Page.DetailsAction != null)
+            {
+                var link = "/" + Model.Page.Controller + "/" + Model.Page.DetailsAction + "?" + (Model.Page.DetailsParameter ?? "id") + "=" + Uri.EscapeDataString(row.Value<string>("name")!);
+                <a href="@link">@row["name"]</a>
+            }
+            else { @row["name"] }
+            </td><td><span class="journal-status @status.ToLowerInvariant()">@status</span></td><td>@row["modified"]</td></tr>
+        }
+        @if (Model.Rows.Count == 0) { <tr><td colspan="3">No records linked to this entry.</td></tr> }
+        </tbody></table>
+    </div>
+</div>

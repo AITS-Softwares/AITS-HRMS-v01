@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewBag.Title = "New Salary Slip";
     var employees = ViewBag.SalarySlipEmployees as List<Erp_Aits.Models.PayrollEmployeeOption> ?? new List<Erp_Aits.Models.PayrollEmployeeOption>();
     var companies = ViewBag.SalarySlipCompanies as List<string> ?? new List<string>();
@@ -6,247 +6,31 @@
     var earnings = ViewBag.SalarySlipEarnings as List<string> ?? new List<string>();
     var deductions = ViewBag.SalarySlipDeductions as List<string> ?? new List<string>();
     var journalEntries = ViewBag.SalarySlipJournalEntries as List<string> ?? new List<string>();
-    var bankAccounts = ViewBag.SalarySlipBankAccounts as List<string> ?? new List<string>();
+
 }
 
-<style>
-    .erp-form-page {
-        max-width: 1480px;
-        margin: 0 auto;
-        padding: 24px;
-        background: #eaf0f6;
-        border: 1px solid #d4e0eb;
-        border-radius: 8px;
-    }
+<link rel="stylesheet" href="~/css/create-salary-slip.css" asp-append-version="true" />
 
-    .erp-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 18px;
-        padding: 20px 24px;
-        background: #14253d;
-        border-radius: 7px;
-    }
-
-    .erp-title-left {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-    }
-
-    .menu-icon {
-        border: 0;
-        background: transparent;
-        font-size: 22px;
-        color: #6b7280;
-    }
-
-    .erp-title {
-        font-size: 26px;
-        font-weight: 700;
-        color: #fff;
-    }
-
-    .not-saved {
-        color: #d9480f;
-        background: #fff1e8;
-        border-radius: 999px;
-        padding: 4px 10px;
-        font-size: 14px;
-        margin-left: 8px;
-    }
-
-    .save-btn {
-        background: #0f766e;
-        color: #fff;
-        border: 0;
-        border-radius: 8px;
-        padding: 8px 16px;
-        font-weight: 700;
-        font-size: 16px;
-    }
-
-    .erp-card {
-        background: #fff;
-        border: 1px solid #cbd8e5;
-        border-radius: 8px;
-        overflow: hidden;
-    }
-
-    .tab-row {
-        display: flex;
-        gap: 32px;
-        background: #f4f8fc;
-        border-bottom: 1px solid #dbe3ec;
-        padding: 0 24px;
-    }
-
-    .tab-btn {
-        border: 0;
-        background: transparent;
-        padding: 15px 0;
-        font-size: 16px;
-        color: #374151;
-        border-bottom: 2px solid transparent;
-    }
-
-        .tab-btn.active {
-            color: #111827;
-            font-weight: 700;
-            border-bottom-color: #111827;
-        }
-
-    .tab-pane {
-        display: none;
-        padding: 20px 24px;
-    }
-
-        .tab-pane.active {
-            display: block;
-        }
-
-    .section-title {
-        font-size: 16px;
-        font-weight: 700;
-        margin: 0 0 18px;
-    }
-
-    .section-block {
-        border-bottom: 1px solid #e5e7eb;
-        padding: 18px 24px;
-    }
-
-    .form-grid-3 {
-        display: grid;
-        grid-template-columns: 1fr 1fr 1fr;
-        gap: 18px 28px;
-    }
-
-    .form-grid-2 {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 18px 28px;
-    }
-
-    .field-label {
-        display: block;
-        font-size: 13px;
-        margin-bottom: 7px;
-        color: #374151;
-    }
-
-    .required {
-        color: #dc2626;
-    }
-
-    .erp-input, .erp-select {
-        width: 100%;
-        height: 34px;
-        border: 1px solid #b8c7d7;
-        background: #fbfdff;
-        border-radius: 8px;
-        padding: 7px 10px;
-        font-size: 14px;
-    }
-
-    .check-row {
-        display: flex;
-        gap: 8px;
-        align-items: center;
-        font-size: 13px;
-        margin-top: 10px;
-    }
-
-    .note-box {
-        color: #374151;
-        font-size: 13px;
-        line-height: 1.6;
-        margin-bottom: 18px;
-    }
-
-        .note-box a {
-            color: #2563eb;
-            text-decoration: underline;
-        }
-
-    .child-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 36px;
-    }
-
-    .child-title {
-        font-size: 16px;
-        margin-bottom: 10px;
-    }
-
-    .child-table {
-        width: 100%;
-        border-collapse: collapse;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        overflow: hidden;
-    }
-
-        .child-table th {
-            background: #f3f3f3;
-            padding: 10px;
-            color: #6b7280;
-            font-size: 15px;
-            font-weight: 500;
-            border-bottom: 1px solid #e5e7eb;
-        }
-
-        .child-table td {
-            padding: 10px;
-            text-align: center;
-            border-bottom: 1px solid #e5e7eb;
-            font-size: 14px;
-        }
-
-        .child-table input {
-            width: 100%;
-            height: 30px;
-            border: 1px solid #e5e7eb;
-            background: #fff;
-            border-radius: 6px;
-            padding: 4px 7px;
-        }
-
-    .empty-cell {
-        height: 120px;
-        color: #374151;
-        font-size: 18px;
-    }
-
-    .add-row-btn {
-        margin-top: 12px;
-        background: #f3f4f6;
-        border: 0;
-        border-radius: 7px;
-        padding: 7px 14px;
-        font-size: 16px;
-    }
-
-    .search-select { position: relative; width: 100%; }.search-select input { width: 100%; }.search-select-menu { display:none; position:fixed; z-index:3000; max-height:260px; overflow:auto; background:#fff; border:1px solid #94a3b8; border-radius:6px; box-shadow:0 10px 20px rgba(15,23,42,.18); }.search-select-menu button { display:block; width:100%; padding:8px 10px; border:0; background:#fff; color:#172033; text-align:left; }.search-select-menu button:hover { background:#e8f3f3; color:#0f766e; }.search-select-menu span { display:block; padding:9px 10px; color:#64748b; }
-    .salary-component-picker { min-width: 100%; }.salary-component-picker .erp-input { min-width: 100%; height: 38px; padding: 8px 12px; }.earnings-table td:nth-child(2), .deductions-table td:nth-child(2) { min-width: 280px; }
-</style>
-
-<div class="erp-form-page">
-  <form method="post" action="@Url.Action("CreateSalarySlip", "HR")">
+<div class="erp-form-page salary-slip-editor">
+  <form id="salarySlipForm" method="post" action="@Url.Action("CreateSalarySlip", "HR")">
         @Html.AntiForgeryToken()
         @if (TempData["ErpNextError"] != null) { <div class="alert alert-danger">@TempData["ErpNextError"]</div> }
         <div class="erp-header">
             <div class="erp-title-left">
-                <button type="button" class="menu-icon">≡</button>
+
                 <span class="erp-title">New Salary Slip</span>
-                <span class="not-saved">Not Saved</span>
+                <span class="not-saved">Draft</span>
             </div>
 
-            <button type="submit" class="save-btn">Save</button>
+            <div class="header-actions">
+                <a class="back-btn" href="@Url.Action("SalarySlip", "HR")">&larr; Back to Salary Slips</a>
+                <button type="submit" class="save-btn" disabled="@(ViewBag.SalarySlipOptionsUnavailable == true)">Save</button>
+            </div>
         </div>
 
+        @if (ViewBag.SalarySlipOptionsUnavailable == true) {
+            <div class="alert alert-warning" role="alert">The form options could not be loaded. Please reopen this page to try again.</div>
+        }
         <div class="erp-card">
             <div class="tab-row">
                 <button type="button" class="tab-btn active" data-tab="details">Details</button>
@@ -262,15 +46,15 @@
                     <div class="form-grid-3">
                         <div>
                             <label class="field-label">Employee <span class="required">*</span></label>
-                            <select name="Employee" id="salarySlipEmployee" class="erp-select"><option value="">Select employee</option>@foreach (var option in employees) { <option value="@option.Id">@option.Id - @option.EmployeeName</option> }</select>
+                            <select name="Employee" id="salarySlipEmployee" class="erp-select" required><option value="">Select employee</option>@foreach (var option in employees) { <option value="@option.Id">@option.Id - @option.EmployeeName</option> }</select>
 
                             <label class="field-label mt-3">Company <span class="required">*</span></label>
-                            <select name="Company" id="salarySlipCompany" class="erp-select"><option value="">Select company</option>@foreach (var option in companies) { <option value="@option">@option</option> }</select>
+                            <select name="Company" id="salarySlipCompany" class="erp-select" required><option value="">Select company</option>@foreach (var option in companies) { <option value="@option">@option</option> }</select>
                         </div>
 
                         <div>
                             <label class="field-label">Posting Date <span class="required">*</span></label>
-                            <input type="date" name="PostingDate" class="erp-input" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <input type="date" name="PostingDate" class="erp-input" required value="@DateTime.Today.ToString("yyyy-MM-dd")" />
 
                             <label class="field-label mt-3">Letter Head</label>
                             <select name="LetterHead" class="erp-select"><option value="">Select letter head</option>@foreach (var option in letterHeads) { <option value="@option">@option</option> }</select>
@@ -306,10 +90,7 @@
                         </div>
 
                         <div>
-                            <label class="check-row">
-                                <input type="checkbox" name="SalarySlipBasedOnTimesheet" />
-                                <span>Salary Slip Based on Timesheet</span>
-                            </label>
+                            <p class="note-box">The assigned salary structure determines timesheet processing and salary calculations.</p>
                         </div>
                     </div>
                 </div>
@@ -337,7 +118,7 @@
                     <div style="max-width:760px;">
 
                         <label class="field-label">Leave Without Pay</label>
-                        <input type="number" step="0.01" name="LeaveWithoutPay" class="erp-input" />
+                        <input type="number" min="0" step="0.01" name="LeaveWithoutPay" class="erp-input" />
 
                     </div>
                 </div>
@@ -346,26 +127,8 @@
 
                     <div class="note-box" style="margin-bottom:0;">
 
-                        <strong>Note:</strong>
-                        Payment Days calculations are based on these Payroll Settings:
-
-                        <br /><br />
-
-                        Payroll Based On: <strong>Attendance</strong>
-
-                        <br />
-
-                        Consider Unmarked Attendance As: <strong>Absent</strong>
-
-                        <br />
-
-                        Consider Marked Attendance on Holidays: <strong>Enabled</strong>
-
-                        <br /><br />
-
-                        Click
-                        <a href="@Url.Action("PayrollSettings", "HR")">here</a>
-                        to change the configuration and then resave salary slip.
+                        Payment days are calculated using the current payroll settings when the salary slip is saved.
+                        <a href="@Url.Action("PayrollSettings", "HR")">View Payroll Settings</a>
 
                     </div>
 
@@ -376,7 +139,6 @@
 
             <!-- ======================================================= -->
             <!-- EARNINGS & DEDUCTIONS TAB -->
-            <!-- THIS OPENING DIV WAS MISSING IN YOUR CODE -->
             <!-- ======================================================= -->
 
             <div id="earningsDeductions" class="tab-pane">
@@ -396,7 +158,7 @@
                             <thead>
                                 <tr>
                                     <th style="width:45px;">
-                                        <input type="checkbox" />
+                                        <span aria-hidden="true">#</span>
                                     </th>
 
                                     <th>
@@ -405,7 +167,7 @@
 
                                     <th>Amount</th>
 
-                                    <th style="width:55px;">⚙</th>
+                                    <th style="width:55px;">Action</th>
                                 </tr>
                             </thead>
 
@@ -446,7 +208,7 @@
                                 <tr>
 
                                     <th style="width:45px;">
-                                        <input type="checkbox" />
+                                        <span aria-hidden="true">#</span>
                                     </th>
 
                                     <th>
@@ -455,7 +217,7 @@
 
                                     <th>Amount</th>
 
-                                    <th style="width:55px;">⚙</th>
+                                    <th style="width:55px;">Action</th>
 
                                 </tr>
                             </thead>
@@ -499,7 +261,7 @@
                         <input type="text" name="BankName" class="erp-input" />
 
                         <label class="field-label mt-4">Bank Account No</label>
-                        <select name="BankAccountNo" class="erp-select"><option value="">Select bank account</option>@foreach (var option in bankAccounts) { <option value="@option">@option</option> }</select>
+                        <input type="text" name="BankAccountNo" class="erp-input" autocomplete="off" />
                     </div>
                 </div>
             </div>
@@ -507,112 +269,7 @@
     </form>
 </div>
 
-<script>
-    document.querySelectorAll('.tab-btn').forEach(function (button) {
-        button.addEventListener('click', function () {
-            document.querySelectorAll('.tab-btn').forEach(function (x) {
-                x.classList.remove('active');
-            });
-
-            document.querySelectorAll('.tab-pane').forEach(function (x) {
-                x.classList.remove('active');
-            });
-
-            button.classList.add('active');
-            document.getElementById(button.dataset.tab).classList.add('active');
-        });
-    });
-
-    function addSlipRow(bodyId, emptyId) {
-        const body = document.getElementById(bodyId);
-        const empty = document.getElementById(emptyId);
-
-        if (empty) {
-            empty.remove();
-        }
-
-        const row = document.createElement('tr');
-
-        const options = bodyId === 'earningsBody' ? earnings : deductions;
-        const fieldName = bodyId === 'earningsBody' ? 'EarningsComponents' : 'DeductionsComponents';
-        row.innerHTML = `
-            <td><input type="checkbox" /></td>
-            <td class="component-picker-cell"></td>
-            <td><input type="number" step="0.01" name="${bodyId === 'earningsBody' ? 'EarningsAmounts' : 'DeductionsAmounts'}" /></td>
-            <td>⚙</td>
-        `;
-
-        body.appendChild(row);
-        row.querySelector('.component-picker-cell').appendChild(createComponentPicker(fieldName, options));
-    }
-
-    function createComponentPicker(fieldName, values) {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'search-select salary-component-picker';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'erp-input';
-        input.autocomplete = 'off';
-        input.placeholder = 'Select component';
-        input.setAttribute('aria-label', 'Select component');
-        const value = document.createElement('input');
-        value.type = 'hidden';
-        value.name = fieldName;
-        const menu = document.createElement('div');
-        menu.className = 'search-select-menu';
-        wrapper.append(input, value, menu);
-
-        const render = () => {
-            const term = input.value.trim().toLowerCase();
-            const matches = values.filter(item => item.toLowerCase().startsWith(term)).slice(0, 10);
-            menu.innerHTML = matches.map(item => '<button type="button" data-value="' + escapeHtml(item) + '">' + escapeHtml(item) + '</button>').join('') || '<span>No matching component</span>';
-            const box = input.getBoundingClientRect();
-            menu.style.left = box.left + 'px';
-            menu.style.top = (box.bottom + 4) + 'px';
-            menu.style.width = box.width + 'px';
-            menu.style.display = 'block';
-        };
-
-        input.addEventListener('focus', render);
-        input.addEventListener('input', render);
-        menu.addEventListener('click', event => {
-            const selected = event.target.dataset.value;
-            if (!selected) return;
-            value.value = selected;
-            input.value = selected;
-            menu.style.display = 'none';
-        });
-        document.addEventListener('click', event => {
-            if (!wrapper.contains(event.target) && !menu.contains(event.target)) menu.style.display = 'none';
-        });
-        return wrapper;
-    }
-
-    (function () {
-        const employees = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(employees));
-        window.earnings = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(earnings));
-        window.deductions = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(deductions));
-        window.escapeHtml = function (value) { return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
-        const employeeSelect = document.getElementById('salarySlipEmployee');
-        employeeSelect.addEventListener('change', function () {
-            const employee = employees.find(item => item.Id === employeeSelect.value);
-        });
-
-        function enhanceLargeSelects(scope) {
-            scope.querySelectorAll('select').forEach(function (select) {
-                if (select.dataset.searchSelectReady || select.options.length <= 11) return;
-                select.dataset.searchSelectReady = 'true';
-                const wrapper = document.createElement('div'); wrapper.className = 'search-select';
-                const input = document.createElement('input'); input.type = 'text'; input.className = 'erp-input'; input.placeholder = select.options[0].text;
-                const menu = document.createElement('div'); menu.className = 'search-select-menu';
-                select.parentNode.insertBefore(wrapper, select); wrapper.appendChild(input); wrapper.appendChild(menu); wrapper.appendChild(select); select.style.display = 'none';
-                const values = Array.from(select.options).slice(1).map(option => ({ value: option.value, text: option.text }));
-                function render(term) { const matches = values.filter(value => value.text.toLowerCase().startsWith(term.toLowerCase())).slice(0, 10); menu.innerHTML = matches.map(value => '<button type="button" data-value="' + value.value.replace(/"/g, '&quot;') + '">' + value.text + '</button>').join('') || '<span>No matching option</span>'; const box = input.getBoundingClientRect(); menu.style.left = box.left + 'px'; menu.style.top = (box.bottom + 4) + 'px'; menu.style.width = box.width + 'px'; menu.style.display = 'block'; }
-                input.addEventListener('focus', () => render(input.value)); input.addEventListener('input', () => render(input.value));
-                menu.addEventListener('click', event => { const value = event.target.dataset.value; if (!value) return; select.value = value; input.value = event.target.textContent; menu.style.display = 'none'; select.dispatchEvent(new Event('change')); });
-                document.addEventListener('click', event => { if (!wrapper.contains(event.target)) menu.style.display = 'none'; });
-            });
-        }
-        enhanceLargeSelects(document);
-    })();
-</script>
+<script type="application/json" id="salarySlipData">@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(new {
+    employees, earnings, deductions, submitted = ViewBag.SalarySlipSubmittedForm
+}, new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml }))</script>
+<script src="~/js/create-salary-slip.js" asp-append-version="true"></script>

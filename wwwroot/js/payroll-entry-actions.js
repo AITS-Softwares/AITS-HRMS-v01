@@ -53,14 +53,27 @@
         });
         update();
     });
-    search?.addEventListener('input', function () {
+    const companyFilter = document.getElementById('payrollEntryCompanyFilter');
+    const frequencyFilter = document.getElementById('payrollEntryFrequencyFilter');
+    const statusFilter = document.getElementById('payrollEntryStatusFilter');
+    function filterRows() {
         const query = search.value.trim().toLowerCase();
+        const company = companyFilter?.value.trim().toLowerCase() || '';
+        const frequency = frequencyFilter?.value.trim().toLowerCase() || '';
+        const statusValue = statusFilter?.value.toLowerCase() || '';
         rows.forEach(row => {
-            row.hidden = !!query && !row.dataset.payrollEntryId.toLowerCase().includes(query);
+            row.hidden = (!!query && !row.dataset.payrollEntryId.toLowerCase().includes(query))
+                || (!!company && !(row.dataset.company || '').toLowerCase().includes(company))
+                || (!!frequency && !(row.dataset.frequency || '').toLowerCase().includes(frequency))
+                || (!!statusValue && (row.dataset.status || '').toLowerCase() !== statusValue);
             if (row.hidden) row.querySelector('.payroll-row-select').checked = false;
         });
+        const noMatches = document.getElementById('payrollNoMatches');
+        if (noMatches) noMatches.hidden = rows.some(row => !row.hidden);
         update();
-    });
+    }
+    [search, companyFilter, frequencyFilter].forEach(input => input?.addEventListener('input', filterRows));
+    statusFilter?.addEventListener('change', filterRows);
     summary.addEventListener('click', event => { if (busy || selected().length === 0) event.preventDefault(); });
     const descriptions = {
         edit: 'Update one field on all selected draft Payroll Entries. Enter the exact ERPNext linked value, or leave an optional field blank to clear it.',

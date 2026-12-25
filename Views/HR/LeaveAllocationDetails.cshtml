@@ -12,7 +12,7 @@
 @if (TempData["ErpNextError"] != null)
 {
     <div class="alert alert-danger mb-3">
-        <strong>ERPNext Validation:</strong> @TempData["ErpNextError"]
+        <strong>Allocation update:</strong> @TempData["ErpNextError"]
     </div>
 }
 @if (TempData["Success"] != null)
@@ -20,12 +20,17 @@
     <div class="alert alert-success mb-3">@TempData["Success"]</div>
 }
 
+<link rel="stylesheet" href="~/css/leave-allocation-details.css" asp-append-version="true" />
+@if (ViewBag.AllocationSyncWarning != null)
+{
+    <div class="alert alert-warning" role="alert">@ViewBag.AllocationSyncWarning</div>
+}
+
 <form method="post"
       action="@Url.Action("UpdateLeaveAllocation", "HR", new { id = Model.Id })"
       id="leaveAllocationForm">
-<style>
- body{background:#f1fbfd}.allocation-detail{max-width:1180px;margin:24px auto}.allocation-detail .detail-top{background:linear-gradient(110deg,#17486c,#008d88);border-radius:14px;padding:22px 26px;color:#fff}.allocation-detail .card{border:1px solid #cbe5ed;border-radius:14px;box-shadow:0 8px 18px rgba(11,80,101,.06)}.allocation-detail .card h6,.allocation-detail label{color:#17486c;font-weight:700}.allocation-detail .form-control{border-color:#b9dce5}.allocation-detail .btn-dark{background:#fff;color:#0b5065;border:0;font-weight:700}
-</style><div class="allocation-detail">
+    @Html.AntiForgeryToken()
+<div class="allocation-detail">
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="ErpNextId" value="@Model.ErpNextId" />
     <input type="hidden" name="DocStatus" value="@Model.DocStatus" />
@@ -33,6 +38,7 @@
 
     <div class="detail-top d-flex justify-content-between align-items-center mb-3">
         <div>
+            <div class="allocation-detail-eyebrow">HRMS / Leave Management</div>
             <h4 class="mb-0 d-inline-block me-2">Leave Allocation @(!string.IsNullOrWhiteSpace(Model.ErpNextId) ? Model.ErpNextId : "#" + Model.Id)</h4>
             @if (isSubmitted)
             {
@@ -47,9 +53,9 @@
                 <span class="badge bg-warning-subtle text-warning">Draft</span>
             }
         </div>
-        <div class="d-flex gap-2">
+        <div class="allocation-detail-actions">
             @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Leave Allocation", ["AttachmentRecordId"] = Model.Id })
-            <a href="@Url.Action("LeaveAllocation", "HR")" class="btn btn-outline-secondary btn-sm">Back</a>
+            <a href="@Url.Action("LeaveAllocation", "HR")" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left"></i> Back to Allocations</a>
             @if (isDraft)
             {
                 <button type="submit" class="btn btn-dark btn-sm px-4">Save</button>
@@ -64,7 +70,7 @@
                 <button type="submit"
                         class="btn btn-danger btn-sm px-4"
                         formaction="@Url.Action("CancelLeaveAllocation", "HR", new { id = Model.Id })"
-                        onclick="return confirm('Cancel this Leave Allocation in ERPNext and HRMS?');">
+                        onclick="return confirm('Cancel this leave allocation?');">
                     Cancel
                 </button>
             }
@@ -72,6 +78,7 @@
     </div>
 
     <div class="card p-4 mb-3">
+        <h6 class="allocation-section-title"><i class="fas fa-user"></i> Allocation Details</h6>
         <div class="row g-3">
             <div class="col-md-6">
                 <label class="form-label">Series *</label>

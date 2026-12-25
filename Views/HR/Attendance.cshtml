@@ -1,4 +1,4 @@
-@model List<Erp_Aits.Models.Attendance>
+@* @model List<Erp_Aits.Models.Attendance>
 
 @{
     ViewBag.Title = "Attendance";
@@ -116,7 +116,7 @@
                     <th>ID / Code</th>
                     <th>Employee Code</th>
                     <th>Employee Name</th>
-                    <th>Document status</th>
+                    <th>Attendance Record Status</th>
                     <th>Attendance Date</th>
                 </tr>
             </thead>
@@ -249,4 +249,328 @@
  if(attendanceRowsBody&&attendanceAsc&&attendanceDesc){const attendanceRows=[...attendanceRowsBody.querySelectorAll('tr[data-attendance-id]')];let attendanceDirection=-1;const sortAttendance=()=>{attendanceRows.sort((a,b)=>attendanceDirection*(Number(a.dataset.attendanceId)-Number(b.dataset.attendanceId))).forEach(row=>attendanceRowsBody.appendChild(row));attendanceAsc.classList.toggle('active',attendanceDirection===1);attendanceDesc.classList.toggle('active',attendanceDirection===-1);};attendanceAsc.addEventListener('click',()=>{attendanceDirection=1;sortAttendance();});attendanceDesc.addEventListener('click',()=>{attendanceDirection=-1;sortAttendance();});sortAttendance();}
 })();
 </script>
+} *@
+@model List<Erp_Aits.Models.Attendance>
+
+@{
+    ViewBag.Title = "Attendance";
+    int draft = (int)(ViewBag.DraftCount ?? 0);
+    int submitted = (int)(ViewBag.SubmittedCount ?? 0);
+    int cancelled = (int)(ViewBag.CancelledCount ?? 0);
+    var page = (int)(ViewBag.Page ?? 1);
+    var pageSize = (int)(ViewBag.PageSize ?? 20);
+    var totalRecords = (int)(ViewBag.TotalRecords ?? 0);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+    var pageSizes = new[] { 20, 50, 100, 200, 500 };
+    var attendanceEmployees = ViewBag.AttendanceEmployees as List<Erp_Aits.Models.Employee> ?? new
+List<Erp_Aits.Models.Employee>();
+    var sortAscending = ViewBag.SortAscending as bool? ?? false;
+    var sortValue = sortAscending ? "asc" : null;
+    var holidayDatesByList = ViewBag.AttendanceHolidayDates as Dictionary<string, List<string>> ?? new Dictionary<string,
+List<string>>();
 }
+
+<link rel="stylesheet" href="~/css/attendance-list.css" asp-append-version="true" />
+
+<div class="att-page">
+    <form id="bulkDeleteAttendanceForm" method="post" action="@Url.Action("BulkDeleteAttendance", "HR")"
+          onsubmit="return confirm('Delete the selected attendance records from ERPNext and HRMS?');">
+        @Html.AntiForgeryToken()
+    </form>
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["ErpNextError"] != null)
+    {
+        <div class="alert alert-warning alert-dismissible fade show" role="alert">
+            @TempData["ErpNextError"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="att-header d-flex justify-content-between align-items-start mb-3">
+        <div>
+            <div class="att-eyebrow"><a href="@Url.Action("ShiftAndAttendance", "HR")">Shift &amp; Attendance</a> /
+                Attendance</div>
+                <h1 class="att-title">Attendance</h1>
+                <div class="att-subtitle">Manage attendance records synced with ERPNext.</div>
+            </div>
+
+            <div class="att-header-actions d-flex gap-2">
+                <a href="@Url.Action("ShiftAndAttendance", "HR")" class="btn btn-back-att">&larr; Back to Shift &amp;
+                    Attendance</a>
+                    <button type="button" class="btn btn-mark-att" data-bs-toggle="modal"
+                            data-bs-target="#markAttendanceModal">Mark Attendance</button>
+                    <button type="submit" form="bulkDeleteAttendanceForm" class="btn btn-outline-danger d-none"
+                            id="bulkDeleteButton">Delete Selected</button>
+                    <a href="@Url.Action("CreateAttendance", "HR")" class="btn btn-add-att">+ Add Attendance</a>
+                </div>
+            </div>
+
+            <div class="att-stat-grid">
+                <div class="att-stat">
+                    <div class="att-stat-label">Matching records</div>
+                    <div class="att-stat-value">@(((int)(ViewBag.TotalRecords ?? 0)).ToString("N0"))</div>
+                </div>
+                <div class="att-stat">
+                    <div class="att-stat-label">Draft</div>
+                    <div class="att-stat-value">@draft.ToString("N0")</div>
+                </div>
+                <div class="att-stat">
+                    <div class="att-stat-label">Submitted</div>
+                    <div class="att-stat-value">@submitted.ToString("N0")</div>
+                </div>
+                <div class="att-stat">
+                    <div class="att-stat-label">Cancelled</div>
+                    <div class="att-stat-value">@cancelled.ToString("N0")</div>
+                </div>
+            </div>
+
+            <div class="att-toolbar">
+                <h2 class="att-panel-title">Find attendance records</h2>
+                <form method="get" class="row g-2 align-items-end">
+                    <input type="hidden" name="pageSize" value="@pageSize" />
+                    <div class="col-md-4">
+                        <label for="attendanceEmployeeFilter" class="att-filter-label">Employee</label>
+                        <input id="attendanceEmployeeFilter" type="text" name="employee" class="form-control filter-input"
+                               placeholder="Search employee code or name" value="@ViewBag.EmployeeFilter" />
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="attendanceStatusFilter" class="att-filter-label">Attendance / record status</label>
+                        <select id="attendanceStatusFilter" name="status" class="form-select filter-select">
+                            <option value="">All Statuses</option>
+                            <option value="Draft" selected="@(ViewBag.StatusFilter == "Draft")">Draft</option>
+                            <option value="Submitted" selected="@(ViewBag.StatusFilter == "Submitted")">Submitted</option>
+                            <option value="Cancelled" selected="@(ViewBag.StatusFilter == "Cancelled")">Cancelled</option>
+                            <option value="Present" selected="@(ViewBag.StatusFilter == "Present")">Present</option>
+                            <option value="Absent" selected="@(ViewBag.StatusFilter == "Absent")">Absent</option>
+                            <option value="On Leave" selected="@(ViewBag.StatusFilter == "On Leave")">On Leave</option>
+                            <option value="Half Day" selected="@(ViewBag.StatusFilter == "Half Day")">Half Day</option>
+                            <option value="Work From Home" selected="@(ViewBag.StatusFilter == "Work From Home")">Work From Home
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-auto">
+                        <button type="submit" class="btn btn-outline-secondary">
+                            Filter
+                        </button>
+                    </div>
+                    <div class="col-md-auto d-flex gap-2">
+                        <button class="att-sort @(sortAscending ? "active" : "")" type="submit" name="sort" value="asc"
+                                title="Oldest first" aria-label="Sort oldest first">↑</button>
+                        <button class="att-sort @(sortAscending ? "" : "active")" type="submit" name="sort" value="desc"
+                                title="Latest first" aria-label="Sort latest first">↓</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="att-card">
+                <div class="att-list-heading">
+                    <h2 class="att-panel-title">Attendance records</h2><span>@totalRecords.ToString("N0") matching
+                    records</span>
+                </div>
+                <div class="att-table-wrap" tabindex="0" role="region"
+                     aria-label="Attendance records. Scroll horizontally to view all columns.">
+                    <table class="table table-hover att-table">
+                        <thead>
+                            <tr>
+                                <th style="width:48px;"><input type="checkbox" class="form-check-input" id="selectAllAttendance"
+                                                                   title="Select all" /></th>
+                                    <th>ID / Code</th>
+                                    <th>Employee Code</th>
+                                    <th>Employee Name</th>
+                                    <th>Attendance Status</th>
+                                    <th>Attendance Record Status</th>
+                                    <th>Attendance Date</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="attendanceRows">
+                                @if (Model != null && Model.Any())
+                                {
+                                    foreach (var a in Model)
+                                    {
+                                        <tr class="att-row" data-attendance-id="@a.Id"
+                                            onclick="window.location='@Url.Action("AttendanceDetails", "HR", new { id = a.Id })'">
+                                            <td onclick="event.stopPropagation();"><input type="checkbox"
+                                                                                              class="form-check-input attendance-row-select" name="selectedIds" value="@a.Id"
+                                                                                              form="bulkDeleteAttendanceForm" /></td>
+                                                <td>
+                                                    <a class="att-code" href="@Url.Action("AttendanceDetails", "HR", new { id = a.Id })"
+                                                       onclick="event.stopPropagation();">@a.AttendanceCode</a>
+                                                    <div class="att-muted">#@a.Id</div>
+                                                </td>
+                                                <td>@a.Employee</td>
+                                                <td>@a.EmployeeName</td>
+                                                <td><span
+                                                    class="att-status att-status--@((a.Status ?? "").Replace(" ", "-").ToLowerInvariant())">@a.Status</span>
+                                                </td>
+                                                <td>
+                                                    @if (a.DocStatus == 0)
+                                                    {
+                                                        <span class="badge att-badge att-badge--draft">Draft</span>
+                                                    }
+                                                    else if (a.DocStatus == 1)
+                                                    {
+                                                        <span class="badge att-badge att-badge--submitted">Submitted</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge att-badge att-badge--cancelled">Cancelled</span>
+                                                    }
+                                                </td>
+                                                <td>@a.AttendanceDate.ToString("dd MMM yyyy")</td>
+                                            </tr>
+                                        }
+                                    }
+                else
+                                    {
+                                        <tr>
+                                            <td colspan="7" class="att-empty">
+                                                No attendance records found.
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    @if (totalRecords > 0)
+                    {
+                        <div class="att-pagination d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3">
+                            <small class="text-muted">Showing @(((page - 1) * pageSize) + 1)-@Math.Min(page * pageSize, totalRecords) of
+                                @totalRecords</small>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Attendance page size">
+                                    @foreach (var size in pageSizes)
+                                    {
+                                        <a class="btn @(size == pageSize ? "btn-primary" : "btn-outline-primary")"
+                                           href="@Url.Action("Attendance", "HR", new { employee = ViewBag.EmployeeFilter, status = ViewBag.StatusFilter, sort = sortValue, page = 1, pageSize = size })">@size</a>
+                                    }
+                                </div>
+                                @if (totalPages > 1)
+                                {
+                                    <div class="btn-group btn-group-sm">
+                                        <a class="btn btn-outline-secondary @(page <= 1 ? "disabled" : "")"
+                                           href="@Url.Action("Attendance", "HR", new { employee = ViewBag.EmployeeFilter, status = ViewBag.StatusFilter, sort = sortValue, page = page - 1, pageSize })">Previous</a>
+                                        <span class="btn btn-outline-secondary disabled">Page @(page) / @(totalPages)</span>
+                                        <a class="btn btn-outline-secondary @(page >= totalPages ? "disabled" : "")"
+                                           href="@Url.Action("Attendance", "HR", new { employee = ViewBag.EmployeeFilter, status = ViewBag.StatusFilter, sort = sortValue, page = page + 1, pageSize })">Next</a>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="modal fade" id="markAttendanceModal" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                            <form method="post" action="@Url.Action("BulkMarkAttendance", "HR")" class="modal-content"
+                                  id="bulkAttendanceForm">
+                                @Html.AntiForgeryToken()
+                                <div class="modal-header">
+                                    <h5 class="modal-title">Mark Attendance</h5><button type="button" class="btn-close"
+                                                                                        data-bs-dismiss="modal"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <div class="mb-3">
+                                        <label class="form-label fw-semibold">For Employee <span class="text-danger">*</span></label>
+                                        <div class="bulk-employee-picker">
+                                            <select class="form-select bulk-employee-value" name="EmployeeCode" id="bulkEmployee">
+                                                <option value="">Select employee</option>
+                                                @foreach (var employeeItem in attendanceEmployees)
+                                                {
+                                                    var employeeCode = string.IsNullOrWhiteSpace(employeeItem.ErpNextId) ?
+                                                    employeeItem.EmployeeCode : employeeItem.ErpNextId;
+                                                    <option value="@employeeCode" data-holidays="@employeeItem.HolidayList">@employeeCode -
+                                                        @employeeItem.FullName</option>
+                                                    }
+                                                </select>
+                                                <input id="bulkEmployeeSearch" class="form-control bulk-employee-search" required
+                                                       placeholder="Search employee code or name" autocomplete="off" />
+                                                <div class="bulk-employee-menu" id="bulkEmployeeMenu" hidden></div>
+                                            </div>
+                                            <div class="form-text">Employees are loaded from Employee Master.</div>
+                                        </div>
+                                        <div id="bulkAttendanceDetails" class="d-none">
+                                            <hr />
+                                            <div class="row g-3">
+                                                <div class="col-md-6"><label class="form-label fw-semibold">Start <span
+                                                    class="text-danger">*</span></label><input type="date" class="form-control"
+                                                                                               id="bulkStart" /></div>
+                                                    <div class="col-md-6"><label class="form-label fw-semibold">End <span
+                                                        class="text-danger">*</span></label><input type="date" class="form-control"
+                                                                                                   id="bulkEnd" /></div>
+                                                        <div class="col-12"><label class="form-label fw-semibold">Status <span
+                                                            class="text-danger">*</span></label><select class="form-select" name="Status"
+                                                                                                    id="bulkStatus">
+                                                            <option value="Present">Present</option>
+                                                            <option value="Absent">Absent</option>
+                                                            <option value="Work From Home">Work From Home</option>
+                                                            <option value="Half Day">Half Day</option>
+                                                        </select></div>
+                                                        <div class="col-12">
+                                                            <div class="form-check"><input class="form-check-input" type="checkbox"
+                                                                                               name="ExcludeHolidays" value="true" id="excludeHolidays" /><label
+                                                                class="form-check-label fw-semibold" for="excludeHolidays">Exclude Holidays and
+                                                                Sundays</label></div>
+                                                            </div>
+                                                        </div>
+                                                        <div class="d-flex justify-content-between align-items-center mt-4 mb-2">
+                                                            <div><strong>Unmarked Attendance for days</strong>
+                                                                <div class="small text-muted">Choose the dates to mark.</div>
+                                                            </div>
+                                                            <div class="btn-group btn-group-sm"><button type="button" class="btn btn-outline-secondary"
+                                                                                                            id="selectAllDates">Select All</button><button type="button"
+                                                                                                               class="btn btn-outline-secondary" id="unselectAllDates">Unselect All</button></div>
+                                                            </div>
+                                                            <div id="bulkDates" class="bulk-date-list"></div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer"><button type="button" class="btn btn-outline-secondary"
+                                                                                          data-bs-dismiss="modal">Cancel</button><button type="button" class="btn btn-add-att"
+                                                                                                       id="openBulkConfirm" disabled>Mark Attendance</button></div>
+                                                    </form>
+                                                </div>
+                                            </div>
+
+                                            <div class="modal fade" id="bulkConfirmModal" tabindex="-1" aria-hidden="true">
+                                                <div class="modal-dialog">
+                                                    <div class="modal-content">
+                                                        <div class="modal-header">
+                                                            <h5 class="modal-title">Confirm</h5><button type="button" class="btn-close"
+                                                                                                        data-bs-dismiss="modal"></button>
+                                                        </div>
+                                                        <div class="modal-body" id="bulkConfirmText"></div>
+                                                        <div class="modal-footer"><button type="button" class="btn btn-light"
+                                                                                              data-bs-dismiss="modal">No</button><button type="button" class="btn btn-add-att"
+                                                                                                       id="confirmBulkMark">Yes</button></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @section Scripts {
+                                                    <script>
+                                                        (() => {
+                                                            const holidayMap = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(holidayDatesByList));
+                                                            const employee = document.getElementById('bulkEmployee'), employeeSearch = document.getElementById('bulkEmployeeSearch'), employeeMenu = document.getElementById('bulkEmployeeMenu'), details = document.getElementById('bulkAttendanceDetails'), start = document.getElementById('bulkStart'), end = document.getElementById('bulkEnd'), exclude = document.getElementById('excludeHolidays'), dates = document.getElementById('bulkDates'), mark = document.getElementById('openBulkConfirm');
+                                                            const localIso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); const now = new Date(), today = localIso(now), monthStart = localIso(new Date(now.getFullYear(), now.getMonth(), 1)); start.value = monthStart; end.value = today;
+                                                            function refresh() { dates.innerHTML = ''; mark.disabled = !employee.value; if (!employee.value || !start.value || !end.value || start.value > end.value) return; const name = employee.options[employee.selectedIndex]?.dataset.holidays || '', holidays = new Set(holidayMap[name] || []); let d = new Date(start.value + 'T00:00:00'), last = new Date(end.value + 'T00:00:00'); while (d <= last) { const iso = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), blocked = exclude.checked && (d.getDay() === 0 || holidays.has(iso)); if (!blocked) { const x = document.createElement('div'); x.className = 'form-check'; x.innerHTML = `<input class="form-check-input bulk-date" type="checkbox" name="SelectedDates" value="${iso}" id="date-${iso}" checked><label class="form-check-label" for="date-${iso}">${iso.split('-').reverse().join('-')}</label>`; dates.appendChild(x); } d.setDate(d.getDate() + 1); } if (!dates.children.length) dates.innerHTML = '<span class="text-muted">No eligible dates in this range.</span>'; }
+                                                            employee.addEventListener('change', () => { details.classList.toggle('d-none', !employee.value); if (employee.value) { start.value = monthStart; end.value = today; } refresh(); });[start, end, exclude].forEach(x => x.addEventListener('change', refresh));
+                                                            let employeeSearchRequest = 0;
+                                                            const renderEmployeeMenu = async () => { const requestId = ++employeeSearchRequest, query = employeeSearch.value.trim(); employeeMenu.replaceChildren(); employeeMenu.hidden = false; try { const response = await fetch('@Url.Action("SearchAttendanceEmployees", "HR")?query=' + encodeURIComponent(query)); const data = await response.json(); if (requestId !== employeeSearchRequest) return; if (!response.ok || data.error) throw new Error(data.error || 'Could not load employees.'); data.forEach(item => { const button = document.createElement('button'), code = document.createElement('strong'), name = document.createElement('small'); button.type = 'button'; button.className = 'bulk-employee-option'; code.textContent = item.employeeCode; name.textContent = item.fullName; button.append(code, name); button.onclick = () => { let option = [...employee.options].find(x => x.value === item.employeeCode); if (!option) { option = new Option(item.employeeCode + ' - ' + item.fullName, item.employeeCode); employee.add(option); } option.dataset.holidays = item.holidayList || ''; employee.value = item.employeeCode; employeeSearch.value = item.employeeCode + ' - ' + item.fullName; employeeMenu.hidden = true; employee.dispatchEvent(new Event('change')); }; employeeMenu.appendChild(button); }); if (!data.length) employeeMenu.textContent = 'No matching employees.'; } catch (error) { employeeMenu.textContent = error.message; } };
+                                                            employeeSearch.addEventListener('focus', renderEmployeeMenu); employeeSearch.addEventListener('input', () => { employee.value = ''; details.classList.add('d-none'); refresh(); renderEmployeeMenu() }); document.addEventListener('click', event => { if (!event.target.closest('.bulk-employee-picker')) employeeMenu.hidden = true });
+                                                            document.getElementById('selectAllDates').addEventListener('click', () => document.querySelectorAll('.bulk-date').forEach(x => x.checked = true)); document.getElementById('unselectAllDates').addEventListener('click', () => document.querySelectorAll('.bulk-date').forEach(x => x.checked = false));
+                                                            document.getElementById('openBulkConfirm').addEventListener('click', () => { const count = document.querySelectorAll('.bulk-date:checked').length; if (!count) { alert('Select at least one date.'); return; } document.getElementById('bulkConfirmText').textContent = `Mark attendance as ${document.getElementById('bulkStatus').value} for ${employee.options[employee.selectedIndex].text} on ${count} selected date(s)?`; bootstrap.Modal.getOrCreateInstance(document.getElementById('bulkConfirmModal')).show(); }); document.getElementById('confirmBulkMark').addEventListener('click', () => document.getElementById('bulkAttendanceForm').submit());
+                                                            const selectAllAttendance = document.getElementById('selectAllAttendance'), bulkDeleteButton = document.getElementById('bulkDeleteButton');
+                                                            function updateBulkDelete() { const selected = document.querySelectorAll('.attendance-row-select:checked').length; bulkDeleteButton.classList.toggle('d-none', !selected); if (selectAllAttendance) selectAllAttendance.checked = selected > 0 && selected === document.querySelectorAll('.attendance-row-select').length; }
+                                                            selectAllAttendance?.addEventListener('change', () => { document.querySelectorAll('.attendance-row-select').forEach(x => x.checked = selectAllAttendance.checked); updateBulkDelete(); }); document.querySelectorAll('.attendance-row-select').forEach(x => x.addEventListener('change', updateBulkDelete));
+                                                        })();
+                                                    </script>
+                                                }

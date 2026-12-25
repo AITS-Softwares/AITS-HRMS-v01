@@ -3,7 +3,7 @@
     ViewBag.Title = "Attendance Details";
     var isDraft = Model.DocStatus == 0;
     var isSubmitted = Model.DocStatus == 1;
-    var isReadyToSubmit = isDraft && (ViewBag.ReadyToSubmit == true) && !(ViewBag.EditMode == true);
+    var isReadyToSubmit = isDraft && !(ViewBag.EditMode == true);
     var canEdit = isDraft && !isReadyToSubmit;
 }
 
@@ -12,16 +12,24 @@
     @if (TempData["ErpNextError"] != null) { <div class="alert alert-danger alert-dismissible fade show" role="alert">@TempData["ErpNextError"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
 
     <header class="attendance-detail-header">
-        <div><div class="attendance-eyebrow">Workforce management</div><h4>Attendance Details</h4><div class="attendance-code">@Model.AttendanceCode</div></div>
+        <div><div class="attendance-eyebrow">HRMS / Attendance</div><h4>Attendance Details</h4><div class="attendance-code">@Model.AttendanceCode <span class="attendance-document-status">@(isDraft ? "Draft" : isSubmitted ? "Submitted" : "Cancelled")</span></div></div>
         <div class="d-flex flex-wrap gap-2 align-items-center">
             @await Html.PartialAsync("_MasterAttachments", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AttachmentMasterType"] = "Attendance", ["AttachmentRecordId"] = Model.Id })
             <a href="@Url.Action("Attendance", "HR")" class="btn attendance-back-button btn-sm">Back to List</a>
+            @if (canEdit)
+            {
+                <button form="attendanceActionForm" type="submit" name="actionCommand" value="Save" class="btn attendance-save-button btn-sm">Save</button>
+            }
             @if (isReadyToSubmit) { <a href="@Url.Action("AttendanceDetails", "HR", new { id = Model.Id, edit = true })" class="btn btn-light btn-sm">Edit</a> }
+            @if (isReadyToSubmit)
+            {
+                <button form="attendanceActionForm" type="submit" name="actionCommand" value="Submit" class="btn attendance-submit-button btn-sm" onclick="return confirm('Submit this Attendance in ERPNext and HRMS?');">Submit</button>
+            }
             <form action="@Url.Action("DeleteAttendance", "HR", new { id = Model.Id })" method="post" class="d-inline" onsubmit="return confirm('Delete this attendance from ERPNext and HRMS?');"><button type="submit" class="btn btn-outline-danger btn-sm">Delete</button></form>
         </div>
     </header>
 
-    <form action="@Url.Action("ProcessAttendanceAction", "HR")" method="post">
+    <form id="attendanceActionForm" action="@Url.Action("ProcessAttendanceAction", "HR")" method="post">
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Id" /><input type="hidden" asp-for="AttendanceCode" /><input type="hidden" asp-for="ErpNextId" /><input type="hidden" asp-for="DocStatus" />
 
@@ -72,20 +80,17 @@
         </section>
 
         <div class="attendance-detail-actions">
-            @if (canEdit) { <button type="submit" name="actionCommand" value="Save" class="btn attendance-save-button">Save</button> }
-            else if (isReadyToSubmit) { <button type="submit" name="actionCommand" value="Submit" class="btn attendance-submit-button" onclick="return confirm('Submit this Attendance in ERPNext and HRMS?');">Submit</button> }
-            else if (isSubmitted) { <button type="submit" name="actionCommand" value="Cancel" class="btn btn-danger" onclick="return confirm('Cancel this submitted Attendance in ERPNext and HRMS?');">Cancel</button> }
-            else { <span class="attendance-locked-note">Cancelled attendance is locked.</span> }
+            @if (isSubmitted) { <button type="submit" name="actionCommand" value="Cancel" class="btn btn-danger" onclick="return confirm('Cancel this submitted Attendance in ERPNext and HRMS?');">Cancel</button> }
+            else if (!isDraft) { <span class="attendance-locked-note">Cancelled attendance is locked.</span> }
         </div>
     </form>
 </div>
 
 <style>
-    .top-navbar { display: none; }
-    .main-content { padding-top: 20px; }
     .attendance-detail-page{max-width:1180px;margin:8px auto 40px;padding:26px;border:1px solid #c7daea;border-radius:8px;background:#edf5fb;box-shadow:0 16px 34px rgba(19,55,91,.10)}.attendance-detail-header{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;margin:-26px -26px 24px;padding:20px 26px;background:#14365d;border-radius:8px 8px 0 0}.attendance-detail-header h4{margin:3px 0;color:#fff;font-size:27px;font-weight:760}.attendance-eyebrow{color:#84dfcc;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.attendance-code{color:#b7d0e7;font-size:13px}.attendance-detail-page .btn{border-radius:6px;font-weight:700}.attendance-back-button{border-color:#bdd8ec;background:#fff;color:#17466f}.attendance-back-button:hover{background:#dceefa;color:#123856}.attendance-save-button{border-color:#16a085;background:#108c77;color:#fff}.attendance-save-button:hover{background:#087361;color:#fff}.attendance-submit-button{border-color:#2769a2;background:#286ca7;color:#fff}.attendance-detail-card{margin-bottom:18px;padding:22px;border:1px solid #c8ddec;border-radius:8px;background:#fff;box-shadow:0 8px 20px rgba(16,49,82,.07)}.attendance-card-title{margin-bottom:18px;color:#173f6b;font-size:16px;font-weight:760}.attendance-detail-page .form-label{color:#315879;font-size:13px;font-weight:720}.attendance-detail-page .form-control,.attendance-detail-page .form-select{min-height:42px;border-color:#b9cee2;border-radius:6px}.attendance-detail-page .form-control:focus,.attendance-detail-page .form-select:focus{border-color:#159b84;box-shadow:0 0 0 3px rgba(21,155,132,.14)}.attendance-detail-page .form-control[readonly]{background:#f2f7fb}.attendance-toggle-panel{height:100%;padding:16px;border:1px solid #c8ddec;border-radius:7px;background:#f3f8fc}.attendance-toggle-panel .form-check-input:checked{background-color:#159b84;border-color:#159b84}.attendance-detail-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}.attendance-locked-note{color:#9b3d3d;font-weight:700}@@media(max-width:640px){.attendance-detail-page{padding:16px}.attendance-detail-header{flex-direction:column;margin:-16px -16px 18px;padding:18px}}
 </style>
 
+<link rel="stylesheet" href="~/css/attendance-details.css" asp-append-version="true" />
 <script>
     document.getElementById('employeeSelect')?.addEventListener('change', function () {
         const selected = this.options[this.selectedIndex];

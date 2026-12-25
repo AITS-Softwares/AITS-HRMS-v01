@@ -1,0 +1,43 @@
+.payroll-records { max-width:1500px; min-width:0; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.payroll-records .salary-register__head,.payroll-records .salary-report-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; margin-bottom:20px; padding:22px 24px; border-radius:8px; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b); color:#fff; }
+.payroll-records .salary-register__eyebrow,.payroll-records .salary-report-eyebrow { margin-bottom:6px; color:#9bd5df; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; }
+.payroll-records h2 { margin:0; color:#fff; font-size:24px; font-weight:750; }
+.payroll-records .salary-report-head p { margin:8px 0 0; color:#d4edf1; font-size:13px; }
+.payroll-records .salary-register__add,.payroll-records .salary-report-back { display:inline-flex; align-items:center; padding:9px 14px; border:1px solid #fff; border-radius:6px; background:#fff; color:#08736f; font-size:13px; font-weight:700; text-decoration:none; white-space:nowrap; }
+.payroll-records .salary-register__add:hover,.payroll-records .salary-report-back:hover { background:#e2f4f1; color:#075d59; }
+.payroll-records .payroll-entry-header-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.payroll-records .payroll-entry-header-actions .salary-register__add { gap:7px; }
+.payroll-records .salary-register__summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
+.payroll-records .salary-register__metric { min-width:0; padding:16px 18px; border:1px solid #cde1e8; border-left:3px solid #2383ba; border-radius:8px; background:#fff; }
+.payroll-records .salary-register__metric:nth-child(2) { border-left-color:#d28720; }
+.payroll-records .salary-register__metric:nth-child(3) { border-left-color:#087f7b; }
+.payroll-records .salary-register__metric span { color:#688391; font-size:12px; }
+.payroll-records .salary-register__metric strong { display:block; margin-top:5px; color:#174861; font-size:24px; font-weight:750; overflow-wrap:anywhere; }
+.payroll-records .salary-register__panel,.payroll-records .salary-report-table { border:1px solid #cde1e8; border-radius:8px; background:#fff; }
+.payroll-records .salary-report-table { overflow:hidden; }
+.payroll-records .salary-register__tools,.payroll-records .salary-report-table-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; padding:16px 18px; border-bottom:1px solid #dceaf0; border-radius:8px 8px 0 0; background:#f7fbfd; }
+.payroll-records .salary-register__tools h5,.payroll-records .salary-report-table-head strong { margin:0; color:#174861; font-size:15px; font-weight:750; }
+.payroll-records .salary-register__tools span,.payroll-records .salary-report-table-head span { color:#688391; font-size:12px; }
+.payroll-records .salary-report-filters,.payroll-records .payroll-entry-filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; padding:18px; border:1px solid #cde1e8; border-radius:8px; background:#fff; }
+.payroll-records .salary-report-filters { margin-bottom:20px; }
+.payroll-records .payroll-entry-filters { border-width:0 0 1px; border-radius:0; }
+.payroll-records .salary-report-filters label,.payroll-records .payroll-entry-filters label { display:grid; gap:6px; margin:0; min-width:0; color:#375d72; font-size:12px; font-weight:650; }
+.payroll-records .salary-report-filters input,.payroll-records .salary-report-filters select,.payroll-records .payroll-entry-filters input,.payroll-records .payroll-entry-filters select { width:100%; min-width:0; height:38px; padding:8px 10px; border:1px solid #bfd7e1; border-radius:6px; background:#fff; color:#21495e; font-size:13px; font-weight:400; }
+.payroll-records input:focus,.payroll-records select:focus { outline:0; border-color:#087f7b; box-shadow:0 0 0 3px #00898018; }
+.payroll-records table { width:100%; min-width:900px; margin:0; border-collapse:collapse; }
+.payroll-records th { padding:13px 16px; border:0; background:#174861; color:#fff; font-size:11px; font-weight:750; text-align:left; text-transform:uppercase; white-space:nowrap; letter-spacing:.025em; }
+.payroll-records td { padding:14px 16px; border-bottom:1px solid #e4edf1; color:#274b60; font-size:13px; vertical-align:middle; }
+.payroll-records tbody tr:nth-child(even) td { --bs-table-bg:#f7fafc; background:#f7fafc; }
+.payroll-records tbody tr:hover td { background:#f0faf8; }
+.payroll-records tbody tr.is-selected td { --bs-table-bg:#e2f5f0; background:#e2f5f0; }
+.payroll-records .salary-register__code a { color:#087f7b; font-weight:700; text-decoration:none; }
+.payroll-records .salary-register__muted { color:#688391; font-size:11px; }
+.payroll-records .salary-register__status { display:inline-block; padding:5px 9px; border-radius:5px; background:#e7f2f6; color:#375d72; font-size:11px; font-weight:700; white-space:nowrap; }
+.payroll-records .status-draft,.payroll-records .status-queued { background:#fff0cd; color:#966a10; }
+.payroll-records .status-submitted { background:#daf3e9; color:#087655; }
+.payroll-records .status-cancelled,.payroll-records .status-failed { background:#fde5e6; color:#b4374c; }
+.payroll-records .salary-register__empty,.payroll-records .salary-report-empty { padding:48px 20px; color:#688391; text-align:center; font-size:13px; }
+.payroll-records .salary-register__empty strong { display:block; margin-bottom:8px; color:#174861; font-size:17px; }
+.payroll-records a:focus-visible,.payroll-records button:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
+@media(max-width:1000px) { .payroll-records .salary-report-filters,.payroll-records .payroll-entry-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .payroll-records { padding:14px; } .payroll-records .salary-register__head,.payroll-records .salary-report-head { padding:18px; } .payroll-records .salary-register__summary,.payroll-records .salary-report-filters,.payroll-records .payroll-entry-filters { grid-template-columns:1fr; } }

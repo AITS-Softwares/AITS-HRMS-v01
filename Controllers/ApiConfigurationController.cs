@@ -80,18 +80,34 @@ public sealed class ApiConfigurationController : Controller
         {
             int configurationId;
             await using (var command = new SqlCommand("""
+                -- Required for writes to filtered indexes and indexed computed columns.
+                SET ANSI_NULLS ON;
+                SET ANSI_PADDING ON;
+                SET ANSI_WARNINGS ON;
+                SET ARITHABORT ON;
+                SET CONCAT_NULL_YIELDS_NULL ON;
+                SET QUOTED_IDENTIFIER ON;
+                SET NUMERIC_ROUNDABORT OFF;
                 DECLARE @ConfigurationId int;
                 SELECT @ConfigurationId=Id FROM dbo.ErpNextApiConfigurations WITH (UPDLOCK, HOLDLOCK) WHERE CompanyId=@CompanyId;
                 IF @ConfigurationId IS NULL
                 BEGIN
-                    -- This legacy table has a manually allocated primary key,
-                    -- not an IDENTITY column. Allocate it while the transaction
-                    -- holds the table/key lock so concurrent saves cannot clash.
-                    SELECT @ConfigurationId = ISNULL(MAX(Id), 0) + 1
-                    FROM dbo.ErpNextApiConfigurations WITH (TABLOCKX, HOLDLOCK);
-                    INSERT dbo.ErpNextApiConfigurations
-                        (Id, CompanyId, ConnectionName, SiteUrl, ApiKeyProtected, ApiSecretProtected, IsVerified, IsEnabled, ConfigurationRevision, LastUpdatedAt)
-                    VALUES (@ConfigurationId, @CompanyId, @ConnectionName, @SiteUrl, @ApiKeyProtected, @ApiSecretProtected, 0, 1, 1, SYSUTCDATETIME());
+                    IF COLUMNPROPERTY(OBJECT_ID(N'dbo.ErpNextApiConfigurations'), N'Id', 'IsIdentity') = 1
+                    BEGIN
+                        INSERT dbo.ErpNextApiConfigurations
+                            (CompanyId, ConnectionName, SiteUrl, ApiKeyProtected, ApiSecretProtected, IsVerified, IsEnabled, ConfigurationRevision, LastUpdatedAt)
+                        VALUES (@CompanyId, @ConnectionName, @SiteUrl, @ApiKeyProtected, @ApiSecretProtected, 0, 1, 1, SYSUTCDATETIME());
+                        SET @ConfigurationId = CONVERT(int, SCOPE_IDENTITY());
+                    END
+                    ELSE
+                    BEGIN
+                        -- Legacy databases allocate IDs manually; serialize allocation.
+                        SELECT @ConfigurationId = ISNULL(MAX(Id), 0) + 1
+                        FROM dbo.ErpNextApiConfigurations WITH (TABLOCKX, HOLDLOCK);
+                        INSERT dbo.ErpNextApiConfigurations
+                            (Id, CompanyId, ConnectionName, SiteUrl, ApiKeyProtected, ApiSecretProtected, IsVerified, IsEnabled, ConfigurationRevision, LastUpdatedAt)
+                        VALUES (@ConfigurationId, @CompanyId, @ConnectionName, @SiteUrl, @ApiKeyProtected, @ApiSecretProtected, 0, 1, 1, SYSUTCDATETIME());
+                    END
                 END
                 ELSE
                     UPDATE dbo.ErpNextApiConfigurations SET ConnectionName=@ConnectionName, SiteUrl=@SiteUrl,
@@ -128,6 +144,18 @@ public sealed class ApiConfigurationController : Controller
             }
 
             await transaction.CommitAsync(HttpContext.RequestAborted);
+        }
+        catch (SqlException ex)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+            _logger.LogError(ex, "ERPNext configuration save failed for company {CompanyId}.", company.CompanyId);
+            model.HasSavedApiKey = current?.HasSavedApiKey ?? false;
+            model.HasSavedApiSecret = current?.HasSavedApiSecret ?? false;
+            ModelState.AddModelError(string.Empty,
+                ex.Number is 2601 or 2627
+                    ? "This connection conflicts with an existing configuration or company mapping. Contact your administrator to review the mappings."
+                    : $"The ERPNext connection could not be saved (SQL error {ex.Number}). Contact your administrator to check the server logs.");
+            return View("Index", model);
         }
         catch
         {
@@ -230,6 +258,14 @@ public sealed class ApiConfigurationController : Controller
         await connection.OpenAsync(HttpContext.RequestAborted);
         await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(HttpContext.RequestAborted);
         await using var command = new SqlCommand("""
+            -- CompanyErpMappings has an indexed computed column.
+            SET ANSI_NULLS ON;
+            SET ANSI_PADDING ON;
+            SET ANSI_WARNINGS ON;
+            SET ARITHABORT ON;
+            SET CONCAT_NULL_YIELDS_NULL ON;
+            SET QUOTED_IDENTIFIER ON;
+            SET NUMERIC_ROUNDABORT OFF;
             UPDATE dbo.ErpNextApiConfigurations SET IsVerified=@Verified, LastTestedAt=SYSUTCDATETIME(),
                 LastTestedUser=@User, ConfigurationRevision=ConfigurationRevision+1 WHERE CompanyId=@CompanyId;
             UPDATE dbo.CompanyErpMappings SET IsVerified=@Verified,

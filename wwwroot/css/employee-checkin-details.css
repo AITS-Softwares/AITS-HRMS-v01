@@ -1,0 +1,33 @@
+.workforce-ui.checkin-details { max-width:1200px; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.checkin-details > .d-flex:first-child { padding:24px; gap:18px; flex-wrap:wrap; border-radius:8px; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b); }
+.checkin-details .checkin-eyebrow { margin-bottom:6px; color:#9bd5df; font-size:11px; font-weight:700; letter-spacing:.05em; }
+.checkin-details h4 { color:#fff; font-size:24px; font-weight:750; }
+.checkin-details > .d-flex:first-child .text-muted { margin-top:6px; color:#d4edf1 !important; }
+.checkin-details .checkin-header-actions { align-items:center; flex-wrap:wrap; }
+.checkin-details .btn { padding:8px 13px; border-radius:6px; font-size:13px; font-weight:650; }
+.checkin-details > .d-flex:first-child .btn-outline-secondary { border-color:#d5e9ee; color:#fff; }
+.checkin-details > .d-flex:first-child .btn-outline-secondary:hover { color:#fff; background:#ffffff14; }
+.checkin-details .btn-light { border-color:#fff; color:#08736f; background:#fff; }
+.checkin-details .btn-dark { border-color:#087f7b; background:#087f7b; }
+.checkin-details .btn-dark:hover { background:#076d69; }
+.checkin-details .btn-outline-secondary { border-color:#bfd7e1; color:#375d72; background:transparent; }
+.checkin-details .btn-outline-secondary:hover { background:#f0f8f7; }
+.checkin-details .card { border:1px solid #cde1e8; border-radius:8px; box-shadow:none; background:#fff; }
+.checkin-details .form-label { color:#375d72; font-size:13px; font-weight:650; }
+.checkin-details .form-control,.checkin-details .form-select { min-height:40px; border-color:#bfd7e1; border-radius:6px; color:#21495e; font-size:13px; }
+.checkin-details .form-control:focus,.checkin-details .form-select:focus { border-color:#087f7b; box-shadow:0 0 0 3px #00898018; }
+.checkin-details .form-control[readonly] { background:#f4f8fa; }
+.checkin-details .form-check-label { color:#375d72; font-size:13px; }
+.checkin-details .form-check-input:checked { border-color:#087f7b; background-color:#087f7b; }
+.checkin-details .saved-checkin-location { padding:20px; border:1px solid #cde1e8; border-radius:8px; background:#fff; }
+.checkin-details .saved-checkin-location-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px; }
+.checkin-details .saved-checkin-location-heading h5 { margin:4px 0 0; color:#174861; font-size:17px; font-weight:700; }
+.checkin-details .saved-checkin-location-eyebrow { color:#087f7b; font-size:11px; font-weight:700; letter-spacing:.05em; }
+.checkin-details .saved-checkin-coordinates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.checkin-details .saved-checkin-coordinates span { padding:10px 12px; border:1px solid #dceaf0; border-radius:6px; background:#f7fbfd; }
+.checkin-details .saved-checkin-coordinates small,.checkin-details .saved-checkin-coordinates strong { display:block; }
+.checkin-details .saved-checkin-coordinates small { color:#688391; font-size:12px; }
+.checkin-details .saved-checkin-coordinates strong { color:#21495e; font-size:14px; }
+.checkin-details .saved-checkin-map { height:300px; border:1px solid #cde1e8; border-radius:7px; overflow:hidden; background:#edf5f8; z-index:1; }
+.checkin-details a:focus-visible,.checkin-details button:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
+@media(max-width:650px) { .workforce-ui.checkin-details { padding:14px; } .checkin-details > .d-flex:first-child { padding:18px; } .checkin-details .saved-checkin-coordinates { grid-template-columns:1fr; } .checkin-details .saved-checkin-map { height:240px; } }

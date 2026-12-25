@@ -1,0 +1,55 @@
+.lifecycle-page { max-width:1480px; min-width:0; margin:0 auto 24px; padding:24px; border:1px solid #d3e3ed; border-radius:9px; background:linear-gradient(135deg,#edf7fb,#f6fbfc 64%,#ecf3f9); color:#21495e; }
+.lifecycle-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:18px; margin-bottom:20px; padding:24px; border-radius:9px; background:linear-gradient(115deg,#153b5b,#245e82 58%,#087f7b); color:#fff; }
+.lifecycle-header small { color:#9bd5df; text-transform:uppercase; font-size:11px; font-weight:700; letter-spacing:.05em; }
+.lifecycle-header h4 { margin:5px 0; color:#fff; font-weight:750; }
+.lifecycle-header p { margin:0; color:#d4edf1; font-size:13px; }
+.lifecycle-shortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
+.lifecycle-shortcuts a { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:8px 10px; min-height:88px; padding:16px; border:1px solid #cde1e8; border-radius:8px; background:#fff; color:#174861; text-decoration:none; }
+.lifecycle-shortcuts a:hover { background:#f0faf8; }
+.lifecycle-shortcuts i { display:grid; grid-column:1; grid-row:1 / span 2; place-items:center; width:34px; height:34px; border-radius:7px; background:#e2f2f0; color:#087f7b; }
+.lifecycle-shortcuts strong { grid-column:2; grid-row:1; align-self:end; font-size:14px; overflow-wrap:anywhere; }
+.lifecycle-shortcuts span { grid-column:2; grid-row:2; align-self:start; color:#688391; font-size:11px; }
+.lifecycle-shortcuts a:has(.lifecycle-count) strong { grid-row:1 / span 2; align-self:center; }
+.lifecycle-shortcuts .lifecycle-count { display:inline-flex; grid-column:3; grid-row:1 / span 2; align-self:center; align-items:center; padding:4px 7px; border:1px solid #c9e3e1; border-radius:5px; background:#e2f2f0; color:#08736f; font-size:11px; font-weight:750; line-height:1.4; white-space:nowrap; }
+.lifecycle-panels { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:24px; }
+.lifecycle-panel { display:flex; flex-direction:column; min-width:0; padding:20px; border:1px solid #cde1e8; border-radius:9px; background:#fff; }
+.lifecycle-panel h6 { margin:0 0 15px; padding-bottom:13px; border-bottom:1px solid #dceaf0; color:#174861; font-weight:750; }
+.lifecycle-total { color:#087f7b; font-size:28px; font-weight:750; }
+.lifecycle-total small { color:#688391; font-size:12px; font-weight:500; }
+.lifecycle-preview { list-style:none; margin:10px 0 18px; padding:0; }
+.lifecycle-preview li { display:grid; gap:3px; padding:10px 0; border-bottom:1px solid #edf3f6; overflow-wrap:anywhere; }
+.lifecycle-preview strong { color:#274b60; font-size:13px; font-weight:650; }
+.lifecycle-preview span { color:#688391; font-size:11px; }
+.lifecycle-panel > .btn { align-self:flex-start; margin-top:auto; }
+.lifecycle-empty { margin:0 0 20px; padding:20px 0; color:#688391; font-size:13px; }
+.lifecycle-page .btn { border-radius:6px; font-size:13px; font-weight:650; }
+.lifecycle-page .btn-outline-secondary { border-color:#bfd7e1; color:#087f7b; }
+.lifecycle-page .btn-outline-secondary:hover, .lifecycle-page .btn-primary { border-color:#087f7b; background:#087f7b; color:#fff; }
+.lifecycle-page .rec-section-title { margin:24px 0 14px; color:#174861; font-size:17px; font-weight:750; }
+.lifecycle-page .rec-directory { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:start; gap:18px; margin-bottom:18px; }
+.lifecycle-page .rec-directory-2col { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.lifecycle-page .rec-dir-col { --module-accent:#087f7b; --module-header:#f1faf7; min-width:0; overflow:hidden; border:1px solid #c7dce7; border-top:4px solid var(--module-accent); border-radius:8px; background:#fff; }
+.lifecycle-page .rec-fill-amber { --module-accent:#d28720; --module-header:#fff8ed; }
+.lifecycle-page .rec-fill-purple { --module-accent:#2383ba; --module-header:#f0f7fc; }
+.lifecycle-page .rec-fill-blue { --module-accent:#317b91; --module-header:#f0f7fa; }
+.lifecycle-page .rec-fill-navy { --module-accent:#7a5fb8; --module-header:#f7f4fd; }
+.lifecycle-page .rec-dir-head { display:flex; align-items:center; gap:10px; min-height:58px; margin:0; padding:14px 18px; border-bottom:1px solid #d9e6ed; background:var(--module-header); }
+.lifecycle-page .rec-dir-head h6 { margin:0; color:#19354c; font-size:15px; font-weight:700; }
+.lifecycle-page .rec-dir-icon { display:inline-flex; align-items:center; justify-content:center; flex:0 0 20px; color:var(--module-accent); font-size:16px; }
+.lifecycle-module-links { padding:8px 18px; }
+.lifecycle-module-links > a { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:10px 0; border-bottom:1px solid #e6eef2; color:#245d82; font-size:14px; text-decoration:none; }
+.lifecycle-module-links > a::after { content:"\f061"; font-family:"Font Awesome 6 Free"; font-weight:900; flex:0 0 auto; color:#6a8b9d; font-size:10px; }
+.lifecycle-module-links > a:last-child { border-bottom:0; }
+.lifecycle-module-links > a:hover { color:#087f7b; }
+.lifecycle-module-links > a:hover::after { color:#087f7b; }
+.lifecycle-period-filter { display:flex; align-items:flex-end; flex-wrap:wrap; gap:14px; margin-bottom:20px; padding:18px; border:1px solid #cde1e8; border-radius:8px; background:#fff; }
+.lifecycle-period-filter label { display:grid; gap:6px; color:#375d72; font-size:12px; font-weight:650; }
+.lifecycle-period-filter input { border-color:#bfd7e1; font-size:13px; }
+.lifecycle-table-wrap { overflow-x:auto; border:1px solid #cde1e8; border-radius:8px; background:#fff; }
+.lifecycle-table-wrap th { padding:14px 18px; background:#174861; color:#fff; font-size:12px; }
+.lifecycle-table-wrap td { padding:14px 18px; border-color:#e4edf1; color:#274b60; font-size:13px; }
+.lifecycle-page a:focus-visible,.lifecycle-page button:focus-visible { outline:3px solid #78c9bf; outline-offset:3px; }
+@media(max-width:1200px) { .lifecycle-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:1000px) { .lifecycle-panels { grid-template-columns:1fr; } .lifecycle-page .rec-directory { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) { .lifecycle-shortcuts { grid-template-columns:1fr; } }
+@media(max-width:650px) { .lifecycle-page { padding:14px; } .lifecycle-header { padding:18px; } .lifecycle-page .rec-directory,.lifecycle-page .rec-directory-2col { grid-template-columns:1fr; } .lifecycle-period-filter label { width:100%; } }

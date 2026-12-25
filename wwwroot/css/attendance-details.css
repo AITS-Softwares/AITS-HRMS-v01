@@ -1,0 +1,19 @@
+.attendance-detail-page { max-width:none; margin:0 0 24px; padding:24px; border:1px solid #d3e3ed; border-radius:8px; background:linear-gradient(135deg,#edf7fb 0%,#f6fbfc 64%,#ecf3f9 100%); box-shadow:none; color:#19354c; }
+.attendance-detail-header { margin:0 0 24px; padding:22px 24px; align-items:center; flex-wrap:wrap; border-radius:8px; background:linear-gradient(115deg,#153b5b 0%,#245e82 58%,#087f7b 100%); box-shadow:0 12px 26px rgba(21,59,91,.12); }
+.attendance-detail-header h4 { font-size:24px; font-weight:750; }
+.attendance-eyebrow { color:#9bd5df; font-size:11px; font-weight:700; letter-spacing:.05em; }
+.attendance-code { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:6px; color:#d4edf1; }
+.attendance-document-status { display:inline-block; padding:3px 10px; border-radius:999px; background:#e8f4f4; color:#153b5b; font-size:12px; font-weight:650; }
+.attendance-detail-page .btn,.attendance-detail-page .master-file-action { padding:8px 13px; border-radius:6px; font-size:13px; font-weight:650; }
+.attendance-detail-header .attendance-submit-button,.attendance-detail-header .attendance-save-button,.attendance-detail-header .btn-light,.attendance-detail-header .master-file-action,.attendance-back-button { border:1px solid #fff; background:#fff; color:#08736f; }
+.attendance-detail-header .attendance-submit-button:hover,.attendance-detail-header .attendance-save-button:hover,.attendance-back-button:hover { background:#e1f5f2; color:#076b68; }
+.attendance-detail-header .btn-outline-danger { color:#fff; border-color:#ffc1c8; }
+.attendance-detail-header .btn-outline-danger:hover { background:#b42335; }
+.attendance-detail-card { padding:22px; border:1px solid #cde1e8; border-radius:8px; box-shadow:none; }
+.attendance-card-title { color:#153b5b; font-weight:700; }
+.attendance-detail-page .form-label,.attendance-detail-page .form-check-label { color:#375d72; font-size:13px; font-weight:650; }
+.attendance-detail-page .form-control,.attendance-detail-page .form-select { min-height:40px; border-color:#bfd7e1; color:#21495e; font-size:13px; }
+.attendance-detail-page .form-control[readonly] { background:#f4f8fa; }
+.attendance-toggle-panel { border-color:#cde1e8; background:#f4f8fa; }
+.attendance-detail-actions:empty { display:none; }
+@media(max-width:640px) { .attendance-detail-page { padding:14px; } .attendance-detail-header { margin:0 0 18px; padding:18px; } }

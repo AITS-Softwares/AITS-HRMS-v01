@@ -1,24 +1,42 @@
-﻿@model List<Erp_Aits.Models.JobOpening>
+@model List<Erp_Aits.Models.JobOpening>
 @{
     ViewBag.Title = "Job Opening";
 }
 
 <div class="recruitment-theme jo-wrap">
     <div class="jo-breadcrumb">
-        <span>Recruitment</span> <span>&gt;</span> <span class="jo-current">Job Opening</span>
+        <a href="@Url.Action("Recruitment", "HR")">Recruitment</a> <span>&gt;</span> <span class="jo-current">Job Opening</span>
     </div>
 
     <div class="jo-header">
         <h4><i class="fas fa-bars"></i> Job Opening</h4>
+        <div class="d-flex gap-2 flex-wrap">
+        <a href="@Url.Action("Recruitment", "HR")" class="jo-btn jo-btn-secondary"><i class="fas fa-arrow-left"></i> Back to Recruitment</a>
         <a href="@Url.Action("CreateJobOpening", "HR")" class="jo-btn jo-btn-primary">
             + Add Job Opening
         </a>
+        </div>
     </div>
 
     <div class="jo-body">
+        @if (ViewBag.RecruitmentSyncWarning != null)
+        {
+            <div class="alert alert-warning" role="alert">@ViewBag.RecruitmentSyncWarning</div>
+        }
+        <div class="mb-3">
+            <label for="jobOpeningStatus" class="form-label">Status</label>
+            <select id="jobOpeningStatus" class="form-select" style="max-width:240px">
+                <option value="">All statuses</option>
+                @foreach (var status in new[] { "Open", "Closed" }.Concat((Model ?? new()).Select(row => row.Status ?? "")).Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    <option value="@status" selected="@(string.Equals(status, ViewBag.StatusFilter as string, StringComparison.OrdinalIgnoreCase))">@status</option>
+                }
+            </select>
+        </div>
         @if (Model != null && Model.Any())
         {
             <div class="recruitment-live-filter"><input id="jobOpeningSearch" type="search" placeholder="Search job opening" autocomplete="off" /><button id="jobOpeningAsc" type="button" title="Sort by ID ascending">↑</button><button id="jobOpeningDesc" type="button" class="active" title="Sort by ID descending">↓</button></div>
+            <div class="table-responsive">
             <table class="table table-hover align-middle">
                 <thead>
                     <tr>
@@ -34,7 +52,7 @@
                 <tbody id="jobOpeningRows">
                     @foreach (var jo in Model)
                     {
-                        <tr data-live-list-row data-live-id="@jo.Id" data-live-search="@jo.Id @jo.JobTitle @jo.Designation @jo.Company @jo.Department @jo.Status" style="cursor:pointer" onclick="location.href='@Url.Action("JobOpeningDetails", "HR", new { id = jo.Id })'">
+                        <tr data-live-list-row data-live-id="@jo.Id" data-status="@jo.Status" data-live-search="@jo.Id @jo.JobTitle @jo.Designation @jo.Company @jo.Department @jo.Status" style="cursor:pointer" onclick="location.href='@Url.Action("JobOpeningDetails", "HR", new { id = jo.Id })'">
                             <td>@jo.Id</td>
                             <td>@jo.JobTitle</td>
                             <td>@jo.Designation</td>
@@ -46,6 +64,7 @@
                     }
                 </tbody>
             </table>
+            </div>
         }
         else
         {
@@ -145,5 +164,5 @@
 
 @await Html.PartialAsync("_RecruitmentTheme")
 <script>
-(() => { const body=document.getElementById('jobOpeningRows'); if(!body)return; const rows=[...body.querySelectorAll('[data-live-list-row]')], search=document.getElementById('jobOpeningSearch'), up=document.getElementById('jobOpeningAsc'), down=document.getElementById('jobOpeningDesc'); let direction=-1, empty; if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="7" class="text-center text-muted py-4">No job openings match this search.</td>';body.appendChild(empty);} const paint=()=>{const q=search.value.trim().toLowerCase(),matches=rows.filter(r=>(r.dataset.liveSearch||'').toLowerCase().includes(q)).sort((a,b)=>direction*(+a.dataset.liveId-+b.dataset.liveId));matches.forEach(r=>{body.appendChild(r);r.hidden=false});rows.filter(r=>!matches.includes(r)).forEach(r=>r.hidden=true);if(empty)empty.hidden=matches.length!==0;up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1)};search.addEventListener('input',paint);up.onclick=()=>{direction=1;paint()};down.onclick=()=>{direction=-1;paint()};paint();})();
+(() => { const body=document.getElementById('jobOpeningRows'); if(!body)return; const rows=[...body.querySelectorAll('[data-live-list-row]')], search=document.getElementById('jobOpeningSearch'), up=document.getElementById('jobOpeningAsc'), down=document.getElementById('jobOpeningDesc'); let direction=-1, empty; if(rows.length){empty=document.createElement('tr');empty.hidden=true;empty.innerHTML='<td colspan="7" class="text-center text-muted py-4">No job openings match this search.</td>';body.appendChild(empty);} const paint=()=>{const q=search.value.trim().toLowerCase(),status=document.getElementById('jobOpeningStatus').value.toLowerCase(),matches=rows.filter(r=>(r.dataset.liveSearch||'').toLowerCase().includes(q)&&(!status||(r.dataset.status||'').toLowerCase()===status)).sort((a,b)=>direction*(+a.dataset.liveId-+b.dataset.liveId));matches.forEach(r=>{body.appendChild(r);r.hidden=false});rows.filter(r=>!matches.includes(r)).forEach(r=>r.hidden=true);if(empty)empty.hidden=matches.length!==0;up.classList.toggle('active',direction===1);down.classList.toggle('active',direction===-1)};search.addEventListener('input',paint);document.getElementById('jobOpeningStatus').addEventListener('change',paint);up.onclick=()=>{direction=1;paint()};down.onclick=()=>{direction=-1;paint()};paint();})();
 </script>
